@@ -2,13 +2,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import {
-    Alert,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -49,8 +48,12 @@ export default function SportSelectionScreen() {
   const handleComplete = () => {
     if (!selectedSport) return;
 
-    // 다음 화면 구현 전 임시 확인
-    Alert.alert("선택 완료", selectedSport);
+    router.push({
+      pathname: "/meetings/create/basic",
+      params: {
+        sport: selectedSport,
+      },
+    });
   };
 
   return (
