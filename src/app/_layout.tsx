@@ -1,5 +1,41 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+
+import { colors } from "@/constants/theme";
+import { useSession } from "@/stores/session";
+
+SplashScreen.preventAutoHideAsync();
+const queryClient = new QueryClient();
 
 export default function RootLayout() {
-  return <Stack />;
+  const ready = useSession((s) => s.ready);
+  const restore = useSession((s) => s.restore);
+  const isLoggedIn = useSession((s) => s.isLoggedIn);
+
+  // 로그아웃하면 이전 사용자의 캐시(프로필, 채팅)를 지운다.
+  useEffect(() => {
+    if (!isLoggedIn) queryClient.removeQueries();
+  }, [isLoggedIn]);
+
+  useEffect(() => {
+    restore();
+  }, [restore]);
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
+      />
+    </QueryClientProvider>
+  );
 }
