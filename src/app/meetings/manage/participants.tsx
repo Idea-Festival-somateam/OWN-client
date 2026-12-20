@@ -1,50 +1,215 @@
+import { toApiError } from "@/api/client";
+import { getMeetingDetail, getMeetingParticipants } from "@/api/meetings";
+import type { Participant, PostDetail } from "@/types/meeting";
+
 import { Ionicons } from "@expo/vector-icons";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-interface Participant {
-  id: number;
-  name: string;
-  role: string;
-  initial: string;
-  color: string;
-}
+// 기본 프로필 배경색
+const PROFILE_COLORS = ["#E8F2FF", "#FFF0ED", "#F1E9FA", "#E6EBD9", "#F1E5D8"];
 
-const PARTICIPANTS: Participant[] = [
-  {
-    id: 1,
-    name: "달리기좋아",
-    role: "모임장",
-    initial: "나",
-    color: "#E8F2FF",
-  },
-  {
-    id: 2,
-    name: "김러너",
-    role: "참가 확정",
-    initial: "김",
-    color: "#FFF0ED",
-  },
-  {
-    id: 3,
-    name: "운동메이트",
-    role: "참가 확정",
-    initial: "이",
-    color: "#F1E9FA",
-  },
-];
+function ParticipantProfile({
+  participant,
+  index,
+}: {
+  participant: Participant;
+  index: number;
+}) {
+  const [imageError, setImageError] = useState(false);
+
+  const color = participant.isAuthor
+    ? "#E8F2FF"
+    : PROFILE_COLORS[(index + 1) % PROFILE_COLORS.length];
+
+  const initial = Array.from(participant.nickname.trim())[0] || "?";
+
+  return (
+    <View style={[styles.profile, { backgroundColor: color }]}>
+      {participant.profileImageUrl && !imageError ? (
+        <Image
+          source={{ uri: participant.profileImageUrl }}
+          style={styles.profileImage}
+          resizeMode="cover"
+          onError={() => setImageError(true)}
+        />
+      ) : (
+        <Text style={styles.profileText}>{initial}</Text>
+      )}
+    </View>
+  );
+}
 
 export default function ParticipantsScreen() {
   const router = useRouter();
 
   const params = useLocalSearchParams<{
-    title: string;
-    participants: string;
+    postId?: string;
   }>();
 
-  const title = params.title || "퇴근 후 가볍게 3km";
-  const participantCount = params.participants || "3/6명";
+  const postId = Number(params.postId);
+
+  const [meeting, setMeeting] = useState<PostDetail | null>(null);
+
+  const [participants, setParticipants] = useState<Participant[]>([]);
+
+  const [loading, setLoading] = useState(true);
+
+  const [error, setError] = useState<string | null>(null);
+
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // 모임 상세 정보 및 참가자 목록 조회
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const loadParticipants = async () => {
+        setLoading(true);
+        setError(null);
+
+        try {
+          if (!Number.isSafeInteger(postId) || postId <= 0) {
+            if (active) {
+              setError("올바르지 않은 모임 정보입니다.");
+            }
+
+            return;
+          }
+
+          // 두 API를 동시에 호출
+          const [meetingData, participantData] = await Promise.all([
+            getMeetingDetail(postId),
+            getMeetingParticipants(postId),
+          ]);
+
+          if (active) {
+            setMeeting(meetingData);
+
+            // 모임장이 목록의 가장 위에 표시되도록 정렬
+            const sortedParticipants = [...participantData].sort(
+              (a, b) => Number(b.isAuthor) - Number(a.isAuthor),
+            );
+
+            setParticipants(sortedParticipants);
+          }
+        } catch (error) {
+          if (active) {
+            setError(toApiError(error).message);
+          }
+        } finally {
+          if (active) {
+            setLoading(false);
+          }
+        }
+      };
+
+      void loadParticipants();
+
+      return () => {
+        active = false;
+      };
+    }, [postId, reloadKey]),
+  );
+
+  // 새로고침
+  const handleRefresh = () => {
+    setReloadKey((prev) => prev + 1);
+  };
+
+  // 로딩 화면
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Stack.Screen options={{ headerShown: false }} />
+
+        <View style={styles.loadingHeader}>
+          <Pressable style={styles.backButton} onPress={() => router.back()}>
+            <Ionicons name="chevron-back" size={24} color="#141619" />
+          </Pressable>
+
+          <Text style={styles.title}>참가자 현황</Text>
+        </View>
+
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="large" color="#141619" />
+
+          <Text style={styles.loadingText}>참가자 정보를 불러오고 있어요.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // 오류 화면
+  if (error || !meeting) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Stack.Screen options={{ headerShown: false }} />
+
+        <View style={styles.loadingHeader}>
+          <Pressable style={styles.backButton} onPress={() => router.back()}>
+            <Ionicons name="chevron-back" size={24} color="#141619" />
+          </Pressable>
+
+          <Text style={styles.title}>참가자 현황</Text>
+        </View>
+
+        <View style={styles.centerContainer}>
+          <Ionicons name="alert-circle-outline" size={42} color="#CCCCCC" />
+
+          <Text style={styles.errorTitle}>
+            참가자 정보를 불러오지 못했어요.
+          </Text>
+
+          <Text style={styles.loadingText}>
+            {error || "모임을 찾을 수 없습니다."}
+          </Text>
+
+          <Pressable style={styles.retryButton} onPress={handleRefresh}>
+            <Text style={styles.detailButtonText}>다시 시도하기</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // API 데이터 기반 참가 인원 계산
+  const title = meeting.title;
+
+  const participantCount = `${meeting.confirmedCount}/${meeting.capacity}명`;
+
+  const remaining = Math.max(0, meeting.capacity - meeting.confirmedCount);
+
+  const hasStarted = new Date(meeting.startAt).getTime() <= Date.now();
+
+  // 모집 상태에 따른 안내 문구
+  let countDescription = `참가 확정 · 남은 자리 ${remaining}명`;
+
+  if (meeting.status === "CANCELLED") {
+    countDescription = "모집이 취소된 모임이에요.";
+  } else if (meeting.status === "ENDED") {
+    countDescription = "종료된 모임이에요.";
+  } else if (hasStarted) {
+    countDescription = "이미 시작된 모임이에요.";
+  } else if (meeting.status === "CLOSED") {
+    countDescription = "모집이 마감되었어요.";
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -53,6 +218,9 @@ export default function ParticipantsScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={loading} onRefresh={handleRefresh} />
+        }
       >
         {/* 헤더 */}
         <View style={styles.header}>
@@ -69,28 +237,38 @@ export default function ParticipantsScreen() {
         <View style={styles.countCard}>
           <Text style={styles.countTitle}>{participantCount}</Text>
 
-          <Text style={styles.countDescription}>참가 확정 · 남은 자리 3명</Text>
+          <Text style={styles.countDescription}>{countDescription}</Text>
         </View>
 
         {/* 함께할 멤버 */}
         <View style={styles.memberSection}>
           <Text style={styles.sectionTitle}>함께할 멤버</Text>
 
-          {PARTICIPANTS.map((participant) => (
-            <View key={participant.id} style={styles.memberRow}>
-              <View
-                style={[styles.profile, { backgroundColor: participant.color }]}
-              >
-                <Text style={styles.profileText}>{participant.initial}</Text>
-              </View>
+          {participants.length > 0 ? (
+            participants.map((participant, index) => (
+              <View key={participant.userId} style={styles.memberRow}>
+                <ParticipantProfile
+                  key={`${participant.userId}-${participant.profileImageUrl}`}
+                  participant={participant}
+                  index={index}
+                />
 
-              <View style={styles.memberInfo}>
-                <Text style={styles.memberName}>{participant.name}</Text>
+                <View style={styles.memberInfo}>
+                  <Text style={styles.memberName}>{participant.nickname}</Text>
 
-                <Text style={styles.memberRole}>{participant.role}</Text>
+                  <Text style={styles.memberRole}>
+                    {participant.isAuthor ? "모임장" : "참가 확정"}
+                  </Text>
+                </View>
               </View>
+            ))
+          ) : (
+            <View style={styles.emptyContainer}>
+              <Ionicons name="people-outline" size={42} color="#CCCCCC" />
+
+              <Text style={styles.emptyText}>표시할 참가자가 없어요.</Text>
             </View>
-          ))}
+          )}
         </View>
       </ScrollView>
 
@@ -186,6 +364,12 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+
+  profileImage: {
+    width: "100%",
+    height: "100%",
   },
 
   profileText: {
@@ -230,5 +414,51 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: "#FFFFFF",
+  },
+
+  loadingHeader: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+  },
+
+  centerContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+
+  loadingText: {
+    fontSize: 12,
+    color: "#999999",
+    marginTop: 14,
+    textAlign: "center",
+  },
+
+  errorTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#141619",
+    marginTop: 16,
+  },
+
+  retryButton: {
+    backgroundColor: "#141619",
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 20,
+  },
+
+  emptyContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 50,
+  },
+
+  emptyText: {
+    fontSize: 12,
+    color: "#999999",
+    marginTop: 14,
   },
 });

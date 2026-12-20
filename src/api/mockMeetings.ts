@@ -1,0 +1,511 @@
+import type {
+    CancelParticipationResponse,
+    MyParticipationItem,
+    MyParticipationsParams,
+    MyPostsParams,
+    PageResponse,
+    Participant,
+    PostConditions,
+    PostDetail,
+    PostSummary,
+    RegionOption,
+    SportOption,
+} from "@/types/meeting";
+
+import { ApiError } from "@/api/client";
+
+const conditions: PostConditions = {
+  levelMin: null,
+  levelMax: null,
+  gender: null,
+  ageMin: null,
+  ageMax: null,
+};
+
+const me: Participant = {
+  userId: 100,
+  nickname: "나",
+  profileImageUrl: null,
+  isAuthor: false,
+};
+
+const author: Participant = {
+  userId: 101,
+  nickname: "달리기좋아",
+  profileImageUrl: null,
+  isAuthor: true,
+};
+
+const member: Participant = {
+  userId: 102,
+  nickname: "운동메이트",
+  profileImageUrl: null,
+  isAuthor: false,
+};
+
+// 테스트용 일정 생성
+function makeDate(days: number, hour: number, minute = 0) {
+  const date = new Date();
+
+  date.setDate(date.getDate() + days);
+  date.setHours(hour, minute, 0, 0);
+
+  return date.toISOString();
+}
+
+// 테스트용 모집글
+const posts: PostDetail[] = [
+  {
+    postId: 1,
+    title: "퇴근 후 가볍게 3km",
+    sport: "RUNNING",
+    sportOther: null,
+    region: "SEO_GU",
+    place: "상무공원",
+    startAt: makeDate(3, 19, 30),
+    endAt: makeDate(3, 20, 30),
+    deadlineAt: makeDate(3, 19, 30),
+    deadlineCustom: false,
+    capacity: 6,
+    confirmedCount: 3,
+    status: "OPEN",
+    closedReason: null,
+    conditions,
+    thumbnailUrl: null,
+    author,
+    description: "함께 가볍게 달리실 분들을 모집합니다.",
+    imageUrls: [],
+    participants: [author, me, member],
+    myParticipation: "CONFIRMED",
+    joinable: {
+      available: false,
+      reason: null,
+    },
+    chatRoomId: 1,
+    createdAt: makeDate(-2, 12),
+  },
+  {
+    postId: 2,
+    title: "초보 배드민턴 한 게임",
+    sport: "BADMINTON",
+    sportOther: null,
+    region: "SEO_GU",
+    place: "풍암동 체육관",
+    startAt: makeDate(5, 14),
+    endAt: makeDate(5, 16),
+    deadlineAt: makeDate(5, 14),
+    deadlineCustom: false,
+    capacity: 4,
+    confirmedCount: 2,
+    status: "OPEN",
+    closedReason: null,
+    conditions,
+    thumbnailUrl: null,
+    author,
+    description: "초보자도 환영합니다!",
+    imageUrls: [],
+    participants: [author, me],
+    myParticipation: "CONFIRMED",
+    joinable: {
+      available: false,
+      reason: null,
+    },
+    chatRoomId: 2,
+    createdAt: makeDate(-1, 12),
+  },
+  {
+    postId: 3,
+    title: "주말 아침 농구",
+    sport: "BASKETBALL",
+    sportOther: null,
+    region: "BUK_GU",
+    place: "용봉동 농구장",
+    startAt: makeDate(7, 9),
+    endAt: makeDate(7, 11),
+    deadlineAt: makeDate(7, 9),
+    deadlineCustom: false,
+    capacity: 8,
+    confirmedCount: 2,
+    status: "OPEN",
+    closedReason: null,
+    conditions,
+    thumbnailUrl: null,
+    author: me,
+    description: "주말 아침에 함께 농구해요.",
+    imageUrls: [],
+    participants: [{ ...me, isAuthor: true }, member],
+    myParticipation: "AUTHOR",
+    joinable: {
+      available: false,
+      reason: "OWN_POST",
+    },
+    chatRoomId: 3,
+    createdAt: makeDate(-3, 12),
+  },
+  {
+    postId: 4,
+    title: "함께하는 저녁 러닝",
+    sport: "RUNNING",
+    sportOther: null,
+    region: "SEO_GU",
+    place: "상무공원",
+    startAt: makeDate(-5, 19),
+    endAt: makeDate(-5, 20),
+    deadlineAt: makeDate(-5, 19),
+    deadlineCustom: false,
+    capacity: 2,
+    confirmedCount: 2,
+    status: "ENDED",
+    closedReason: null,
+    conditions,
+    thumbnailUrl: null,
+    author,
+    description: "함께하는 저녁 러닝 모임입니다.",
+    imageUrls: [],
+    participants: [author, me],
+    myParticipation: "CONFIRMED",
+    joinable: {
+      available: false,
+      reason: "POST_NOT_OPEN",
+    },
+    chatRoomId: 4,
+    createdAt: makeDate(-10, 12),
+  },
+
+  // 모집글 삭제 테스트용 모임
+  {
+    postId: 5,
+    title: "주말 저녁 러닝",
+    sport: "RUNNING",
+    sportOther: null,
+    region: "SEO_GU",
+    place: "상무공원",
+    startAt: makeDate(10, 18),
+    endAt: makeDate(10, 19),
+    deadlineAt: makeDate(10, 18),
+    deadlineCustom: false,
+    capacity: 6,
+    confirmedCount: 1,
+    status: "OPEN",
+    closedReason: null,
+    conditions,
+    thumbnailUrl: null,
+    author: me,
+    description: "주말 저녁에 함께 가볍게 달려요.",
+    imageUrls: [],
+    participants: [{ ...me, isAuthor: true }],
+    myParticipation: "AUTHOR",
+    joinable: {
+      available: false,
+      reason: "OWN_POST",
+    },
+    chatRoomId: 5,
+    createdAt: makeDate(-1, 12),
+  },
+];
+
+// 네트워크 응답 지연 테스트
+const delay = (ms = 300) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// 원본 Mock 데이터가 외부에서 수정되지 않도록 복사
+function copy<T>(data: T): T {
+  return JSON.parse(JSON.stringify(data));
+}
+
+// 페이지네이션
+function paginate<T>(items: T[], page = 0, size = 20): PageResponse<T> {
+  const totalElements = items.length;
+  const totalPages = Math.ceil(totalElements / size);
+
+  return {
+    content: items.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    totalElements,
+    totalPages,
+    hasNext: page + 1 < totalPages,
+  };
+}
+
+// 상세 데이터를 목록 데이터로 변환
+function toSummary(post: PostDetail): PostSummary {
+  const {
+    description,
+    imageUrls,
+    participants,
+    myParticipation,
+    joinable,
+    chatRoomId,
+    createdAt,
+    ...summary
+  } = post;
+
+  return summary;
+}
+
+// 모집글 찾기
+function findPost(postId: number): PostDetail {
+  const post = posts.find((item) => item.postId === postId);
+
+  if (!post) {
+    throw new ApiError("POST_NOT_FOUND", "모임을 찾을 수 없습니다.");
+  }
+
+  return post;
+}
+
+export const mockMeetings = {
+  // 운동 종목 조회
+  async getSports(): Promise<SportOption[]> {
+    await delay();
+
+    return [
+      { code: "RUNNING", name: "러닝" },
+      { code: "BASKETBALL", name: "농구" },
+      { code: "BADMINTON", name: "배드민턴" },
+      { code: "CYCLING", name: "사이클" },
+      { code: "SOCCER", name: "축구" },
+      { code: "HIKING", name: "등산" },
+      { code: "FITNESS", name: "헬스" },
+      { code: "TENNIS", name: "테니스" },
+      { code: "OTHER", name: "기타" },
+    ];
+  },
+
+  // 지역 조회
+  async getRegions(): Promise<RegionOption[]> {
+    await delay();
+
+    return [
+      { code: "DONG_GU", name: "동구" },
+      { code: "SEO_GU", name: "서구" },
+      { code: "NAM_GU", name: "남구" },
+      { code: "BUK_GU", name: "북구" },
+      { code: "GWANGSAN_GU", name: "광산구" },
+    ];
+  },
+
+  // 내가 만든 모임 조회
+  async getMyPosts(params?: MyPostsParams): Promise<PageResponse<PostSummary>> {
+    await delay();
+
+    const items = posts
+      .filter((post) => post.author.userId === me.userId)
+      .filter((post) => (params?.status ? post.status === params.status : true))
+      .map(toSummary);
+
+    return copy(paginate(items, params?.page, params?.size));
+  },
+
+  // 내가 참가한 모임 조회
+  async getMyParticipations(
+    params?: MyParticipationsParams,
+  ): Promise<PageResponse<MyParticipationItem>> {
+    await delay();
+
+    const scope = params?.scope ?? "UPCOMING";
+
+    const items = posts
+      .filter(
+        (post) =>
+          post.myParticipation === "CONFIRMED" ||
+          post.myParticipation === "CANCELLED",
+      )
+      .filter((post) => {
+        const cancelled =
+          post.myParticipation === "CANCELLED" || post.status === "CANCELLED";
+
+        if (scope === "CANCELLED") {
+          return cancelled;
+        }
+
+        if (scope === "PAST") {
+          return !cancelled && post.status === "ENDED";
+        }
+
+        return !cancelled && post.status !== "ENDED";
+      })
+      .map((post): MyParticipationItem => ({
+        participationId: post.postId,
+
+        status:
+          post.myParticipation === "CANCELLED" ? "CANCELLED" : "CONFIRMED",
+
+        post: toSummary(post),
+
+        chatRoomId:
+          post.myParticipation === "CANCELLED" || post.status === "CANCELLED"
+            ? null
+            : post.chatRoomId,
+      }));
+
+    return copy(paginate(items, params?.page, params?.size));
+  },
+
+  // 모임 상세 조회
+  async getMeetingDetail(postId: number): Promise<PostDetail> {
+    await delay();
+
+    return copy(findPost(postId));
+  },
+
+  // 참가자 목록 조회
+  async getMeetingParticipants(postId: number): Promise<Participant[]> {
+    await delay();
+
+    return copy(findPost(postId).participants);
+  },
+
+  // 모집 취소
+  async cancelMeeting(postId: number): Promise<PostDetail> {
+    await delay();
+
+    const post = findPost(postId);
+
+    // 모임장 확인
+    if (post.author.userId !== me.userId) {
+      throw new ApiError(
+        "NOT_POST_AUTHOR",
+        "모임장만 모집을 취소할 수 있습니다.",
+      );
+    }
+
+    // 모임 시작 여부 확인
+    if (new Date(post.startAt).getTime() <= Date.now()) {
+      throw new ApiError("POST_ALREADY_STARTED", "이미 시작된 모임입니다.");
+    }
+
+    // 취소 가능 상태 확인
+    if (post.status === "CANCELLED" || post.status === "ENDED") {
+      throw new ApiError("POST_NOT_EDITABLE", "취소할 수 없는 모임입니다.");
+    }
+
+    // 모임장 외 참가자 확인
+    if (post.confirmedCount <= 1) {
+      throw new ApiError(
+        "POST_HAS_NO_PARTICIPANTS",
+        "참가자가 없는 모임은 삭제해 주세요.",
+      );
+    }
+
+    // 모집 상태 변경
+    post.status = "CANCELLED";
+    post.closedReason = null;
+    post.chatRoomId = null;
+
+    post.joinable = {
+      available: false,
+      reason: "POST_NOT_OPEN",
+    };
+
+    return copy(post);
+  },
+
+  // 참가 취소
+  async cancelParticipation(
+    postId: number,
+  ): Promise<CancelParticipationResponse> {
+    await delay();
+
+    const post = findPost(postId);
+
+    // 이미 취소된 경우에는 기존 결과 반환
+    if (post.myParticipation !== "CANCELLED") {
+      // 참가 여부 확인
+      if (post.myParticipation !== "CONFIRMED") {
+        throw new ApiError("NOT_PARTICIPATING", "참가 중인 모임이 아닙니다.");
+      }
+
+      // 참가 취소 기한 확인
+      if (new Date(post.deadlineAt).getTime() <= Date.now()) {
+        throw new ApiError(
+          "CANCEL_DEADLINE_PASSED",
+          "참가 취소 가능 시간이 지났습니다.",
+        );
+      }
+
+      // 취소 또는 종료된 모임 확인
+      if (post.status === "CANCELLED" || post.status === "ENDED") {
+        throw new ApiError(
+          "POST_NOT_OPEN",
+          "참가를 취소할 수 없는 모임입니다.",
+        );
+      }
+
+      // 참가 상태 변경
+      post.myParticipation = "CANCELLED";
+      post.confirmedCount -= 1;
+      post.chatRoomId = null;
+
+      // 참가자 목록에서 나 제거
+      post.participants = post.participants.filter(
+        (participant) => participant.userId !== me.userId,
+      );
+
+      // 정원 초과로 마감된 모임 다시 모집
+      if (post.status === "CLOSED" && post.closedReason === "CAPACITY") {
+        post.status = "OPEN";
+        post.closedReason = null;
+      }
+
+      // 재참가 가능 여부 변경
+      post.joinable = {
+        available: post.status === "OPEN",
+        reason: post.status === "OPEN" ? null : "POST_NOT_OPEN",
+      };
+    }
+
+    return copy({
+      status: "CANCELLED",
+      post: {
+        postId: post.postId,
+        status: post.status,
+        closedReason: post.closedReason,
+        confirmedCount: post.confirmedCount,
+        capacity: post.capacity,
+      },
+    });
+  },
+
+  // 모집글 삭제
+  async deleteMeeting(postId: number): Promise<void> {
+    await delay();
+
+    const post = findPost(postId);
+
+    // 모임장인지 확인
+    if (post.author.userId !== me.userId) {
+      throw new ApiError(
+        "NOT_POST_AUTHOR",
+        "모임장만 모집글을 삭제할 수 있어요.",
+      );
+    }
+
+    // 이미 시작된 모임인지 확인
+    if (new Date(post.startAt).getTime() <= Date.now()) {
+      throw new ApiError(
+        "POST_ALREADY_STARTED",
+        "이미 시작된 모임은 삭제할 수 없어요.",
+      );
+    }
+
+    // 삭제할 수 없는 상태인지 확인
+    if (post.status === "CANCELLED" || post.status === "ENDED") {
+      throw new ApiError("POST_NOT_EDITABLE", "삭제할 수 없는 모임이에요.");
+    }
+
+    // 모임장 외 참가자가 있는지 확인
+    if (post.confirmedCount > 1) {
+      throw new ApiError(
+        "POST_HAS_PARTICIPANTS",
+        "참가자가 있는 모임은 모집 취소를 이용해 주세요.",
+      );
+    }
+
+    // Mock 배열에서 해당 모임 제거
+    const index = posts.findIndex((item) => item.postId === postId);
+
+    posts.splice(index, 1);
+  },
+};

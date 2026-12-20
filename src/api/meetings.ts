@@ -1,0 +1,202 @@
+import { api as meetingApi, USE_MOCK } from "@/api/client";
+import { mockMeetings } from "@/api/mockMeetings";
+
+import type {
+    CancelParticipationResponse,
+    CancelPostRequest,
+    CreatePostRequest,
+    JoinPostResponse,
+    MyParticipationItem,
+    MyParticipationsParams,
+    MyPostsParams,
+    PageResponse,
+    Participant,
+    PostDetail,
+    PostSummary,
+    RegionOption,
+    SportOption,
+    UpdatePostRequest,
+    UpdateScheduleRequest,
+    UpdateScheduleResponse,
+    UploadPostImageResponse,
+} from "@/types/meeting";
+
+// 운동 종목 조회
+export const getSports = async (): Promise<SportOption[]> => {
+  if (USE_MOCK) return mockMeetings.getSports();
+
+  const response = await meetingApi.get("/v1/sports");
+  return response.data;
+};
+
+// 지역 조회
+export const getRegions = async (): Promise<RegionOption[]> => {
+  if (USE_MOCK) return mockMeetings.getRegions();
+
+  const response = await meetingApi.get("/v1/regions");
+  return response.data;
+};
+
+// 내 모집글 조회
+export const getMyPosts = async (
+  params?: MyPostsParams,
+): Promise<PageResponse<PostSummary>> => {
+  if (USE_MOCK) return mockMeetings.getMyPosts(params);
+
+  const response = await meetingApi.get("/v1/me/posts", {
+    params,
+  });
+
+  return response.data;
+};
+
+// 내 참가 모임 조회
+export const getMyParticipations = async (
+  params?: MyParticipationsParams,
+): Promise<PageResponse<MyParticipationItem>> => {
+  if (USE_MOCK) return mockMeetings.getMyParticipations(params);
+
+  const response = await meetingApi.get("/v1/me/participations", { params });
+
+  return response.data;
+};
+
+// 모임 상세 조회
+export const getMeetingDetail = async (postId: number): Promise<PostDetail> => {
+  if (USE_MOCK) return mockMeetings.getMeetingDetail(postId);
+
+  const response = await meetingApi.get(`/v1/posts/${postId}`);
+  return response.data;
+};
+
+// 참가자 목록 조회
+export const getMeetingParticipants = async (
+  postId: number,
+): Promise<Participant[]> => {
+  if (USE_MOCK) {
+    return mockMeetings.getMeetingParticipants(postId);
+  }
+
+  const response = await meetingApi.get(`/v1/posts/${postId}/participants`);
+
+  return response.data;
+};
+
+// 모집글 생성
+export const createMeeting = async (
+  data: CreatePostRequest,
+): Promise<PostDetail> => {
+  if (USE_MOCK) {
+    throw new Error("모임 생성 Mock API는 아직 구현되지 않았습니다.");
+  }
+
+  const response = await meetingApi.post("/v1/posts", data);
+  return response.data;
+};
+
+// 모집글 수정
+export const updateMeeting = async (
+  postId: number,
+  data: UpdatePostRequest,
+): Promise<PostDetail> => {
+  if (USE_MOCK) {
+    throw new Error("모임 수정 Mock API는 아직 구현되지 않았습니다.");
+  }
+
+  const response = await meetingApi.patch(`/v1/posts/${postId}`, data);
+
+  return response.data;
+};
+
+// 일정 및 장소 변경
+export const updateMeetingSchedule = async (
+  postId: number,
+  data: UpdateScheduleRequest,
+): Promise<UpdateScheduleResponse> => {
+  if (USE_MOCK) {
+    throw new Error("일정 변경 Mock API는 아직 구현되지 않았습니다.");
+  }
+
+  const response = await meetingApi.patch(`/v1/posts/${postId}/schedule`, data);
+
+  return response.data;
+};
+
+// 모집 취소
+export const cancelMeeting = async (
+  postId: number,
+  data?: CancelPostRequest,
+): Promise<PostDetail> => {
+  if (USE_MOCK) return mockMeetings.cancelMeeting(postId);
+
+  const response = await meetingApi.post(
+    `/v1/posts/${postId}/cancel`,
+    data ?? {},
+  );
+
+  return response.data;
+};
+
+// 모집글 삭제
+export async function deleteMeeting(postId: number): Promise<void> {
+  if (USE_MOCK) {
+    return mockMeetings.deleteMeeting(postId);
+  }
+
+  await meetingApi.delete(`/v1/posts/${postId}`);
+}
+
+// 참가 신청
+export const joinMeeting = async (
+  postId: number,
+): Promise<JoinPostResponse> => {
+  if (USE_MOCK) {
+    throw new Error("참가 신청 Mock API는 아직 구현되지 않았습니다.");
+  }
+
+  const response = await meetingApi.post(`/v1/posts/${postId}/participations`);
+
+  return response.data;
+};
+
+// 참가 취소
+export const cancelParticipation = async (
+  postId: number,
+): Promise<CancelParticipationResponse> => {
+  if (USE_MOCK) {
+    return mockMeetings.cancelParticipation(postId);
+  }
+
+  const response = await meetingApi.delete(
+    `/v1/posts/${postId}/participations/me`,
+  );
+
+  return response.data;
+};
+
+// 모집글 이미지 업로드
+export const uploadMeetingImage = async (file: {
+  uri: string;
+  name: string;
+  type: string;
+}): Promise<UploadPostImageResponse> => {
+  if (USE_MOCK) {
+    throw new Error("이미지 업로드 Mock API는 아직 구현되지 않았습니다.");
+  }
+
+  const formData = new FormData();
+
+  formData.append("file", {
+    uri: file.uri,
+    name: file.name,
+    type: file.type,
+  } as any);
+
+  const response = await meetingApi.post("/v1/posts/images", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+
+  return response.data;
+};

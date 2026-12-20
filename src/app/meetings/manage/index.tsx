@@ -1,10 +1,17 @@
+import { toApiError } from "@/api/client";
+import { getMyParticipations, getMyPosts } from "@/api/meetings";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
+import type { PageResponse, PostSummary, Region } from "@/types/meeting";
+
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
+  Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,79 +31,308 @@ interface Meeting {
   status: MeetingStatus;
   emoji: string;
   imageColor: string;
+  thumbnailUrl: string | null;
+  isCreated: boolean;
+  statusLabel: string;
 }
 
 const TABS: MeetingStatus[] = ["참가한 모임", "만든 모임", "종료", "취소"];
 
-const MEETINGS: Meeting[] = [
-  {
-    id: 1,
-    title: "퇴근 후 가볍게 3km",
-    date: "11월 25일 (수) · 19:30",
-    location: "광주 서구 치평동",
-    sport: "러닝",
-    participants: "3/6명",
-    status: "참가한 모임",
+// 운동 종목별 표시 정보
+const SPORT_INFO: Record<
+  string,
+  { name: string; emoji: string; color: string }
+> = {
+  RUNNING: {
+    name: "러닝",
     emoji: "🏃",
-    imageColor: "#E6EBD9",
+    color: "#E6EBD9",
   },
-  {
-    id: 2,
-    title: "초보 배드민턴 한 게임",
-    date: "11월 29일 (일) · 14:00",
-    location: "광주 서구 풍암동",
-    sport: "배드민턴",
-    participants: "2/4명",
-    status: "참가한 모임",
+  BADMINTON: {
+    name: "배드민턴",
     emoji: "🏸",
-    imageColor: "#E9E5D8",
+    color: "#E9E5D8",
   },
-  {
-    id: 3,
-    title: "주말 아침 농구",
-    date: "12월 2일 (수) · 09:00",
-    location: "광주 북구 용봉동",
-    sport: "농구",
-    participants: "5/8명",
-    status: "만든 모임",
+  BASKETBALL: {
+    name: "농구",
     emoji: "🏀",
-    imageColor: "#F1E5D8",
+    color: "#F1E5D8",
   },
-  {
-    id: 4,
-    title: "함께하는 저녁 러닝",
-    date: "11월 20일 (금) · 19:00",
-    location: "광주 서구 치평동",
-    sport: "러닝",
-    participants: "6/6명",
-    status: "종료",
-    emoji: "🏃",
-    imageColor: "#E6EBD9",
+  SOCCER: {
+    name: "축구",
+    emoji: "⚽",
+    color: "#E6EBD9",
   },
-];
+  CYCLING: {
+    name: "사이클",
+    emoji: "🚲",
+    color: "#E2E8F0",
+  },
+  HIKING: {
+    name: "등산",
+    emoji: "⛰️",
+    color: "#E6EBD9",
+  },
+  FITNESS: {
+    name: "헬스",
+    emoji: "🏋️",
+    color: "#E8E8E8",
+  },
+  TENNIS: {
+    name: "테니스",
+    emoji: "🎾",
+    color: "#E6EBD9",
+  },
+  OTHER: {
+    name: "기타",
+    emoji: "🏅",
+    color: "#F1E5D8",
+  },
+};
+
+// 지역 코드 변환
+const REGION_NAMES: Record<Region, string> = {
+  DONG_GU: "동구",
+  SEO_GU: "서구",
+  NAM_GU: "남구",
+  BUK_GU: "북구",
+  GWANGSAN_GU: "광산구",
+};
+
+// 날짜 변환
+function formatDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "일정 미정";
+  }
+
+  const parts = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    month: "numeric",
+    day: "numeric",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+
+  const getPart = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return `${getPart("month")}월 ${getPart("day")}일 (${getPart("weekday")}) · ${getPart("hour")}:${getPart("minute")}`;
+}
+
+// API 데이터를 화면 표시용 데이터로 변환
+function toMeeting(
+  post: PostSummary,
+  status: MeetingStatus,
+  isCreated: boolean,
+): Meeting {
+  const sportInfo = SPORT_INFO[post.sport] ?? {
+    name: post.sport,
+    emoji: "🏅",
+    color: "#F1E5D8",
+  };
+
+  let statusLabel = "참가 확정";
+
+  if (status === "취소") {
+    statusLabel = post.status === "CANCELLED" ? "모집 취소" : "참가 취소";
+  } else if (status === "종료") {
+    statusLabel = "종료";
+  } else if (isCreated) {
+    statusLabel = post.status === "CLOSED" ? "모집 마감" : "모집 중";
+  }
+
+  return {
+    id: post.postId,
+    title: post.title,
+    date: formatDate(post.startAt),
+    location: `광주 ${REGION_NAMES[post.region] ?? post.region} ${post.place}`,
+    sport: post.sport === "OTHER" ? post.sportOther || "기타" : sportInfo.name,
+    participants: `${post.confirmedCount}/${post.capacity}명`,
+    status,
+    emoji: sportInfo.emoji,
+    imageColor: sportInfo.color,
+    thumbnailUrl: post.thumbnailUrl,
+    isCreated,
+    statusLabel,
+  };
+}
+
+// 페이지네이션 전체 데이터 조회
+async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<PageResponse<T>>,
+): Promise<T[]> {
+  const items: T[] = [];
+  let page = 0;
+
+  while (true) {
+    const response = await fetchPage(page);
+
+    items.push(...response.content);
+
+    if (!response.hasNext) {
+      break;
+    }
+
+    page += 1;
+  }
+
+  return items;
+}
+
+// 선택한 탭에 맞는 API 호출
+async function fetchMeetings(tab: MeetingStatus): Promise<Meeting[]> {
+  switch (tab) {
+    case "참가한 모임": {
+      const items = await fetchAllPages((page) =>
+        getMyParticipations({
+          scope: "UPCOMING",
+          page,
+          size: 20,
+        }),
+      );
+
+      return items.map((item) => toMeeting(item.post, tab, false));
+    }
+
+    case "만든 모임": {
+      const [openPosts, closedPosts] = await Promise.all([
+        fetchAllPages((page) =>
+          getMyPosts({
+            status: "OPEN",
+            page,
+            size: 20,
+          }),
+        ),
+        fetchAllPages((page) =>
+          getMyPosts({
+            status: "CLOSED",
+            page,
+            size: 20,
+          }),
+        ),
+      ]);
+
+      return [...openPosts, ...closedPosts].map((post) =>
+        toMeeting(post, tab, true),
+      );
+    }
+
+    case "종료": {
+      const [participations, createdPosts] = await Promise.all([
+        fetchAllPages((page) =>
+          getMyParticipations({
+            scope: "PAST",
+            page,
+            size: 20,
+          }),
+        ),
+        fetchAllPages((page) =>
+          getMyPosts({
+            status: "ENDED",
+            page,
+            size: 20,
+          }),
+        ),
+      ]);
+
+      return [
+        ...participations.map((item) => toMeeting(item.post, tab, false)),
+        ...createdPosts.map((post) => toMeeting(post, tab, true)),
+      ];
+    }
+
+    case "취소": {
+      const [participations, createdPosts] = await Promise.all([
+        fetchAllPages((page) =>
+          getMyParticipations({
+            scope: "CANCELLED",
+            page,
+            size: 20,
+          }),
+        ),
+        fetchAllPages((page) =>
+          getMyPosts({
+            status: "CANCELLED",
+            page,
+            size: 20,
+          }),
+        ),
+      ]);
+
+      return [
+        ...participations.map((item) => toMeeting(item.post, tab, false)),
+        ...createdPosts.map((post) => toMeeting(post, tab, true)),
+      ];
+    }
+  }
+}
 
 export default function MyMeetingsScreen() {
   const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<MeetingStatus>("참가한 모임");
 
-  const filteredMeetings = MEETINGS.filter(
-    (meeting) => meeting.status === activeTab,
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // 탭 변경 또는 화면 복귀 시 데이터 다시 조회
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const loadMeetings = async () => {
+        setLoading(true);
+        setError(null);
+        setMeetings([]);
+
+        try {
+          const data = await fetchMeetings(activeTab);
+
+          if (active) {
+            setMeetings(data);
+          }
+        } catch (error) {
+          if (active) {
+            setError(toApiError(error).message);
+          }
+        } finally {
+          if (active) {
+            setLoading(false);
+          }
+        }
+      };
+
+      void loadMeetings();
+
+      return () => {
+        active = false;
+      };
+    }, [activeTab, reloadKey]),
   );
 
-  const handleMeetingPress = (meeting: Meeting) => {
-    const isCreated = meeting.status === "만든 모임";
+  const handleRefresh = () => {
+    setReloadKey((prev) => prev + 1);
+  };
 
+  const handleMeetingPress = (meeting: Meeting) => {
     router.push({
-      pathname: isCreated
+      pathname: meeting.isCreated
         ? "/meetings/manage/detail"
         : "/meetings/manage/my-detail",
       params: {
+        postId: String(meeting.id),
         title: meeting.title,
         date: meeting.date,
         location: meeting.location,
         sport: meeting.sport,
         participants: meeting.participants,
+        status: meeting.status,
       },
     });
   };
@@ -106,9 +342,13 @@ export default function MyMeetingsScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={loading} onRefresh={handleRefresh} />
+        }
       >
         <View style={styles.header}>
           <Text style={styles.title}>내 모임</Text>
+
           <Text style={styles.subtitle}>
             참가 중인 운동과 내가 만든 모임을 확인해요.
           </Text>
@@ -139,23 +379,53 @@ export default function MyMeetingsScreen() {
             {activeTab === "참가한 모임" ? "다가오는 운동" : activeTab}
           </Text>
 
-          <Text style={styles.meetingCount}>{filteredMeetings.length}개</Text>
+          <Text style={styles.meetingCount}>
+            {loading || error ? "-" : `${meetings.length}개`}
+          </Text>
         </View>
 
-        {filteredMeetings.length > 0 ? (
-          filteredMeetings.map((meeting) => (
+        {loading ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="large" color="#141619" />
+
+            <Text style={styles.emptyDescription}>모임을 불러오고 있어요.</Text>
+          </View>
+        ) : error ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="alert-circle-outline" size={42} color="#CCCCCC" />
+
+            <Text style={styles.emptyTitle}>모임을 불러오지 못했어요.</Text>
+
+            <Text style={styles.emptyDescription}>{error}</Text>
+
+            <Pressable style={styles.retryButton} onPress={handleRefresh}>
+              <Text style={styles.retryButtonText}>다시 시도하기</Text>
+            </Pressable>
+          </View>
+        ) : meetings.length > 0 ? (
+          meetings.map((meeting) => (
             <Pressable
-              key={meeting.id}
+              key={`${meeting.isCreated}-${meeting.id}`}
               style={styles.meetingCard}
               onPress={() => handleMeetingPress(meeting)}
             >
               <View
                 style={[
                   styles.meetingImage,
-                  { backgroundColor: meeting.imageColor },
+                  {
+                    backgroundColor: meeting.imageColor,
+                  },
                 ]}
               >
-                <Text style={styles.meetingEmoji}>{meeting.emoji}</Text>
+                {meeting.thumbnailUrl ? (
+                  <Image
+                    source={{ uri: meeting.thumbnailUrl }}
+                    style={styles.thumbnail}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Text style={styles.meetingEmoji}>{meeting.emoji}</Text>
+                )}
               </View>
 
               <View style={styles.meetingInfo}>
@@ -174,7 +444,7 @@ export default function MyMeetingsScreen() {
                 </Text>
 
                 <Text style={styles.participantText}>
-                  참가 확정 · {meeting.participants}
+                  {meeting.statusLabel} · {meeting.participants}
                 </Text>
               </View>
             </Pressable>
@@ -186,7 +456,11 @@ export default function MyMeetingsScreen() {
             <Text style={styles.emptyTitle}>아직 모임이 없어요.</Text>
 
             <Text style={styles.emptyDescription}>
-              새로운 운동 모임에 참여해 보세요!
+              {activeTab === "취소"
+                ? "취소된 모임이 없어요."
+                : activeTab === "종료"
+                  ? "종료된 모임이 없어요."
+                  : "새로운 운동 모임에 참여해 보세요!"}
             </Text>
           </View>
         )}
@@ -299,6 +573,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+
+  thumbnail: {
+    width: "100%",
+    height: "100%",
   },
 
   meetingEmoji: {
@@ -359,6 +639,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#999999",
     marginTop: 8,
+    textAlign: "center",
+  },
+
+  retryButton: {
+    backgroundColor: "#141619",
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 20,
+  },
+
+  retryButtonText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 
   recommendButton: {
