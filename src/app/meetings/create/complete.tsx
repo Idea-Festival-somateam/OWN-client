@@ -1,12 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import {
-  Alert,
   Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  View,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -44,7 +43,7 @@ export default function CompleteScreen() {
 
   // 내 모임 보기
   const handleMyMeetings = () => {
-    Alert.alert("내 모임 보기", "추후 연결할 예정이에요.");
+    router.replace("/meetings/manage");
   };
 
   // 홈으로 돌아가기
