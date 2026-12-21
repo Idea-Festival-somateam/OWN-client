@@ -8,6 +8,7 @@ import { colors } from "@/constants/theme";
 import { useSession } from "@/stores/session";
 
 SplashScreen.preventAutoHideAsync();
+
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
@@ -15,15 +16,17 @@ export default function RootLayout() {
   const restore = useSession((s) => s.restore);
   const isLoggedIn = useSession((s) => s.isLoggedIn);
 
-  // 로그아웃하면 이전 사용자의 캐시(프로필, 채팅)를 지운다.
+  // 로그아웃하면 이전 사용자의 캐시를 지운다.
   useEffect(() => {
     if (!isLoggedIn) queryClient.removeQueries();
   }, [isLoggedIn]);
 
+  // 로그인 상태 복원
   useEffect(() => {
     restore();
   }, [restore]);
 
+  // 세션 확인이 끝나면 시작 화면을 표시한다.
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
@@ -34,7 +37,12 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <StatusBar style="dark" />
       <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
+        screenOptions={{
+          headerShown: false,
+          contentStyle: {
+            backgroundColor: colors.background,
+          },
+        }}
       />
     </QueryClientProvider>
   );
