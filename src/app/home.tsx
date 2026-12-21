@@ -21,6 +21,8 @@ import MapIcon from "../../image/Icon map.svg";
 import ChatIcon from "../../image/Icon chat.svg";
 import UserIcon from "../../image/Icon user.svg";
 
+import { useNotificationStore } from "../store/notificationStore";
+
 const COLORS = {
   black: "#111111",
   white: "#FFFFFF",
@@ -90,6 +92,9 @@ function AppIcon({
 export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const hasUnread = useNotificationStore((state) =>
+    state.notifications.some((notification) => !notification.isRead),
+  );
 
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [searchText, setSearchText] = useState("");
@@ -136,10 +141,13 @@ export default function Home() {
           <Wordmark width={74} height={27} />
 
           <Pressable
+            style={styles.bellButton}
             onPress={() => router.push("/notifications" as any)}
             hitSlop={10}
           >
-            <BellIcon width={23} height={23} />
+            <BellIcon width={28} height={28} />
+
+            {hasUnread && <View style={styles.bellUnreadDot} />}
           </Pressable>
         </View>
 
@@ -628,5 +636,24 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 3,
     backgroundColor: COLORS.white,
+  },
+
+  bellButton: {
+    width: 32,
+    height: 32,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  bellUnreadDot: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: "#FF3B4E",
+    borderWidth: 1,
+    borderColor: "#FFFFFF",
   },
 });

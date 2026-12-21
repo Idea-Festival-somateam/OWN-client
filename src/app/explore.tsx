@@ -1,17 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
   TextInput,
   Pressable,
   ScrollView,
-  Animated,
   StyleSheet,
   StatusBar,
   Keyboard,
-  Alert,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import SearchIcon from "../../image/search Icon.svg";
@@ -20,6 +18,7 @@ import SearchTabIcon from "../../image/Icon search.svg";
 import MapIcon from "../../image/Icon map.svg";
 import ChatIcon from "../../image/Icon chat.svg";
 import UserIcon from "../../image/Icon user.svg";
+import MateBlue from "../../image/mate blue.svg";
 
 const COLORS = {
   black: "#111111",
@@ -135,76 +134,124 @@ export default function Explore() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const [selectedCategory, setSelectedCategory] = useState("전체");
-  const [searchText, setSearchText] = useState("");
+  const params = useLocalSearchParams<{
+    category?: string;
+    date?: string;
+    status?: string;
+    level?: string;
+    sort?: string;
+    search?: string;
+  }>();
+
+  const [selectedCategory, setSelectedCategory] = useState(
+    params.category || "전체",
+  );
+  const [selectedDate, setSelectedDate] = useState(params.date || "이번 주");
+  const [selectedStatus, setSelectedStatus] = useState(
+    params.status || "모집 중",
+  );
+  const [selectedLevel, setSelectedLevel] = useState(params.level || "전체");
+  const [selectedSort, setSelectedSort] = useState(params.sort || "가까운 순");
+  const [searchText, setSearchText] = useState(params.search || "");
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
-  const scrollY = useRef(new Animated.Value(0)).current;
-
-  // 제목과 설명이 스크롤에 따라 사라지는 효과
-  const titleHeight = scrollY.interpolate({
-    inputRange: [0, 80],
-    outputRange: [72, 0],
-    extrapolate: "clamp",
-  });
-
-  const titleOpacity = scrollY.interpolate({
-    inputRange: [0, 35, 80],
-    outputRange: [1, 0.5, 0],
-    extrapolate: "clamp",
-  });
-
-  const titleTranslate = scrollY.interpolate({
-    inputRange: [0, 80],
-    outputRange: [0, -12],
-    extrapolate: "clamp",
-  });
-
   useEffect(() => {
-    const showSubscription = Keyboard.addListener("keyboardDidShow", () =>
+    const show = Keyboard.addListener("keyboardDidShow", () =>
       setKeyboardVisible(true),
     );
-
-    const hideSubscription = Keyboard.addListener("keyboardDidHide", () =>
+    const hide = Keyboard.addListener("keyboardDidHide", () =>
       setKeyboardVisible(false),
     );
 
     return () => {
-      showSubscription.remove();
-      hideSubscription.remove();
+      show.remove();
+      hide.remove();
     };
   }, []);
 
-  // 검색 및 카테고리 필터
+  // 조건 설정 페이지에서 돌아왔을 때 선택값 반영
+  useEffect(() => {
+    if (params.category) setSelectedCategory(params.category);
+    if (params.date) setSelectedDate(params.date);
+    if (params.status) setSelectedStatus(params.status);
+    if (params.level) setSelectedLevel(params.level);
+    if (params.sort) setSelectedSort(params.sort);
+    if (params.search !== undefined) setSearchText(params.search);
+  }, [
+    params.category,
+    params.date,
+    params.status,
+    params.level,
+    params.sort,
+    params.search,
+  ]);
+
   const filteredMeetings = useMemo(() => {
-    return meetings.filter((meeting) => {
+    let result = meetings.filter((meeting) => {
       const matchesCategory =
         selectedCategory === "전체" || meeting.category === selectedCategory;
 
-      const searchTarget = `${meeting.title} ${meeting.category} ${meeting.date}`;
+      const searchTarget =
+        `${meeting.title} ${meeting.category} ${meeting.date}`.toLowerCase();
 
-      const matchesSearch = searchTarget
-        .toLowerCase()
-        .includes(searchText.trim().toLowerCase());
+      const matchesSearch = searchTarget.includes(
+        searchText.trim().toLowerCase(),
+      );
 
-      return matchesCategory && matchesSearch;
+      const matchesDate =
+        selectedDate === "전체" ||
+        (selectedDate === "오늘" && meeting.date.startsWith("오늘")) ||
+        (selectedDate === "주말" &&
+          (meeting.date.startsWith("토요일") ||
+            meeting.date.startsWith("일요일"))) ||
+        selectedDate === "이번 주";
+
+      // 현재 예시 데이터에는 모집 상태와 수준 정보가 없으므로
+      // 상태 및 수준은 화면 연결용 기본값으로 처리
+      const matchesStatus = selectedStatus === "모두" || true;
+      const matchesLevel = selectedLevel === "전체" || true;
+
+      return (
+        matchesCategory &&
+        matchesSearch &&
+        matchesDate &&
+        matchesStatus &&
+        matchesLevel
+      );
     });
-  }, [selectedCategory, searchText]);
+
+    if (selectedSort === "가까운 순") {
+      result.sort((a, b) => parseFloat(a.distance) - parseFloat(b.distance));
+    }
+
+    return result;
+  }, [
+    selectedCategory,
+    selectedDate,
+    selectedStatus,
+    selectedLevel,
+    selectedSort,
+    searchText,
+  ]);
+
+  const openConditions = () => {
+    Keyboard.dismiss();
+
+    router.push({
+      pathname: "/searchFilter",
+      params: {
+        category: selectedCategory,
+        date: selectedDate,
+        status: selectedStatus,
+        level: selectedLevel,
+        sort: selectedSort,
+        search: searchText,
+      },
+    } as any);
+  };
 
   const handleMeetingPress = (id: string) => {
     router.push(`/meetings/${id}` as any);
-  };
-
-  const handleLocation = () => {
-    Alert.alert("위치 설정", "거리 설정 기능은 추후 연결할 예정이에요.");
-  };
-
-  const handleDate = () => {
-    Alert.alert("날짜 선택", "날짜 선택 기능은 추후 연결할 예정이에요.");
-  };
-
-  const handleSort = () => {
-    Alert.alert("정렬", "가까운 순으로 표시하고 있어요.");
   };
 
   const navigate = (page: string) => {
@@ -219,30 +266,14 @@ export default function Explore() {
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
 
-      {/* 고정 상단 영역 */}
-      <View style={[styles.header, { paddingTop: insets.top + 5 }]}>
-        {/* 스크롤에 따라 사라지는 제목 */}
-        <Animated.View
-          style={[
-            styles.titleArea,
-            {
-              height: titleHeight,
-              opacity: titleOpacity,
-              transform: [{ translateY: titleTranslate }],
-            },
-          ]}
-        >
-          <Text style={styles.title}>모임 찾아보기</Text>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <Text style={styles.title}>모임 찾아보기</Text>
+        <Text style={styles.subtitle}>
+          운동 종류와 일정으로 딱 맞는 모임을 찾아요.
+        </Text>
 
-          <Text style={styles.subtitle}>
-            운동 종류와 일정으로 딱 맞는 모임을 찾아요.
-          </Text>
-        </Animated.View>
-
-        {/* 검색창 */}
         <View style={styles.searchBox}>
           <SearchIcon width={19} height={19} />
-
           <TextInput
             style={styles.searchInput}
             placeholder="운동명, 지역, 모임 이름 검색"
@@ -253,7 +284,6 @@ export default function Explore() {
           />
         </View>
 
-        {/* 카테고리 */}
         <View style={styles.categoryRow}>
           {categories.map((category) => {
             const selected = selectedCategory === category;
@@ -280,53 +310,39 @@ export default function Explore() {
           })}
         </View>
 
-        {/* 위치 및 날짜 */}
         <View style={styles.filterRow}>
-          <Pressable style={styles.filterButton} onPress={handleLocation}>
-            <Text style={styles.filterIcon}>⌖</Text>
-            <Text style={styles.filterText}>내 위치 3km</Text>
-            <Text style={styles.arrow}>▾</Text>
+          <Pressable style={styles.locationButton}>
+            <Text style={styles.locationIcon}>⌖</Text>
+            <Text style={styles.locationText}>광주 서구 치평동</Text>
+            <Text style={styles.locationArrow}>▾</Text>
           </Pressable>
 
-          <Pressable style={styles.filterButton} onPress={handleDate}>
-            <Text style={styles.calendarIcon}>▦</Text>
-            <Text style={styles.filterText}>이번 주</Text>
-            <Text style={styles.arrow}>▾</Text>
+          <Pressable style={styles.conditionButton} onPress={openConditions}>
+            <Text style={styles.conditionText}>조건 설정</Text>
+            <Text style={styles.conditionArrow}>›</Text>
           </Pressable>
         </View>
       </View>
 
-      {/* 근처 모임 제목 - 고정 */}
       <View style={styles.listHeader}>
         <Text style={styles.listTitle}>
           근처 모임 {filteredMeetings.length}개
         </Text>
-
-        <Pressable onPress={handleSort}>
-          <Text style={styles.sortText}>가까운 순 ▾</Text>
-        </Pressable>
       </View>
 
-      {/* 모집글만 스크롤 */}
-      <Animated.ScrollView
-        style={styles.scrollArea}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false },
-        )}
-        scrollEventThrottle={16}
-      >
-        {filteredMeetings.length > 0 ? (
-          filteredMeetings.map((meeting) => (
+      {filteredMeetings.length > 0 ? (
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {filteredMeetings.map((meeting) => (
             <Pressable
               key={meeting.id}
               style={styles.meetingCard}
               onPress={() => handleMeetingPress(meeting.id)}
             >
-              {/* 사진은 추후 연결 */}
               <View style={styles.meetingImage} />
 
               <View style={styles.meetingInfo}>
@@ -340,32 +356,30 @@ export default function Explore() {
 
                 <View style={styles.meetingMeta}>
                   <Text style={styles.meetingMetaText}>{meeting.category}</Text>
-
                   <Text style={styles.metaDot}>·</Text>
-
                   <Text style={styles.meetingMetaText}>{meeting.members}</Text>
                 </View>
               </View>
             </Pressable>
-          ))
-        ) : (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyTitle}>찾는 모임이 없어요.</Text>
+          ))}
 
-            <Text style={styles.emptyDescription}>
-              다른 운동이나 검색어를 입력해 보세요.
-            </Text>
-          </View>
-        )}
+          <Text style={styles.guideText}>
+            좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
+          </Text>
+          <View style={{ height: 100 }} />
+        </ScrollView>
+      ) : (
+        <View style={styles.emptyState}>
+          <MateBlue width={190} height={210} />
 
-        <Text style={styles.guideText}>
-          좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
-        </Text>
+          <Text style={styles.emptyTitle}>조건에 맞는 모임이 없어요.</Text>
 
-        <View style={{ height: 90 }} />
-      </Animated.ScrollView>
+          <Text style={styles.emptyDescription}>
+            필터를 바꾸거나 새로운 모임을 만들어보세요.
+          </Text>
+        </View>
+      )}
 
-      {/* 하단 내비게이션 */}
       {!keyboardVisible && (
         <View
           style={[
@@ -389,7 +403,6 @@ export default function Explore() {
                 onPress={() => navigate(item.route)}
               >
                 <IconComponent width={23} height={23} />
-
                 {index === 1 && <View style={styles.activeDot} />}
               </Pressable>
             );
@@ -405,215 +418,183 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.white,
   },
-
   header: {
     paddingHorizontal: 28,
     backgroundColor: COLORS.white,
   },
-
-  titleArea: {
-    overflow: "hidden",
-    justifyContent: "flex-start",
-  },
-
   title: {
     fontSize: 24,
     fontWeight: "800",
     color: COLORS.black,
     letterSpacing: -0.7,
   },
-
   subtitle: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.subText,
-    marginTop: 7,
+    marginTop: 9,
   },
-
   searchBox: {
-    height: 53,
+    height: 60,
     borderRadius: 17,
     backgroundColor: COLORS.gray,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 17,
-    marginTop: 9,
+    paddingHorizontal: 18,
+    marginTop: 31,
   },
-
   searchInput: {
     flex: 1,
     marginLeft: 12,
-    fontSize: 13,
+    fontSize: 14,
     color: COLORS.black,
   },
-
   categoryRow: {
     flexDirection: "row",
     gap: 8,
-    marginTop: 12,
-    marginBottom: 10,
+    marginTop: 20,
+    marginBottom: 12,
   },
-
   categoryButton: {
-    height: 38,
-    minWidth: 70,
-    paddingHorizontal: 16,
+    height: 42,
+    minWidth: 75,
+    paddingHorizontal: 17,
     borderRadius: 24,
     backgroundColor: COLORS.gray,
     alignItems: "center",
     justifyContent: "center",
   },
-
   categorySelected: {
     backgroundColor: COLORS.black,
   },
-
   categoryText: {
-    fontSize: 12,
+    fontSize: 13,
     color: COLORS.text,
     fontWeight: "500",
   },
-
   categorySelectedText: {
     color: COLORS.white,
   },
-
   filterRow: {
-    height: 43,
+    height: 62,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-around",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderColor: COLORS.border,
   },
-
-  filterButton: {
+  locationButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  locationIcon: {
+    fontSize: 17,
+    color: COLORS.subText,
+  },
+  locationText: {
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  locationArrow: {
+    fontSize: 12,
+    color: COLORS.text,
+  },
+  conditionButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
   },
-
-  filterIcon: {
-    fontSize: 16,
+  conditionText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.black,
+  },
+  conditionArrow: {
+    fontSize: 25,
     color: COLORS.subText,
   },
-
-  calendarIcon: {
-    fontSize: 15,
-    color: COLORS.text,
-  },
-
-  filterText: {
-    fontSize: 12,
-    color: COLORS.text,
-  },
-
-  arrow: {
-    fontSize: 13,
-    color: COLORS.text,
-  },
-
   listHeader: {
     paddingHorizontal: 28,
-    height: 52,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    height: 66,
+    justifyContent: "center",
   },
-
   listTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "800",
     color: COLORS.black,
   },
-
-  sortText: {
-    fontSize: 12,
-    color: COLORS.subText,
-  },
-
   scrollArea: {
     flex: 1,
   },
-
   scrollContent: {
     paddingHorizontal: 28,
-    paddingBottom: 90,
+    paddingBottom: 100,
   },
-
   meetingCard: {
-    height: 107,
+    minHeight: 141,
     flexDirection: "row",
     alignItems: "center",
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-
   meetingImage: {
-    width: 74,
-    height: 74,
-    borderRadius: 11,
+    width: 98,
+    height: 98,
+    borderRadius: 13,
     backgroundColor: COLORS.gray,
   },
-
   meetingInfo: {
     flex: 1,
     marginLeft: 17,
   },
-
   meetingTitle: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "800",
     color: COLORS.black,
   },
-
   meetingDate: {
-    fontSize: 11,
+    fontSize: 13,
     color: COLORS.subText,
-    marginTop: 9,
+    marginTop: 12,
   },
-
   meetingMeta: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 9,
+    marginTop: 11,
   },
-
   meetingMetaText: {
-    fontSize: 11,
+    fontSize: 13,
     color: COLORS.text,
   },
-
   metaDot: {
-    marginHorizontal: 9,
+    marginHorizontal: 10,
     color: COLORS.text,
   },
-
-  emptyState: {
-    minHeight: 220,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 9,
-  },
-
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: COLORS.text,
-  },
-
-  emptyDescription: {
-    fontSize: 12,
-    color: COLORS.subText,
-  },
-
   guideText: {
     fontSize: 11,
     color: COLORS.subText,
-    marginTop: 20,
+    marginTop: 27,
   },
-
+  emptyState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    paddingBottom: 65,
+  },
+  emptyTitle: {
+    fontSize: 21,
+    fontWeight: "800",
+    color: COLORS.black,
+    marginTop: 18,
+  },
+  emptyDescription: {
+    fontSize: 14,
+    color: COLORS.subText,
+    marginTop: 17,
+    textAlign: "center",
+  },
   bottomNavigation: {
     position: "absolute",
     left: 24,

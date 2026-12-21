@@ -183,6 +183,16 @@ const meetingData = [
   },
 ];
 
+// 현재 인원과 모집 정원을 비교해 모집 완료 여부 확인
+const isRecruitmentClosed = (members: string) => {
+  const [current, total] = members
+    .replace("명", "")
+    .split("/")
+    .map((value) => Number(value.trim()));
+
+  return current >= total;
+};
+
 export default function MeetingDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -201,6 +211,8 @@ export default function MeetingDetail() {
     );
   }
 
+  const isClosed = isRecruitmentClosed(meeting.members);
+
   const handleReport = () => {
     router.push({
       pathname: "/report",
@@ -212,12 +224,18 @@ export default function MeetingDetail() {
   };
 
   const handleJoin = () => {
+    if (isClosed) return;
+
     Alert.alert("모임 참여", `${meeting.title} 모임에 참여 신청할까요?`, [
-      { text: "취소", style: "cancel" },
+      {
+        text: "취소",
+        style: "cancel",
+      },
       {
         text: "신청하기",
-        onPress: () =>
-          Alert.alert("안내", "모임 참여 기능은 추후 연결할 예정이에요."),
+        onPress: () => {
+          Alert.alert("참여 신청 완료", "모임 참여 신청이 완료되었어요!");
+        },
       },
     ]);
   };
@@ -244,7 +262,7 @@ export default function MeetingDetail() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* 대표 이미지: 사진이 없으면 기본 이미지 표시 */}
+        {/* 대표 이미지 */}
         <View style={styles.coverImage}>
           <RepresentCommon
             width="100%"
@@ -255,8 +273,12 @@ export default function MeetingDetail() {
 
         {/* 모집 상태 및 카테고리 */}
         <View style={styles.badgeRow}>
-          <View style={styles.statusBadge}>
-            <Text style={styles.statusText}>모집 중</Text>
+          <View
+            style={[styles.statusBadge, isClosed && styles.closedStatusBadge]}
+          >
+            <Text style={styles.statusText}>
+              {isClosed ? "모집 완료" : "모집 중"}
+            </Text>
           </View>
 
           <View style={styles.categoryBadge}>
@@ -313,7 +335,9 @@ export default function MeetingDetail() {
           <Text style={styles.infoLabel}>인원</Text>
           <View style={styles.memberValue}>
             <Text style={styles.infoValue}>{meeting.members}</Text>
-            <Text style={styles.remainingText}>· {meeting.remaining}</Text>
+            {!isClosed && (
+              <Text style={styles.remainingText}>· {meeting.remaining}</Text>
+            )}
           </View>
         </View>
 
@@ -337,8 +361,14 @@ export default function MeetingDetail() {
           { paddingBottom: Math.max(insets.bottom, 12) },
         ]}
       >
-        <Pressable style={styles.joinButton} onPress={handleJoin}>
-          <Text style={styles.joinButtonText}>모임 참여하기</Text>
+        <Pressable
+          style={[styles.joinButton, isClosed && styles.closedButton]}
+          onPress={handleJoin}
+          disabled={isClosed}
+        >
+          <Text style={styles.joinButtonText}>
+            {isClosed ? "모집이 마감되었어요" : "모임 참여하기"}
+          </Text>
         </Pressable>
       </View>
     </View>
@@ -417,6 +447,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 15,
+  },
+
+  closedStatusBadge: {
+    backgroundColor: "#7E7E7E",
   },
 
   statusText: {
@@ -578,6 +612,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.black,
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  closedButton: {
+    backgroundColor: "#7E7E7E",
   },
 
   joinButtonText: {
