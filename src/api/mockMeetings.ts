@@ -1,15 +1,16 @@
 import type {
-    CancelParticipationResponse,
-    MyParticipationItem,
-    MyParticipationsParams,
-    MyPostsParams,
-    PageResponse,
-    Participant,
-    PostConditions,
-    PostDetail,
-    PostSummary,
-    RegionOption,
-    SportOption,
+  CancelParticipationResponse,
+  CreatePostRequest,
+  MyParticipationItem,
+  MyParticipationsParams,
+  MyPostsParams,
+  PageResponse,
+  Participant,
+  PostConditions,
+  PostDetail,
+  PostSummary,
+  RegionOption,
+  SportOption,
 } from "@/types/meeting";
 
 import { ApiError } from "@/api/client";
@@ -204,6 +205,11 @@ const posts: PostDetail[] = [
   },
 ];
 
+let nextPostId = Math.max(0, ...posts.map((post) => post.postId)) + 1;
+
+let nextChatRoomId =
+  Math.max(0, ...posts.map((post) => post.chatRoomId ?? 0)) + 1;
+
 // 네트워크 응답 지연 테스트
 const delay = (ms = 300) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -256,6 +262,137 @@ function findPost(postId: number): PostDetail {
 }
 
 export const mockMeetings = {
+  // 모임 생성
+  async createMeeting(data: CreatePostRequest): Promise<PostDetail> {
+    await delay();
+
+    const now = Date.now();
+    const startAt = new Date(data.startAt).getTime();
+    const endAt = new Date(data.endAt).getTime();
+
+    const deadlineAt = new Date(data.deadlineAt ?? data.startAt).getTime();
+
+    // 제목 확인
+    if (!data.title.trim() || data.title.length > 40) {
+      throw new ApiError("INVALID_REQUEST", "제목은 1~40자로 입력해 주세요.");
+    }
+
+    // 운동 일정 확인
+    if (
+      !Number.isFinite(startAt) ||
+      !Number.isFinite(endAt) ||
+      !Number.isFinite(deadlineAt) ||
+      startAt <= now ||
+      startAt > now + 30 * 24 * 60 * 60 * 1000 ||
+      endAt <= startAt ||
+      deadlineAt > startAt ||
+      deadlineAt <= now
+    ) {
+      throw new ApiError("INVALID_SCHEDULE", "운동 일정을 다시 확인해 주세요.");
+    }
+
+    // 모집 인원 확인
+    if (
+      !Number.isInteger(data.capacity) ||
+      data.capacity < 2 ||
+      data.capacity > 50
+    ) {
+      throw new ApiError(
+        "INVALID_CAPACITY",
+        "모집 인원은 2~50명으로 설정해 주세요.",
+      );
+    }
+
+    // 모임 설명 확인
+    if (data.description.length > 1000) {
+      throw new ApiError(
+        "INVALID_REQUEST",
+        "모임 설명은 1000자 이하로 입력해 주세요.",
+      );
+    }
+
+    // 이미지 개수 확인
+    if ((data.imageUrls?.length ?? 0) > 3) {
+      throw new ApiError(
+        "TOO_MANY_IMAGES",
+        "이미지는 최대 3장까지 등록할 수 있어요.",
+      );
+    }
+
+    // 기타 운동 종목 확인
+    if (
+      data.sport === "OTHER" &&
+      (!data.sportOther ||
+        data.sportOther.trim().length < 2 ||
+        data.sportOther.trim().length > 20)
+    ) {
+      throw new ApiError(
+        "INVALID_REQUEST",
+        "운동 종목을 2~20자로 입력해 주세요.",
+      );
+    }
+
+    const newPost: PostDetail = {
+      postId: nextPostId++,
+
+      title: data.title.trim(),
+      sport: data.sport,
+
+      sportOther: data.sport === "OTHER" ? data.sportOther : null,
+
+      region: data.region,
+      place: data.place,
+
+      startAt: data.startAt,
+      endAt: data.endAt,
+
+      deadlineAt: data.deadlineAt ?? data.startAt,
+
+      deadlineCustom: data.deadlineAt !== null,
+
+      capacity: data.capacity,
+      confirmedCount: 1,
+
+      status: "OPEN",
+      closedReason: null,
+
+      conditions: copy(data.conditions),
+
+      thumbnailUrl: data.imageUrls?.[0] ?? null,
+
+      author: {
+        userId: me.userId,
+        nickname: me.nickname,
+        profileImageUrl: me.profileImageUrl,
+      },
+
+      description: data.description,
+      imageUrls: [...(data.imageUrls ?? [])],
+
+      participants: [
+        {
+          ...me,
+          isAuthor: true,
+        },
+      ],
+
+      myParticipation: "AUTHOR",
+
+      joinable: {
+        available: false,
+        reason: "OWN_POST",
+      },
+
+      chatRoomId: nextChatRoomId++,
+
+      createdAt: new Date().toISOString(),
+    };
+
+    // 생성한 모임을 Mock 데이터에 추가
+    posts.unshift(newPost);
+
+    return copy(newPost);
+  },
   // 운동 종목 조회
   async getSports(): Promise<SportOption[]> {
     await delay();

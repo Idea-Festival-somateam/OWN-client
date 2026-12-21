@@ -2,23 +2,23 @@ import { api as meetingApi, USE_MOCK } from "@/api/client";
 import { mockMeetings } from "@/api/mockMeetings";
 
 import type {
-    CancelParticipationResponse,
-    CancelPostRequest,
-    CreatePostRequest,
-    JoinPostResponse,
-    MyParticipationItem,
-    MyParticipationsParams,
-    MyPostsParams,
-    PageResponse,
-    Participant,
-    PostDetail,
-    PostSummary,
-    RegionOption,
-    SportOption,
-    UpdatePostRequest,
-    UpdateScheduleRequest,
-    UpdateScheduleResponse,
-    UploadPostImageResponse,
+  CancelParticipationResponse,
+  CancelPostRequest,
+  CreatePostRequest,
+  JoinPostResponse,
+  MyParticipationItem,
+  MyParticipationsParams,
+  MyPostsParams,
+  PageResponse,
+  Participant,
+  PostDetail,
+  PostSummary,
+  RegionOption,
+  SportOption,
+  UpdatePostRequest,
+  UpdateScheduleRequest,
+  UpdateScheduleResponse,
+  UploadPostImageResponse,
 } from "@/types/meeting";
 
 // 운동 종목 조회
@@ -86,11 +86,14 @@ export const getMeetingParticipants = async (
 export const createMeeting = async (
   data: CreatePostRequest,
 ): Promise<PostDetail> => {
+  // Mock 모드
   if (USE_MOCK) {
-    throw new Error("모임 생성 Mock API는 아직 구현되지 않았습니다.");
+    return mockMeetings.createMeeting(data);
   }
 
+  // 실제 서버 모드
   const response = await meetingApi.post("/v1/posts", data);
+
   return response.data;
 };
 
