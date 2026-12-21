@@ -1,13 +1,31 @@
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from "react-native";
 
 import { colors } from "@/constants/theme";
 
-type Props = TextInputProps & { label: string; hint?: string; error?: string };
+type Props = TextInputProps & {
+  label: string;
+  hint?: string;
+  error?: string;
+  hideLabel?: boolean;
+};
 
-export function TextField({ label, hint, error, style, ...props }: Props) {
+export function TextField({
+  label,
+  hint,
+  error,
+  hideLabel,
+  style,
+  ...props
+}: Props) {
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>{label}</Text>
+      {!hideLabel && <Text style={styles.label}>{label}</Text>}
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colors.placeholder}
@@ -17,7 +35,9 @@ export function TextField({ label, hint, error, style, ...props }: Props) {
         {...props}
       />
       {!!(error || hint) && (
-        <Text style={[styles.hint, !!error && styles.error]}>{error || hint}</Text>
+        <Text style={[styles.hint, !!error && styles.error]}>
+          {error || hint}
+        </Text>
       )}
     </View>
   );

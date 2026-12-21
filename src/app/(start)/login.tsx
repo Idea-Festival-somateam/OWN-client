@@ -43,13 +43,21 @@ export default function Login() {
   return (
     <Screen
       back
+      top={<Text style={styles.brand}>OWN</Text>}
       title="다시 만나서 반가워요!"
-      description="이메일과 비밀번호로 로그인해 주세요."
+      description="닉네임과 비밀번호로 로그인해 주세요."
       footer={
         <>
-          <Button label="로그인" onPress={submit} disabled={!canSubmit} loading={loading} />
+          <Button
+            label="로그인"
+            onPress={submit}
+            disabled={!canSubmit}
+            loading={loading}
+          />
+
           <Button
             variant="text"
+            bold
             label="아직 회원이 아니신가요?  회원가입"
             onPress={() => router.push("/signup")}
           />
@@ -57,8 +65,8 @@ export default function Login() {
       }
     >
       <TextField
-        label="이메일"
-        placeholder="이메일을 입력해 주세요"
+        label="닉네임"
+        placeholder="닉네임을 입력해 주세요"
         keyboardType="email-address"
         textContentType="emailAddress"
         value={email}
@@ -83,6 +91,16 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  errorBox: { padding: 14, borderRadius: 12, backgroundColor: colors.accentSoft },
+  brand: {
+    marginBottom: 24,
+    fontSize: 40,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  errorBox: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: colors.accentSoft,
+  },
   errorText: { color: colors.danger, fontSize: 13, textAlign: "center" },
 });

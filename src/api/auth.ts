@@ -3,35 +3,23 @@ import { mockAuth } from "@/api/mock";
 import { mockProfile } from "@/api/mockProfile";
 import type {
   AuthResponse,
-  EmailCode,
   Region,
   SignupRequest,
   SportLevel,
   Term,
 } from "@/types/user";
 
-// 인증 API는 명세 '1. 회원·인증'을 따른다. 재발급(reissue)은 client.ts에 있다.
-
-export async function sendEmailCode(email: string): Promise<EmailCode> {
-  if (USE_MOCK) return mockAuth.sendCode(email);
-  const { data } = await api.post<EmailCode>("/v1/auth/email-codes", { email });
-  return data;
-}
-
-export async function verifyEmailCode(email: string, code: string): Promise<string> {
-  if (USE_MOCK) return mockAuth.verifyCode(code);
-  const { data } = await api.post<{ verificationToken: string }>("/v1/auth/email-codes/verify", {
-    email,
-    code,
-  });
-  return data.verificationToken;
-}
+// 닉네임+비밀번호 방식. 명세 '1. 회원·인증'(이메일 방식)과 달라서 서버도 맞춰야 한다.
+// 재발급(reissue)은 client.ts에 있다.
 
 export async function isNicknameAvailable(nickname: string): Promise<boolean> {
   if (USE_MOCK) return mockAuth.isNicknameAvailable(nickname);
-  const { data } = await api.get<{ available: boolean }>("/v1/auth/nicknames/availability", {
-    params: { nickname },
-  });
+  const { data } = await api.get<{ available: boolean }>(
+    "/v1/auth/nicknames/availability",
+    {
+      params: { nickname },
+    },
+  );
   return data.available;
 }
 
@@ -47,9 +35,15 @@ export async function signup(body: SignupRequest): Promise<AuthResponse> {
   return data;
 }
 
-export async function login(email: string, password: string): Promise<AuthResponse> {
-  if (USE_MOCK) return mockAuth.login(email, password);
-  const { data } = await api.post<AuthResponse>("/v1/auth/login", { email, password });
+export async function login(
+  nickname: string,
+  password: string,
+): Promise<AuthResponse> {
+  if (USE_MOCK) return mockAuth.login(nickname, password);
+  const { data } = await api.post<AuthResponse>("/v1/auth/login", {
+    nickname,
+    password,
+  });
   return data;
 }
 

@@ -8,9 +8,17 @@ type Props = {
   disabled?: boolean;
   loading?: boolean;
   variant?: "primary" | "text";
+  bold?: boolean;
 };
 
-export function Button({ label, onPress, disabled, loading, variant = "primary" }: Props) {
+export function Button({
+  label,
+  onPress,
+  disabled,
+  loading,
+  variant = "primary",
+  bold,
+}: Props) {
   const primary = variant === "primary";
   const blocked = disabled || loading;
   return (
@@ -29,17 +37,31 @@ export function Button({ label, onPress, disabled, loading, variant = "primary" 
       {loading ? (
         <ActivityIndicator color={primary ? colors.white : colors.text} />
       ) : (
-        <Text style={primary ? styles.primaryLabel : styles.textLabel}>{label}</Text>
+        <Text
+          style={
+            primary
+              ? styles.primaryLabel
+              : [styles.textLabel, bold && styles.bold]
+          }
+        >
+          {label}
+        </Text>
       )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  base: {
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   primary: { minHeight: 52, backgroundColor: colors.text },
   disabled: { backgroundColor: colors.disabled },
   pressed: { opacity: 0.75 },
   primaryLabel: { color: colors.white, fontSize: 16, fontWeight: "700" },
   textLabel: { color: colors.subText, fontSize: 14 },
+  bold: { fontWeight: "700", color: colors.text },
 });

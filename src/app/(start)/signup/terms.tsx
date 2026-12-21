@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -11,38 +11,37 @@ import { Screen } from "@/components/Screen";
 import { colors } from "@/constants/theme";
 import { useSession } from "@/stores/session";
 import { useSignupDraft } from "@/stores/signup";
-import type { Gender } from "@/types/user";
 
 export default function TermsStep() {
-  const { birthDate, gender } = useLocalSearchParams<{ birthDate: string; gender: Gender }>();
   const [agreed, setAgreed] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
-  const nickname = useSignupDraft((s) => s.nickname);
+  const { nickname, password: savedPassword } = useSignupDraft();
   const terms = useQuery({ queryKey: ["terms"], queryFn: getTerms });
   const list = terms.data ?? [];
-  const ok = list.length > 0 && list.every((t) => !t.required || agreed.includes(t.termsCode));
+  const ok =
+    list.length > 0 &&
+    list.every((t) => !t.required || agreed.includes(t.termsCode));
 
-  if (!done && (!nickname || !birthDate || !gender)) return <Redirect href="/signup" />;
+  if (!done && (!nickname || !savedPassword))
+    return <Redirect href="/signup" />;
 
   const toggle = (code: string) =>
-    setAgreed((list) => (list.includes(code) ? list.filter((c) => c !== code) : [...list, code]));
+    setAgreed((list) =>
+      list.includes(code) ? list.filter((c) => c !== code) : [...list, code],
+    );
 
   const submit = async () => {
     if (loading) return;
     setLoading(true);
     setError("");
-    const { email, verificationToken, password, reset } = useSignupDraft.getState();
+    const { password, reset } = useSignupDraft.getState();
     try {
       // 가입하면 바로 로그인된다.
       const result = await signup({
-        verificationToken,
-        email,
-        password,
         nickname,
-        birthDate,
-        gender,
+        password,
         agreements: list.map((t) => ({
           termsCode: t.termsCode,
           version: t.version,
@@ -58,17 +57,22 @@ export default function TermsStep() {
       const apiError = toApiError(e);
       setError(apiError.message);
       setLoading(false);
-      // 이메일 인증(30분)이 지났으면 처음부터 다시 한다.
-      if (apiError.code === "EMAIL_NOT_VERIFIED") router.dismissTo("/signup");
     }
   };
 
   return (
     <Screen
       back
-      step="5 / 5"
+      step="4 / 4"
       title="약관에 동의해 주세요"
-      footer={<Button label="가입 완료" onPress={submit} disabled={!ok} loading={loading} />}
+      footer={
+        <Button
+          label="가입 완료"
+          onPress={submit}
+          disabled={!ok}
+          loading={loading}
+        />
+      }
     >
       <View>
         {list.map((t) => {
@@ -87,7 +91,10 @@ export default function TermsStep() {
                 </Text>
               </Pressable>
               {!!t.url && (
-                <Pressable accessibilityRole="link" onPress={() => openBrowserAsync(t.url)}>
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => openBrowserAsync(t.url)}
+                >
                   <Text style={styles.view}>보기</Text>
                 </Pressable>
               )}
