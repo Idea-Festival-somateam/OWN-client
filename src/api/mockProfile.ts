@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/client";
-import type { Gender, MyProfile, UserPublic } from "@/types/user";
+import type { MyProfile, UserPublic } from "@/types/user";
 
 // 가짜 서버의 프로필. 앱을 새로고침하면 초기화된다.
 const MATE: UserPublic = {
@@ -28,10 +28,9 @@ const current = () => {
 export const mockProfile = {
   currentId: () => currentId,
   /** 로그인한 사용자를 바꾼다. 처음이면 빈 프로필을 만든다. */
-  use: (user: { userId: number; nickname: string; gender: Gender; birthDate: string }) => {
+  use: (user: { userId: number; nickname: string }) => {
     currentId = user.userId;
     if (profiles.has(currentId)) return;
-    const age = new Date().getFullYear() - Number(user.birthDate.slice(0, 4));
     profiles.set(currentId, {
       userId: user.userId,
       nickname: user.nickname,
@@ -39,8 +38,8 @@ export const mockProfile = {
       bio: "",
       regions: [],
       sports: [],
-      gender: user.gender,
-      ageGroup: Math.floor(age / 10) * 10,
+      gender: null,
+      ageGroup: null,
       preferredDays: [],
       preferredTimes: [],
       genderPublic: true,
@@ -52,13 +51,15 @@ export const mockProfile = {
     const taken = [MATE, ...profiles.values()].some(
       (p) => p.userId !== currentId && p.nickname === patch.nickname,
     );
-    if (taken) throw new ApiError("NICKNAME_DUPLICATED", "이미 쓰고 있는 닉네임이에요.");
+    if (taken)
+      throw new ApiError("NICKNAME_DUPLICATED", "이미 쓰고 있는 닉네임이에요.");
     profiles.set(currentId, { ...current(), ...patch });
   },
   user: async (userId: number): Promise<UserPublic> => {
     if (userId === MATE.userId) return MATE;
     const found = profiles.get(userId);
-    if (!found) throw new ApiError("USER_NOT_FOUND", "찾을 수 없는 사용자예요.");
+    if (!found)
+      throw new ApiError("USER_NOT_FOUND", "찾을 수 없는 사용자예요.");
     return {
       ...found,
       gender: found.genderPublic ? found.gender : null,

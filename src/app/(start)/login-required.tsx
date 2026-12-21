@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -17,19 +18,30 @@ export default function LoginRequired() {
         <>
           <Button
             label="로그인하기"
-            onPress={() => router.push({ pathname: "/login", params: { returnTo } })}
+            onPress={() =>
+              router.push({ pathname: "/login", params: { returnTo } })
+            }
           />
-          <Button variant="text" label="모임 둘러보기" onPress={() => router.replace("/home")} />
+          <Button
+            variant="text"
+            label="모임 둘러보기"
+            onPress={() => router.replace("/home")}
+          />
         </>
       }
     >
       <View style={styles.center}>
-        <View style={styles.circle}>
-          <Text style={styles.emoji}>🏀</Text>
-        </View>
+        <Image
+          source={require("../../../assets/images/login-required.png")}
+          style={styles.art}
+          contentFit="contain"
+          accessibilityLabel="농구공을 든 OWN 캐릭터"
+        />
         <Text style={styles.title}>로그인하고 함께 운동해요!</Text>
         <Text style={styles.sub}>
-          {"모임 상세는 로그인 전에도 볼 수 있어요.\n참가 신청은 로그인 후 진행할 수 있습니다."}
+          {
+            "모임 상세는 로그인 전에도 볼 수 있어요.\n참가 신청은 로그인 후 진행할 수 있습니다."
+          }
         </Text>
       </View>
     </Screen>
@@ -37,16 +49,18 @@ export default function LoginRequired() {
 }
 
 const styles = StyleSheet.create({
-  center: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 16 },
-  circle: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: colors.accentSoft,
+  center: {
+    flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
+    gap: 16,
   },
-  emoji: { fontSize: 52 },
+  art: { width: 220, height: 220 },
   title: { fontSize: 20, fontWeight: "800", color: colors.text },
-  sub: { textAlign: "center", fontSize: 13, lineHeight: 20, color: colors.subText },
+  sub: {
+    textAlign: "center",
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.subText,
+  },
 });

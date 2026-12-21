@@ -1,4 +1,11 @@
-import type { DayOfWeek, Gender, Level, Region, Sport, TimeSlot } from "@/types/user";
+import type {
+  DayOfWeek,
+  Gender,
+  Level,
+  Region,
+  Sport,
+  TimeSlot,
+} from "@/types/user";
 
 // 종목 목록은 팀 미정(PRD Q-01). 디자인에 있는 8개를 임시로 사용한다.
 export const SPORTS: { code: Sport; label: string; icon: string }[] = [
@@ -9,7 +16,7 @@ export const SPORTS: { code: Sport; label: string; icon: string }[] = [
   { code: "SOCCER", label: "축구", icon: "⚽" },
   { code: "HIKING", label: "등산", icon: "🥾" },
   { code: "FITNESS", label: "헬스", icon: "🏋️" },
-  { code: "TENNIS", label: "테니스", icon: "🎾" },
+  { code: "TABLE_TENNIS", label: "탁구", icon: "🏓" },
 ];
 
 export const LEVELS: { code: Level; label: string }[] = [
@@ -25,6 +32,33 @@ export const REGIONS: { code: Region; label: string }[] = [
   { code: "NAM_GU", label: "남구" },
   { code: "BUK_GU", label: "북구" },
   { code: "GWANGSAN_GU", label: "광산구" },
+];
+
+// 검색용 동네 목록(임시). 고르면 서버에는 소속 구 코드(region)로 저장된다.
+export const DONGS: {
+  name: string;
+  region: Region;
+  recommended?: boolean;
+}[] = [
+  { name: "치평동", region: "SEO_GU", recommended: true },
+  { name: "용봉동", region: "BUK_GU", recommended: true },
+  { name: "수완동", region: "GWANGSAN_GU", recommended: true },
+  { name: "충장동", region: "DONG_GU", recommended: true },
+  { name: "상무동", region: "SEO_GU" },
+  { name: "금호동", region: "SEO_GU" },
+  { name: "농성동", region: "SEO_GU" },
+  { name: "운암동", region: "BUK_GU" },
+  { name: "오치동", region: "BUK_GU" },
+  { name: "첨단동", region: "GWANGSAN_GU" },
+  { name: "우산동", region: "GWANGSAN_GU" },
+  { name: "월계동", region: "GWANGSAN_GU" },
+  { name: "학동", region: "DONG_GU" },
+  { name: "지산동", region: "DONG_GU" },
+  { name: "산수동", region: "DONG_GU" },
+  { name: "봉선동", region: "NAM_GU" },
+  { name: "백운동", region: "NAM_GU" },
+  { name: "월산동", region: "NAM_GU" },
+  { name: "주월동", region: "NAM_GU" },
 ];
 
 export const GENDERS: { code: Gender; label: string }[] = [
