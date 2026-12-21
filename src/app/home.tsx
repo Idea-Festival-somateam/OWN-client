@@ -318,7 +318,7 @@ export default function Home() {
               { name: "home", route: "home", icon: HomeIcon },
               { name: "search", route: "explore", icon: SearchTabIcon },
               { name: "map", route: "map", icon: MapIcon },
-              { name: "chat", route: "chap", icon: ChatIcon },
+              { name: "chat", route: "chat", icon: ChatIcon },
               { name: "user", route: "my", icon: UserIcon },
             ].map((item, index) => {
               const IconComponent = item.icon;
