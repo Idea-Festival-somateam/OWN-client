@@ -8,6 +8,7 @@ import {
   StyleSheet,
   StatusBar,
   Keyboard,
+  TouchableWithoutFeedback,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -169,7 +170,6 @@ export default function Explore() {
     };
   }, []);
 
-  // 조건 설정 페이지에서 돌아왔을 때 선택값 반영
   useEffect(() => {
     if (params.category) setSelectedCategory(params.category);
     if (params.date) setSelectedDate(params.date);
@@ -206,8 +206,6 @@ export default function Explore() {
             meeting.date.startsWith("일요일"))) ||
         selectedDate === "이번 주";
 
-      // 현재 예시 데이터에는 모집 상태와 수준 정보가 없으므로
-      // 상태 및 수준은 화면 연결용 기본값으로 처리
       const matchesStatus = selectedStatus === "모두" || true;
       const matchesLevel = selectedLevel === "전체" || true;
 
@@ -251,10 +249,13 @@ export default function Explore() {
   };
 
   const handleMeetingPress = (id: string) => {
+    Keyboard.dismiss();
     router.push(`/meetings/${id}` as any);
   };
 
   const navigate = (page: string) => {
+    Keyboard.dismiss();
+
     if (page === "explore") {
       router.replace("/explore" as any);
     } else {
@@ -263,153 +264,167 @@ export default function Explore() {
   };
 
   return (
-    <View style={styles.screen}>
-      <StatusBar barStyle="dark-content" />
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+      <View style={styles.screen}>
+        <StatusBar barStyle="dark-content" />
 
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={styles.title}>모임 찾아보기</Text>
-        <Text style={styles.subtitle}>
-          운동 종류와 일정으로 딱 맞는 모임을 찾아요.
-        </Text>
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+          <Text style={styles.title}>모임 찾아보기</Text>
+          <Text style={styles.subtitle}>
+            운동 종류와 일정으로 딱 맞는 모임을 찾아요.
+          </Text>
 
-        <View style={styles.searchBox}>
-          <SearchIcon width={19} height={19} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="운동명, 지역, 모임 이름 검색"
-            placeholderTextColor="#A2A8B1"
-            value={searchText}
-            onChangeText={setSearchText}
-            returnKeyType="search"
-          />
-        </View>
+          <View style={styles.searchBox}>
+            <SearchIcon width={19} height={19} />
 
-        <View style={styles.categoryRow}>
-          {categories.map((category) => {
-            const selected = selectedCategory === category;
+            <TextInput
+              style={styles.searchInput}
+              placeholder="운동명, 지역, 모임 이름 검색"
+              placeholderTextColor="#A2A8B1"
+              value={searchText}
+              onChangeText={setSearchText}
+              keyboardType="default"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              onSubmitEditing={Keyboard.dismiss}
+            />
+          </View>
 
-            return (
-              <Pressable
-                key={category}
-                onPress={() => setSelectedCategory(category)}
-                style={[
-                  styles.categoryButton,
-                  selected && styles.categorySelected,
-                ]}
-              >
-                <Text
+          <View style={styles.categoryRow}>
+            {categories.map((category) => {
+              const selected = selectedCategory === category;
+
+              return (
+                <Pressable
+                  key={category}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setSelectedCategory(category);
+                  }}
                   style={[
-                    styles.categoryText,
-                    selected && styles.categorySelectedText,
+                    styles.categoryButton,
+                    selected && styles.categorySelected,
                   ]}
                 >
-                  {category}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      selected && styles.categorySelectedText,
+                    ]}
+                  >
+                    {category}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
-        <View style={styles.filterRow}>
-          <Pressable style={styles.locationButton}>
-            <Text style={styles.locationIcon}>⌖</Text>
-            <Text style={styles.locationText}>광주 서구 치평동</Text>
-            <Text style={styles.locationArrow}>▾</Text>
-          </Pressable>
-
-          <Pressable style={styles.conditionButton} onPress={openConditions}>
-            <Text style={styles.conditionText}>조건 설정</Text>
-            <Text style={styles.conditionArrow}>›</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={styles.listHeader}>
-        <Text style={styles.listTitle}>
-          근처 모임 {filteredMeetings.length}개
-        </Text>
-      </View>
-
-      {filteredMeetings.length > 0 ? (
-        <ScrollView
-          style={styles.scrollArea}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {filteredMeetings.map((meeting) => (
-            <Pressable
-              key={meeting.id}
-              style={styles.meetingCard}
-              onPress={() => handleMeetingPress(meeting.id)}
-            >
-              <View style={styles.meetingImage} />
-
-              <View style={styles.meetingInfo}>
-                <Text style={styles.meetingTitle} numberOfLines={1}>
-                  {meeting.title}
-                </Text>
-
-                <Text style={styles.meetingDate}>
-                  {meeting.date} · {meeting.distance}
-                </Text>
-
-                <View style={styles.meetingMeta}>
-                  <Text style={styles.meetingMetaText}>{meeting.category}</Text>
-                  <Text style={styles.metaDot}>·</Text>
-                  <Text style={styles.meetingMetaText}>{meeting.members}</Text>
-                </View>
-              </View>
+          <View style={styles.filterRow}>
+            <Pressable style={styles.locationButton} onPress={Keyboard.dismiss}>
+              <Text style={styles.locationIcon}>⌖</Text>
+              <Text style={styles.locationText}>광주 서구 치평동</Text>
+              <Text style={styles.locationArrow}>▾</Text>
             </Pressable>
-          ))}
 
-          <Text style={styles.guideText}>
-            좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
-          </Text>
-          <View style={{ height: 100 }} />
-        </ScrollView>
-      ) : (
-        <View style={styles.emptyState}>
-          <MateBlue width={190} height={210} />
+            <Pressable style={styles.conditionButton} onPress={openConditions}>
+              <Text style={styles.conditionText}>조건 설정</Text>
+              <Text style={styles.conditionArrow}>›</Text>
+            </Pressable>
+          </View>
+        </View>
 
-          <Text style={styles.emptyTitle}>조건에 맞는 모임이 없어요.</Text>
-
-          <Text style={styles.emptyDescription}>
-            필터를 바꾸거나 새로운 모임을 만들어보세요.
+        <View style={styles.listHeader}>
+          <Text style={styles.listTitle}>
+            근처 모임 {filteredMeetings.length}개
           </Text>
         </View>
-      )}
 
-      {!keyboardVisible && (
-        <View
-          style={[
-            styles.bottomNavigation,
-            { bottom: Math.max(insets.bottom, 6) },
-          ]}
-        >
-          {[
-            { name: "home", route: "home", icon: HomeIcon },
-            { name: "search", route: "explore", icon: SearchTabIcon },
-            { name: "map", route: "map", icon: MapIcon },
-            { name: "chat", route: "chap", icon: ChatIcon },
-            { name: "user", route: "my", icon: UserIcon },
-          ].map((item, index) => {
-            const IconComponent = item.icon;
-
-            return (
+        {filteredMeetings.length > 0 ? (
+          <ScrollView
+            style={styles.scrollArea}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {filteredMeetings.map((meeting) => (
               <Pressable
-                key={item.name}
-                style={styles.navItem}
-                onPress={() => navigate(item.route)}
+                key={meeting.id}
+                style={styles.meetingCard}
+                onPress={() => handleMeetingPress(meeting.id)}
               >
-                <IconComponent width={23} height={23} />
-                {index === 1 && <View style={styles.activeDot} />}
+                <View style={styles.meetingImage} />
+
+                <View style={styles.meetingInfo}>
+                  <Text style={styles.meetingTitle} numberOfLines={1}>
+                    {meeting.title}
+                  </Text>
+
+                  <Text style={styles.meetingDate}>
+                    {meeting.date} · {meeting.distance}
+                  </Text>
+
+                  <View style={styles.meetingMeta}>
+                    <Text style={styles.meetingMetaText}>
+                      {meeting.category}
+                    </Text>
+                    <Text style={styles.metaDot}>·</Text>
+                    <Text style={styles.meetingMetaText}>
+                      {meeting.members}
+                    </Text>
+                  </View>
+                </View>
               </Pressable>
-            );
-          })}
-        </View>
-      )}
-    </View>
+            ))}
+
+            <Text style={styles.guideText}>
+              좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
+            </Text>
+            <View style={{ height: 100 }} />
+          </ScrollView>
+        ) : (
+          <View style={styles.emptyState}>
+            <MateBlue width={190} height={210} />
+
+            <Text style={styles.emptyTitle}>조건에 맞는 모임이 없어요.</Text>
+
+            <Text style={styles.emptyDescription}>
+              필터를 바꾸거나 새로운 모임을 만들어보세요.
+            </Text>
+          </View>
+        )}
+
+        {!keyboardVisible && (
+          <View
+            style={[
+              styles.bottomNavigation,
+              { bottom: Math.max(insets.bottom, 6) },
+            ]}
+          >
+            {[
+              { name: "home", route: "home", icon: HomeIcon },
+              { name: "search", route: "explore", icon: SearchTabIcon },
+              { name: "map", route: "map", icon: MapIcon },
+              { name: "chat", route: "chat", icon: ChatIcon },
+              { name: "user", route: "my", icon: UserIcon },
+            ].map((item, index) => {
+              const IconComponent = item.icon;
+
+              return (
+                <Pressable
+                  key={item.name}
+                  style={styles.navItem}
+                  onPress={() => navigate(item.route)}
+                >
+                  <IconComponent width={23} height={23} />
+                  {index === 1 && <View style={styles.activeDot} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </TouchableWithoutFeedback>
   );
 }
 
@@ -607,14 +622,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-around",
     paddingHorizontal: 8,
   },
-
   navItem: {
     flex: 1,
     height: "100%",
     justifyContent: "center",
     alignItems: "center",
   },
-
   activeDot: {
     position: "absolute",
     bottom: 4,

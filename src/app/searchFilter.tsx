@@ -1,12 +1,5 @@
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  StatusBar,
-} from "react-native";
+import { View, Text, Pressable, StyleSheet, StatusBar } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Svg, Path } from "react-native-svg";
@@ -89,9 +82,14 @@ export default function SearchFilter() {
           <Pressable
             key={option}
             onPress={() => onSelect(option)}
-            style={[styles.optionButton, active && styles.optionSelected]}
+            style={[
+              styles.optionButton,
+              wrap && styles.sportButton,
+              active && styles.optionSelected,
+            ]}
           >
             <Text
+              numberOfLines={1}
               style={[styles.optionText, active && styles.optionSelectedText]}
             >
               {option}
@@ -106,11 +104,13 @@ export default function SearchFilter() {
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
+      <View
+        style={[
           styles.content,
-          { paddingTop: insets.top + 12, paddingBottom: 125 },
+          {
+            paddingTop: insets.top + 6,
+            paddingBottom: Math.max(insets.bottom, 12) + 82,
+          },
         ]}
       >
         <View style={styles.topRow}>
@@ -163,16 +163,16 @@ export default function SearchFilter() {
             <Text style={styles.moreArrow}>›</Text>
           </Pressable>
         </View>
-      </ScrollView>
+      </View>
 
       <View
         style={[
           styles.bottomArea,
-          { paddingBottom: Math.max(insets.bottom, 16) },
+          { paddingBottom: Math.max(insets.bottom, 12) },
         ]}
       >
         <Pressable style={styles.applyButton} onPress={applyFilters}>
-          <Text style={styles.applyText}>조건 적용하기</Text>
+          <Text style={styles.applyText}>검색 결과 보기</Text>
         </Pressable>
       </View>
     </View>
@@ -185,63 +185,71 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   content: {
+    flex: 1,
     paddingHorizontal: 32,
   },
   topRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    height: 35,
+    height: 30,
   },
   resetText: {
-    fontSize: 14,
+    fontSize: 13,
     color: COLORS.subText,
   },
   title: {
-    fontSize: 29,
+    fontSize: 27,
     fontWeight: "800",
     color: COLORS.black,
-    marginTop: 7,
+    marginTop: 5,
     letterSpacing: -0.8,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: 13,
     color: COLORS.subText,
-    marginTop: 12,
+    marginTop: 5,
   },
   section: {
-    marginTop: 66,
-    marginBottom: 32,
+    marginTop: 27,
+    marginBottom: 21,
   },
   sectionTitle: {
-    fontSize: 21,
+    fontSize: 18,
     fontWeight: "800",
     color: COLORS.black,
-    marginBottom: 27,
+    marginBottom: 15,
   },
   optionRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
   },
   wrapRow: {
     flexWrap: "wrap",
-    rowGap: 14,
+    justifyContent: "flex-start",
+    columnGap: 10,
+    rowGap: 11,
   },
   optionButton: {
-    minWidth: 82,
-    height: 43,
-    paddingHorizontal: 20,
+    minWidth: 72,
+    height: 40,
+    paddingHorizontal: 16,
     borderRadius: 25,
     backgroundColor: COLORS.gray,
     alignItems: "center",
     justifyContent: "center",
   },
+  sportButton: {
+    width: "23%",
+    minWidth: 0,
+    paddingHorizontal: 4,
+  },
   optionSelected: {
     backgroundColor: COLORS.black,
   },
   optionText: {
-    fontSize: 14,
+    fontSize: 13,
     color: COLORS.black,
     fontWeight: "500",
   },
@@ -253,27 +261,27 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.border,
   },
   regionSection: {
-    marginTop: 48,
+    marginTop: 19,
   },
   regionText: {
-    fontSize: 15,
+    fontSize: 14,
     color: COLORS.subText,
-    marginTop: -4,
+    marginTop: -5,
   },
   moreButton: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
-    marginTop: 20,
+    marginTop: 12,
     gap: 8,
   },
   moreText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
     color: COLORS.subText,
   },
   moreArrow: {
-    fontSize: 19,
+    fontSize: 18,
     color: COLORS.text,
   },
   bottomArea: {
@@ -282,11 +290,11 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     paddingHorizontal: 32,
-    paddingTop: 12,
+    paddingTop: 8,
     backgroundColor: COLORS.white,
   },
   applyButton: {
-    height: 59,
+    height: 60,
     borderRadius: 18,
     backgroundColor: COLORS.black,
     alignItems: "center",
@@ -294,7 +302,7 @@ const styles = StyleSheet.create({
   },
   applyText: {
     color: COLORS.white,
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "700",
   },
 });

@@ -279,15 +279,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   applyButton: {
-    height: 49,
-    borderRadius: 16,
+    height: 60,
+    borderRadius: 18,
     backgroundColor: COLORS.black,
     alignItems: "center",
     justifyContent: "center",
   },
   applyText: {
     color: COLORS.white,
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: "700",
   },
 });
