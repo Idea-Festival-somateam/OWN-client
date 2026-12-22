@@ -2,16 +2,28 @@ export type Gender = "MALE" | "FEMALE";
 export type Level = "ENTRY" | "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
 export type Region = "DONG_GU" | "SEO_GU" | "NAM_GU" | "BUK_GU" | "GWANGSAN_GU";
 export type Sport =
-  | "RUNNING"
-  | "BASKETBALL"
   | "BADMINTON"
-  | "CYCLING"
   | "SOCCER"
+  | "FUTSAL"
+  | "BASKETBALL"
+  | "BASEBALL"
+  | "VOLLEYBALL"
+  | "TABLE_TENNIS"
+  | "TENNIS"
+  | "BOWLING"
+  | "RUNNING"
+  | "CYCLING"
   | "HIKING"
   | "FITNESS"
-  | "TABLE_TENNIS";
+  | "SWIMMING"
+  | "CLIMBING"
+  | "OTHER";
 
-export type SportLevel = { sport: Sport; level: Level };
+export type SportLevel = {
+  sport: Sport;
+  level: Level;
+  sportOther?: string | null;
+};
 
 export type Tokens = { accessToken: string; refreshToken: string };
 
@@ -40,6 +52,8 @@ export type SignupRequest = {
 
 export type DayOfWeek = "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
 export type TimeSlot = "MORNING" | "AFTERNOON" | "EVENING" | "NIGHT";
+// 서버의 선호 시간 조합(평일·주말 × 시간대). 이름은 공통 enum 문서로 확인 필요.
+export type PreferredTime = `${"WEEKDAY" | "WEEKEND"}_${TimeSlot}`;
 
 // 명세 '공통 객체'의 UserPublic. 비공개면 gender, ageGroup은 null (BR-16).
 export type UserPublic = {

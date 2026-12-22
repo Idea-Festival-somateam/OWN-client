@@ -1,6 +1,7 @@
 import { api, USE_MOCK } from "@/api/client";
 import { mockAuth } from "@/api/mock";
 import { mockProfile } from "@/api/mockProfile";
+import { savePreferences } from "@/api/profile";
 import type {
   AuthResponse,
   Region,
@@ -53,10 +54,10 @@ export async function logout() {
   await api.post("/v1/auth/logout");
 }
 
-// 아래 두 개는 '2. 프로필' 명세를 받기 전까지 임시다.
+// 처음 설정(온보딩)에서 쓴다. 저장은 프로필 명세의 PUT /v1/me/preferences다.
 export async function saveSports(sports: SportLevel[]) {
   if (USE_MOCK) return mockProfile.update({ sports });
-  await api.patch("/v1/users/me", { sports });
+  await savePreferences({ sports });
 }
 
 export async function saveRegions(regions: Region[]) {
@@ -64,5 +65,5 @@ export async function saveRegions(regions: Region[]) {
     await mockProfile.update({ regions });
     return mockAuth.completeOnboarding();
   }
-  await api.patch("/v1/users/me", { regions });
+  await savePreferences({ regions });
 }
