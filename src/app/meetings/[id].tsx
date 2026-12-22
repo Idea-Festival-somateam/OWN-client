@@ -12,6 +12,10 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import RepresentCommon from "../../../image/representCommon.svg";
+import CalendarIcon from "../../../image/calendar.svg";
+import ClockIcon from "../../../image/clock.svg";
+import PinIcon from "../../../image/pin.svg";
+import UsersIcon from "../../../image/users.svg";
 
 const COLORS = {
   black: "#111111",
@@ -313,25 +317,33 @@ export default function MeetingDetail() {
 
         {/* 모임 상세 정보 */}
         <View style={styles.infoRow}>
-          <Text style={styles.infoIcon}>▦</Text>
+          <View style={styles.infoIcon}>
+            <CalendarIcon width={20} height={20} />
+          </View>
           <Text style={styles.infoLabel}>날짜</Text>
           <Text style={styles.infoValue}>{meeting.date}</Text>
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoIcon}>◷</Text>
+          <View style={styles.infoIcon}>
+            <ClockIcon width={20} height={20} />
+          </View>
           <Text style={styles.infoLabel}>시간</Text>
           <Text style={styles.infoValue}>{meeting.time}</Text>
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoIcon}>⌖</Text>
+          <View style={styles.infoIcon}>
+            <PinIcon width={20} height={20} />
+          </View>
           <Text style={styles.infoLabel}>장소</Text>
           <Text style={styles.infoValue}>{meeting.location}</Text>
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoIcon}>♧</Text>
+          <View style={styles.infoIcon}>
+            <UsersIcon width={20} height={20} />
+          </View>
           <Text style={styles.infoLabel}>인원</Text>
           <View style={styles.memberValue}>
             <Text style={styles.infoValue}>{meeting.members}</Text>
@@ -546,8 +558,8 @@ const styles = StyleSheet.create({
 
   infoIcon: {
     width: 30,
-    fontSize: 17,
-    color: COLORS.subText,
+    alignItems: "flex-start",
+    justifyContent: "center",
   },
 
   infoLabel: {
