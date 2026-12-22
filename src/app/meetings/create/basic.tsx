@@ -13,17 +13,37 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { REGION_DATA, type RegionItem } from "@/constants/regions";
+
 type PickerType = "date" | "start" | "end" | null;
+type DropdownType = "city" | "district" | "dong" | null;
 
 export default function BasicInfoScreen() {
   const router = useRouter();
 
-  // 이전 화면에서 선택한 운동 종목
-  const { sport } = useLocalSearchParams<{ sport: string }>();
+  // 이전 화면에서 전달받은 운동 종목
+  const params = useLocalSearchParams<{
+    sport: string;
+    sportName?: string;
+    sportOther?: string;
+  }>();
+
+  const sport = params.sport ?? "";
+  const sportName = params.sportName ?? sport;
+  const sportOther = params.sportOther ?? "";
 
   // 기본 정보 관리
   const [title, setTitle] = useState("");
   const [region, setRegion] = useState("");
+
+  // 3단계 지역 선택
+  const [selectedCity, setSelectedCity] = useState<RegionItem | null>(null);
+  const [selectedDistrict, setSelectedDistrict] = useState<RegionItem | null>(
+    null,
+  );
+  const [selectedDong, setSelectedDong] = useState<RegionItem | null>(null);
+
+  const [openDropdown, setOpenDropdown] = useState<DropdownType>(null);
 
   // 날짜 및 시간 관리
   const [date, setDate] = useState<Date | null>(null);
@@ -31,6 +51,20 @@ export default function BasicInfoScreen() {
   const [endTime, setEndTime] = useState<Date | null>(null);
 
   const [picker, setPicker] = useState<PickerType>(null);
+
+  // 하위 지역 목록
+  const districtOptions = selectedCity?.children ?? [];
+  const dongOptions = selectedDistrict?.children ?? [];
+
+  // 지역 선택 여부
+  const isRegionSelected = Boolean(
+    selectedCity && selectedDistrict && selectedDong,
+  );
+
+  // 최종 선택 지역
+  const selectedRegionName = isRegionSelected
+    ? `${selectedCity!.name} ${selectedDistrict!.name} ${selectedDong!.name}`
+    : "";
 
   // 선택 가능한 최대 날짜
   const today = new Date();
@@ -61,8 +95,126 @@ export default function BasicInfoScreen() {
 
   // 필수 정보 입력 여부
   const isValid = Boolean(
-    title.trim() && sport && region.trim() && date && startTime && endTime,
+    title.trim() && sport && isRegionSelected && date && startTime && endTime,
   );
+
+  // 시·도 선택
+  const handleCitySelect = (item: RegionItem) => {
+    setSelectedCity(item);
+    setSelectedDistrict(null);
+    setSelectedDong(null);
+    setRegion("");
+    setOpenDropdown(null);
+  };
+
+  // 시·군·구 선택
+  const handleDistrictSelect = (item: RegionItem) => {
+    setSelectedDistrict(item);
+    setSelectedDong(null);
+    setRegion("");
+    setOpenDropdown(null);
+  };
+
+  // 읍·면·동 선택
+  const handleDongSelect = (item: RegionItem) => {
+    setSelectedDong(item);
+
+    const fullRegion = `${selectedCity!.name} ${selectedDistrict!.name} ${item.name}`;
+
+    setRegion(fullRegion);
+    setOpenDropdown(null);
+  };
+
+  // 드롭다운 열기 및 닫기
+  const toggleDropdown = (type: DropdownType) => {
+    setOpenDropdown((prev) => (prev === type ? null : type));
+  };
+
+  // 공통 드롭다운
+  const renderDropdown = (
+    type: DropdownType,
+    placeholder: string,
+    selectedItem: RegionItem | null,
+    disabled: boolean,
+    options: RegionItem[],
+    onSelect: (item: RegionItem) => void,
+  ) => {
+    const isOpen = openDropdown === type;
+
+    return (
+      <View style={styles.dropdownWrapper}>
+        <Pressable
+          style={[styles.regionSelector, disabled && styles.disabledSelector]}
+          disabled={disabled}
+          onPress={() => toggleDropdown(type)}
+          accessibilityRole="button"
+          accessibilityState={{
+            disabled,
+            expanded: isOpen,
+          }}
+        >
+          <Text
+            style={[styles.regionText, !selectedItem && styles.placeholder]}
+          >
+            {selectedItem?.name ?? placeholder}
+          </Text>
+
+          <Ionicons
+            name={isOpen ? "chevron-up" : "chevron-down"}
+            size={20}
+            color="#777777"
+          />
+        </Pressable>
+
+        {isOpen && (
+          <View style={styles.regionList}>
+            <ScrollView
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator
+              style={styles.regionScroll}
+            >
+              {options.length > 0 ? (
+                options.map((item) => {
+                  const isSelected = selectedItem?.code === item.code;
+
+                  return (
+                    <Pressable
+                      key={item.code}
+                      style={[
+                        styles.regionItem,
+                        isSelected && styles.selectedRegionItem,
+                      ]}
+                      onPress={() => onSelect(item)}
+                    >
+                      <Text
+                        style={[
+                          styles.regionItemText,
+                          isSelected && styles.selectedRegionText,
+                        ]}
+                      >
+                        {item.name}
+                      </Text>
+
+                      {isSelected && (
+                        <Ionicons name="checkmark" size={20} color="#141619" />
+                      )}
+                    </Pressable>
+                  );
+                })
+              ) : (
+                <View style={styles.emptyRegion}>
+                  <Text style={styles.emptyRegionText}>
+                    아직 등록된 지역이 없어요.
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        )}
+      </View>
+    );
+  };
 
   // 다음 버튼
   const handleNext = () => {
@@ -89,14 +241,14 @@ export default function BasicInfoScreen() {
       return;
     }
 
-    console.log("상세 설정 화면으로 이동");
-
     router.push({
       pathname: "/meetings/create/detail",
       params: {
-        sport: sport,
+        sport,
+        sportName,
+        sportOther: sport === "OTHER" ? sportOther : "",
         title: title.trim(),
-        region: region.trim(),
+        region,
         date: formatDate(date),
         startTime: start.toISOString(),
         endTime: end.toISOString(),
@@ -155,7 +307,11 @@ export default function BasicInfoScreen() {
             accessibilityRole="button"
             accessibilityLabel="다른 운동 선택"
           >
-            <Text style={styles.sportName}>{sport || "운동 종목 선택"}</Text>
+            <View>
+              <Text style={styles.sportName}>
+                {sport === "OTHER" ? `기타 (${sportOther})` : sportName}
+              </Text>
+            </View>
 
             <View style={styles.changeSport}>
               <Text style={styles.changeText}>다른 운동 선택</Text>
@@ -169,14 +325,46 @@ export default function BasicInfoScreen() {
         <View style={styles.field}>
           <Text style={styles.label}>활동 지역</Text>
 
-          <TextInput
-            style={styles.input}
-            placeholder="활동 지역을 입력해 주세요"
-            placeholderTextColor="#777777"
-            value={region}
-            onChangeText={setRegion}
-            accessibilityLabel="활동 지역"
-          />
+          {/* 시·도 */}
+          {renderDropdown(
+            "city",
+            "시·도를 선택해 주세요",
+            selectedCity,
+            false,
+            REGION_DATA,
+            handleCitySelect,
+          )}
+
+          {/* 시·군·구 */}
+          {renderDropdown(
+            "district",
+            "시·군·구를 선택해 주세요",
+            selectedDistrict,
+            !selectedCity,
+            districtOptions,
+            handleDistrictSelect,
+          )}
+
+          {/* 읍·면·동 */}
+          {renderDropdown(
+            "dong",
+            "읍·면·동을 선택해 주세요",
+            selectedDong,
+            !selectedDistrict,
+            dongOptions,
+            handleDongSelect,
+          )}
+
+          {/* 최종 선택 지역 */}
+          {isRegionSelected && (
+            <View style={styles.selectedRegionBox}>
+              <Ionicons name="location" size={17} color="#141619" />
+
+              <Text style={styles.selectedRegionText}>
+                {selectedRegionName}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* 운동 날짜 */}
@@ -276,6 +464,7 @@ export default function BasicInfoScreen() {
   );
 }
 
+// 화면 스타일
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -375,14 +564,97 @@ const styles = StyleSheet.create({
     color: "#666666",
   },
 
-  valueText: {
-    fontSize: 16,
+  dropdownWrapper: {
+    marginBottom: 10,
+  },
+
+  regionSelector: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: "#F3F4F5",
+  },
+
+  disabledSelector: {
+    opacity: 0.4,
+  },
+
+  regionText: {
+    fontSize: 15,
     color: "#141619",
-    paddingVertical: 4,
+  },
+
+  regionList: {
+    marginTop: 7,
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    overflow: "hidden",
+  },
+
+  regionScroll: {
+    maxHeight: 220,
+  },
+
+  regionItem: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderBottomWidth: 1,
+    borderBottomColor: "#EEEEEE",
+  },
+
+  selectedRegionItem: {
+    backgroundColor: "#F3F4F5",
+  },
+
+  regionItemText: {
+    fontSize: 15,
+    color: "#333333",
+  },
+
+  emptyRegion: {
+    padding: 20,
+    alignItems: "center",
+  },
+
+  emptyRegionText: {
+    fontSize: 13,
+    color: "#999999",
+  },
+
+  selectedRegionBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#F3F4F5",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    marginTop: 8,
+  },
+
+  selectedRegionText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#141619",
   },
 
   placeholder: {
     color: "#777777",
+  },
+
+  valueText: {
+    fontSize: 16,
+    color: "#141619",
+    paddingVertical: 4,
   },
 
   timeRow: {

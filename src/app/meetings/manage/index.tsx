@@ -323,8 +323,8 @@ export default function MyMeetingsScreen() {
   const handleMeetingPress = (meeting: Meeting) => {
     router.push({
       pathname: meeting.isCreated
-        ? "/meetings/manage/detail"
-        : "/meetings/manage/my-detail",
+        ? "/meetings/manage/my-detail"
+        : "/meetings/manage/detail",
       params: {
         postId: String(meeting.id),
         title: meeting.title,

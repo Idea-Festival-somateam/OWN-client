@@ -1,5 +1,10 @@
 import { toApiError } from "@/api/client";
-import { cancelMeeting, deleteMeeting, getMeetingDetail } from "@/api/meetings";
+import {
+  cancelMeeting,
+  deleteMeeting,
+  getMeetingDetail,
+  joinMeeting,
+} from "@/api/meetings";
 import type { Level, PostDetail, PostStatus, Region } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -23,6 +28,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+// 운동 종목 이름
 const SPORT_NAMES: Record<string, string> = {
   RUNNING: "러닝",
   BADMINTON: "배드민턴",
@@ -35,6 +41,7 @@ const SPORT_NAMES: Record<string, string> = {
   OTHER: "기타",
 };
 
+// 지역 이름
 const REGION_NAMES: Record<Region, string> = {
   DONG_GU: "동구",
   SEO_GU: "서구",
@@ -43,6 +50,7 @@ const REGION_NAMES: Record<Region, string> = {
   GWANGSAN_GU: "광산구",
 };
 
+// 모집 상태
 const STATUS_NAMES: Record<PostStatus, string> = {
   OPEN: "모집 중",
   CLOSED: "모집 마감",
@@ -50,6 +58,7 @@ const STATUS_NAMES: Record<PostStatus, string> = {
   ENDED: "종료",
 };
 
+// 운동 수준
 const LEVEL_NAMES: Record<Level, string> = {
   ENTRY: "입문",
   BEGINNER: "초급",
@@ -129,11 +138,21 @@ export default function MeetingDetailScreen() {
 
   const postId = Number(params.postId);
 
+  // 모임 정보
   const [meeting, setMeeting] = useState<PostDetail | null>(null);
+
+  // 로딩 및 오류
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
+  // 참가 신청
+  const [joinModalVisible, setJoinModalVisible] = useState(false);
+  const [joinSubmitting, setJoinSubmitting] = useState(false);
+
+  const joinSubmittingRef = useRef(false);
+
+  // 모집 취소 및 삭제
   const [cancelModalVisible, setCancelModalVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -235,14 +254,16 @@ export default function MeetingDetailScreen() {
     );
   }
 
-  // API 응답 데이터를 화면에 표시할 형태로 변환
+  // API 응답 데이터
   const title = meeting.title;
 
   const date = formatDate(meeting.startAt);
 
   const time = `${formatTime(meeting.startAt)} - ${formatTime(meeting.endAt)}`;
 
-  const location = `광주 ${REGION_NAMES[meeting.region] ?? meeting.region} ${meeting.place}`;
+  const location = `광주 ${
+    REGION_NAMES[meeting.region] ?? meeting.region
+  } ${meeting.place}`;
 
   const sport =
     meeting.sport === "OTHER"
@@ -253,14 +274,16 @@ export default function MeetingDetailScreen() {
 
   const remaining = Math.max(0, meeting.capacity - meeting.confirmedCount);
 
-  // 모임장을 제외한 참가 인원
   const memberCount = Math.max(0, meeting.confirmedCount - 1);
 
   const status = STATUS_NAMES[meeting.status];
 
   const level = formatLevel(meeting);
 
+  // 사용자 상태
   const isAuthor = meeting.myParticipation === "AUTHOR";
+
+  const isJoined = meeting.myParticipation === "CONFIRMED";
 
   const hasStarted = new Date(meeting.startAt).getTime() <= Date.now();
 
@@ -275,9 +298,38 @@ export default function MeetingDetailScreen() {
 
   const actionLabel = isDelete ? "모집글 삭제하기" : "모집 취소하기";
 
+  // 참가 가능 여부
+  const canJoin =
+    !isAuthor &&
+    !isJoined &&
+    meeting.joinable.available &&
+    !hasStarted &&
+    meeting.status === "OPEN";
+
+  // 참가 버튼 문구
+  const joinButtonLabel = isJoined
+    ? "참가 완료"
+    : meeting.status === "CLOSED"
+      ? "모집 마감"
+      : meeting.status === "CANCELLED"
+        ? "모집 취소"
+        : meeting.status === "ENDED" || hasStarted
+          ? "종료된 모임"
+          : meeting.joinable.reason === "FULL"
+            ? "모집 인원 마감"
+            : "참가할 수 없는 모임";
+
+  // 모집 취소 모달 닫기
   const closeModal = () => {
     if (!submittingRef.current) {
       setCancelModalVisible(false);
+    }
+  };
+
+  // 참가 신청 모달 닫기
+  const closeJoinModal = () => {
+    if (!joinSubmittingRef.current) {
+      setJoinModalVisible(false);
     }
   };
 
@@ -293,7 +345,56 @@ export default function MeetingDetailScreen() {
     });
   };
 
-  // 모집 취소 또는 삭제 API 호출
+  // 참가 신청 API
+  const handleJoinMeeting = async () => {
+    if (
+      !meeting.joinable.available ||
+      joinSubmittingRef.current ||
+      isJoined ||
+      isAuthor ||
+      meeting.status !== "OPEN" ||
+      hasStarted
+    ) {
+      return;
+    }
+
+    joinSubmittingRef.current = true;
+    setJoinSubmitting(true);
+
+    try {
+      const result = await joinMeeting(meeting.postId);
+
+      setJoinModalVisible(false);
+
+      // 참가 완료 화면 이동
+      router.replace({
+        pathname: "/meetings/create/complete",
+        params: {
+          postId: String(meeting.postId),
+          title: meeting.title,
+          startAt: meeting.startAt,
+          endAt: meeting.endAt,
+          region: meeting.region,
+          place: meeting.place,
+          chatRoomId: String(result.chatRoomId),
+        },
+      });
+    } catch (error) {
+      const apiError = toApiError(error);
+
+      Alert.alert("참가 신청에 실패했어요.", apiError.message);
+
+      setJoinModalVisible(false);
+
+      // 서버 상태 다시 조회
+      setReloadKey((prev) => prev + 1);
+    } finally {
+      joinSubmittingRef.current = false;
+      setJoinSubmitting(false);
+    }
+  };
+
+  // 모집 취소 또는 삭제 API
   const handleCancelRecruitment = async () => {
     if (!canManage || submittingRef.current) {
       return;
@@ -329,7 +430,6 @@ export default function MeetingDetailScreen() {
 
       setCancelModalVisible(false);
 
-      // 요청 결과가 불확실할 경우 현재 서버 상태 다시 조회
       setReloadKey((prev) => prev + 1);
     } finally {
       submittingRef.current = false;
@@ -431,25 +531,136 @@ export default function MeetingDetailScreen() {
         </Pressable>
       </ScrollView>
 
-      {/* 모집 취소 및 삭제 버튼 */}
-      {canManage && (
+      {/* 하단 액션 버튼 */}
+      {/* 모임 수정 버튼 */}
+      {isAuthor && (
         <View style={styles.footer}>
           <Pressable
-            style={styles.joinButton}
-            onPress={() => setCancelModalVisible(true)}
+            style={styles.editButton}
+            onPress={() =>
+              router.push({
+                pathname: "/meetings/manage/edit",
+                params: {
+                  postId: String(meeting.postId),
+                },
+              })
+            }
           >
-            <Text style={styles.joinButtonText}>{actionLabel}</Text>
+            <Text style={styles.editButtonText}>모임 수정하기</Text>
           </Pressable>
         </View>
       )}
+      {(canManage || !isAuthor) && (
+        <View style={styles.footer}>
+          {canManage ? (
+            // 모임장: 모집 취소 또는 삭제
+            <Pressable
+              style={styles.joinButton}
+              onPress={() => setCancelModalVisible(true)}
+            >
+              <Text style={styles.joinButtonText}>{actionLabel}</Text>
+            </Pressable>
+          ) : isJoined ? (
+            // 이미 참가한 사용자
+            <Pressable
+              style={[styles.joinButton, styles.disabledButton]}
+              disabled
+            >
+              <Text style={styles.disabledButtonText}>참가 완료</Text>
+            </Pressable>
+          ) : canJoin ? (
+            // 참가 가능한 사용자
+            <Pressable
+              style={styles.joinButton}
+              onPress={() => setJoinModalVisible(true)}
+            >
+              <Text style={styles.joinButtonText}>참가 신청하기</Text>
+            </Pressable>
+          ) : (
+            // 참가할 수 없는 사용자
+            <Pressable
+              style={[styles.joinButton, styles.disabledButton]}
+              disabled
+            >
+              <Text style={styles.disabledButtonText}>{joinButtonLabel}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      {/* 참가 신청 확인 바텀시트 */}
+      <Modal
+        visible={joinModalVisible}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={closeJoinModal}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={styles.modalBackground}
+            onPress={closeJoinModal}
+            disabled={joinSubmitting}
+          />
+
+          <View style={styles.bottomSheet}>
+            <View style={styles.sheetHandle} />
+
+            <Text style={styles.sheetTitle}>이 모임에 참가할까요?</Text>
+
+            <Text style={styles.sheetDescription}>
+              신청하면 선착순으로 바로 참가가 확정돼요.
+            </Text>
+
+            {/* 모임 정보 */}
+            <View style={styles.cancelSummary}>
+              <Text style={styles.summaryTitle} numberOfLines={1}>
+                {title}
+              </Text>
+
+              <Text style={styles.summaryDescription}>
+                {date} · {time}
+              </Text>
+
+              <Text style={styles.summaryDescription}>{location}</Text>
+            </View>
+
+            {/* 참가 신청 버튼 */}
+            <Pressable
+              style={[
+                styles.confirmCancelButton,
+                joinSubmitting && styles.disabledButton,
+              ]}
+              onPress={handleJoinMeeting}
+              disabled={joinSubmitting}
+            >
+              {joinSubmitting ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.confirmCancelText}>참가 신청하기</Text>
+              )}
+            </Pressable>
+
+            {/* 돌아가기 */}
+            <Pressable
+              style={styles.continueButton}
+              onPress={closeJoinModal}
+              disabled={joinSubmitting}
+            >
+              <Text style={styles.continueText}>아니요, 돌아갈게요</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       {/* 모집 취소 및 삭제 확인 바텀시트 */}
       <Modal
         visible={cancelModalVisible}
-        transparent={true}
+        transparent
         animationType="slide"
-        statusBarTranslucent={true}
-        navigationBarTranslucent={true}
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={closeModal}
       >
         <View style={styles.modalOverlay}>
@@ -514,6 +725,7 @@ export default function MeetingDetailScreen() {
   );
 }
 
+// 스타일
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -675,6 +887,16 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
 
+  disabledButton: {
+    backgroundColor: "#EEEEEE",
+  },
+
+  disabledButtonText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#777777",
+  },
+
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.38)",
@@ -767,10 +989,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-  disabledButton: {
-    opacity: 0.5,
-  },
-
   centerContainer: {
     flex: 1,
     alignItems: "center",
@@ -798,5 +1016,20 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
     marginTop: 20,
+  },
+  editButton: {
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#DDDDDD",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+
+  editButtonText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#141619",
   },
 });

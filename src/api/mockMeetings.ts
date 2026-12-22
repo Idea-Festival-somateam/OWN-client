@@ -398,15 +398,21 @@ export const mockMeetings = {
     await delay();
 
     return [
-      { code: "RUNNING", name: "러닝" },
-      { code: "BASKETBALL", name: "농구" },
-      { code: "BADMINTON", name: "배드민턴" },
-      { code: "CYCLING", name: "사이클" },
-      { code: "SOCCER", name: "축구" },
-      { code: "HIKING", name: "등산" },
-      { code: "FITNESS", name: "헬스" },
-      { code: "TENNIS", name: "테니스" },
-      { code: "OTHER", name: "기타" },
+      { code: "러닝", name: "러닝" },
+      { code: "농구", name: "농구" },
+      { code: "배드민턴", name: "배드민턴" },
+      { code: "축구", name: "축구" },
+      { code: "풋살", name: "풋살" },
+      { code: "테니스", name: "테니스" },
+      { code: "탁구", name: "탁구" },
+      { code: "자전거", name: "자전거" },
+      { code: "등산", name: "등산" },
+      { code: "수영", name: "수영" },
+      { code: "헬스", name: "헬스" },
+      { code: "요가", name: "요가" },
+      { code: "배구", name: "배구" },
+      { code: "클라이밍", name: "클라이밍" },
+      { code: "기타", name: "기타" },
     ];
   },
 

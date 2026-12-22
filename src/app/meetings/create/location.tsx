@@ -1,5 +1,6 @@
 import { createMeeting, uploadMeetingImage } from "@/api/meetings";
 import type { CreatePostRequest, Level, Region } from "@/types/meeting";
+
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -22,6 +23,8 @@ export default function LocationScreen() {
   // 이전 화면에서 입력한 모임 정보
   const meetingInfo = useLocalSearchParams<{
     sport: string;
+    sportName?: string;
+    sportOther?: string;
     title: string;
     region: string;
     date: string;
@@ -58,6 +61,15 @@ export default function LocationScreen() {
     return `${month}/${day} (${weekday}) · ${hours}:${minutes}`;
   };
 
+  // 운동 종목 표시
+  const getSportName = () => {
+    if (meetingInfo.sport === "OTHER") {
+      return meetingInfo.sportOther?.trim() || "기타";
+    }
+
+    return meetingInfo.sportName || meetingInfo.sport || "-";
+  };
+
   // 대표 사진 선택
   const handlePickImage = async () => {
     try {
@@ -83,9 +95,19 @@ export default function LocationScreen() {
   // 필수 정보 입력 여부
   const isValid = location.trim().length > 0;
 
-  // 지역 이름을 서버 코드로 변환
-  const getRegionCode = (region: string): Region => {
-    const regionMap: Record<string, Region> = {
+  // 지역 코드 변환
+  // 현재 백엔드에서는 광주 5개 구 코드만 지원
+  const getRegionCode = (fullRegion: string): Region => {
+    const parts = fullRegion.trim().split(/\s+/);
+
+    const city = parts[0];
+    const district = parts[1];
+
+    if (city !== "광주광역시") {
+      throw new Error("현재 서버에서는 광주광역시 지역만 등록할 수 있어요.");
+    }
+
+    const map: Record<string, Region> = {
       동구: "DONG_GU",
       서구: "SEO_GU",
       남구: "NAM_GU",
@@ -93,20 +115,25 @@ export default function LocationScreen() {
       광산구: "GWANGSAN_GU",
     };
 
-    if (region in regionMap) return regionMap[region];
+    const regionCode = map[district];
 
-    return region as Region;
+    if (!regionCode) {
+      throw new Error("활동 지역을 다시 선택해 주세요.");
+    }
+
+    return regionCode;
   };
 
-  // 운동 수준 변환
+  // 운동 수준 코드 변환
   const getLevel = (level: string): Level | null => {
-    const levelMap: Record<string, Level | null> = {
-      누구나: null,
+    const map: Record<string, Level> = {
+      입문: "ENTRY",
       초급: "BEGINNER",
       중급: "INTERMEDIATE",
+      고급: "ADVANCED",
     };
 
-    return levelMap[level] ?? null;
+    return map[level] ?? null;
   };
 
   // 모임 등록
@@ -116,47 +143,86 @@ export default function LocationScreen() {
     try {
       setIsSubmitting(true);
 
+      // 운동 종목 확인
+      if (!meetingInfo.sport) {
+        throw new Error("운동 종목을 다시 선택해 주세요.");
+      }
+
+      // 기타 운동 이름 확인
+      const sportOther =
+        meetingInfo.sport === "OTHER"
+          ? meetingInfo.sportOther?.trim() || ""
+          : null;
+
+      if (
+        meetingInfo.sport === "OTHER" &&
+        (sportOther === null || sportOther.length < 2 || sportOther.length > 20)
+      ) {
+        throw new Error("기타 운동 이름은 2~20자로 입력해 주세요.");
+      }
+
+      // 지역 코드 확인
+      const regionCode = getRegionCode(meetingInfo.region);
+
+      // 날짜 및 시간 확인
+      const startAt = new Date(meetingInfo.startTime);
+      const endAt = new Date(meetingInfo.endTime);
+
+      if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
+        throw new Error("운동 날짜와 시간을 확인해 주세요.");
+      }
+
+      if (endAt <= startAt) {
+        throw new Error("종료 시간은 시작 시간보다 늦어야 해요.");
+      }
+
+      // 모집 인원 확인
+      const capacity = Number(meetingInfo.capacity);
+
+      if (!Number.isInteger(capacity) || capacity < 2 || capacity > 50) {
+        throw new Error("모집 인원을 다시 확인해 주세요.");
+      }
+
       // 이미지 업로드
       let imageUrls: string[] = [];
 
       if (photo) {
-        const fileName = photo.split("/").pop() || "meeting-image.jpg";
-
-        const extension = fileName.split(".").pop()?.toLowerCase();
-
-        const mimeType =
-          extension === "png"
-            ? "image/png"
-            : extension === "webp"
-              ? "image/webp"
-              : "image/jpeg";
+        const fileName = photo.split("/").pop() || "meeting.jpg";
 
         const uploaded = await uploadMeetingImage({
           uri: photo,
           name: fileName,
-          type: mimeType,
+          type: fileName.toLowerCase().endsWith(".png")
+            ? "image/png"
+            : "image/jpeg",
         });
 
         imageUrls = [uploaded.imageUrl];
       }
 
-      // 운동 날짜 및 시간
-      const startAt = new Date(meetingInfo.startTime).toISOString();
-      const endAt = new Date(meetingInfo.endTime).toISOString();
-
+      // 운동 수준
       const level = getLevel(meetingInfo.level);
 
       // API 요청 데이터
       const requestData: CreatePostRequest = {
         title: meetingInfo.title.trim(),
+
         sport: meetingInfo.sport,
-        sportOther: null,
-        region: getRegionCode(meetingInfo.region),
+
+        sportOther,
+
+        region: regionCode,
+
         place: location.trim(),
-        startAt,
-        endAt,
+
+        startAt: startAt.toISOString(),
+
+        endAt: endAt.toISOString(),
+
         deadlineAt: null,
-        capacity: Number(meetingInfo.capacity),
+
+        capacity,
+
         conditions: {
           levelMin: level,
           levelMax: level,
@@ -164,38 +230,37 @@ export default function LocationScreen() {
           ageMin: null,
           ageMax: null,
         },
+
         imageUrls,
+
         description: meetingInfo.description || "",
       };
 
-      // 모임 생성 API 호출
+      // 모집글 생성 API
       const createdMeeting = await createMeeting(requestData);
 
-      Alert.alert("등록 완료", "모임이 성공적으로 등록되었어요!");
-
+      // 등록 완료 화면 이동
       router.replace({
         pathname: "/meetings/create/complete",
         params: {
           title: createdMeeting.title,
           sport: meetingInfo.sport,
+          sportName: getSportName(),
           region: meetingInfo.region,
           capacity: String(createdMeeting.capacity),
           startTime: createdMeeting.startAt,
         },
       });
     } catch (error) {
-      console.error("모임 생성 실패:", error);
-
       Alert.alert(
         "등록 실패",
-        error instanceof Error
-          ? error.message
-          : "모임 등록 중 문제가 발생했어요.",
+        error instanceof Error ? error.message : "모임 등록에 실패했어요.",
       );
     } finally {
       setIsSubmitting(false);
     }
   };
+
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -290,7 +355,7 @@ export default function LocationScreen() {
               <Text style={styles.summaryLabel}>운동 종목</Text>
 
               <Text style={styles.summaryValue}>
-                {meetingInfo.sport || "-"}
+                {getSportName()}
                 {meetingInfo.level ? ` · ${meetingInfo.level}` : ""}
               </Text>
             </View>
@@ -307,11 +372,16 @@ export default function LocationScreen() {
       {/* 하단 등록 버튼 */}
       <View style={styles.footer}>
         <Pressable
-          style={[styles.submitButton, !isValid && styles.disabledButton]}
-          disabled={!isValid}
+          style={[
+            styles.submitButton,
+            (!isValid || isSubmitting) && styles.disabledButton,
+          ]}
+          disabled={!isValid || isSubmitting}
           onPress={handleSubmit}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !isValid || isSubmitting }}
+          accessibilityState={{
+            disabled: !isValid || isSubmitting,
+          }}
         >
           <Text
             style={[

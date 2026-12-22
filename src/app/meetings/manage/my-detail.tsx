@@ -23,15 +23,21 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const SPORT_NAMES: Record<string, string> = {
-  RUNNING: "러닝",
-  BASKETBALL: "농구",
-  BADMINTON: "배드민턴",
-  CYCLING: "사이클",
-  SOCCER: "축구",
-  HIKING: "등산",
-  FITNESS: "헬스",
-  TENNIS: "테니스",
-  OTHER: "기타",
+  러닝: "러닝",
+  농구: "농구",
+  배드민턴: "배드민턴",
+  축구: "축구",
+  풋살: "풋살",
+  테니스: "테니스",
+  탁구: "탁구",
+  자전거: "자전거",
+  등산: "등산",
+  수영: "수영",
+  헬스: "헬스",
+  요가: "요가",
+  배구: "배구",
+  클라이밍: "클라이밍",
+  기타: "기타",
 };
 
 const REGION_NAMES: Record<Region, string> = {

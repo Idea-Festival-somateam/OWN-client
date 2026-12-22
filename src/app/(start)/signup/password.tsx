@@ -25,7 +25,7 @@ export default function PasswordStep() {
           disabled={!isPassword(password)}
           onPress={() => {
             update({ password });
-            router.push("/signup/confirm");
+            router.push("/signup/confirm" as any);
           }}
         />
       }
