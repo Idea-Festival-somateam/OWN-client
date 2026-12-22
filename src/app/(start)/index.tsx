@@ -21,7 +21,7 @@ export default function Welcome() {
           <Button
             variant="text"
             label="로그인 없이 둘러보기 ›"
-            onPress={() => router.push("/home")}
+            onPress={() => router.push("/unUser/home")}
           />
           <Button label="로그인" onPress={() => router.push("/login")} />
           <Button
