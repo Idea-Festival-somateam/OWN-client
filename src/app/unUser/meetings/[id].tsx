@@ -11,6 +11,10 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import RepresentCommon from "../../../../image/representCommon.svg";
+import CalendarIcon from "../../../../image/calendar.svg";
+import ClockIcon from "../../../../image/clock.svg";
+import PinIcon from "../../../../image/pin.svg";
+import UsersIcon from "../../../../image/users.svg";
 
 const COLORS = {
   black: "#111111",
@@ -29,8 +33,6 @@ const meetingData = [
     title: "퇴근 후 가볍게 3km",
     description: "처음 오시는 분도 편하게 함께 달려요.",
     category: "러닝",
-    host: "달리기 좋아하는 민지",
-    hostedCount: "모임 8회 진행",
     date: "12월 10일 (목)",
     time: "19:30 – 20:30",
     location: "상무공원 서쪽 입구",
@@ -42,8 +44,6 @@ const meetingData = [
     title: "주말 아침 3대3 농구",
     description: "주말 아침 가볍게 농구 한 게임 함께해요.",
     category: "농구",
-    host: "농구 좋아하는 준호",
-    hostedCount: "모임 5회 진행",
     date: "12월 12일 (토)",
     time: "09:00 – 10:30",
     location: "상무공원 농구장",
@@ -55,8 +55,6 @@ const meetingData = [
     title: "초보끼리 배드민턴",
     description: "배드민턴을 처음 시작하는 분들도 환영해요.",
     category: "배드민턴",
-    host: "배드민턴 메이트 수아",
-    hostedCount: "모임 3회 진행",
     date: "12월 13일 (일)",
     time: "10:00 – 11:30",
     location: "치평동 실내 체육관",
@@ -68,8 +66,6 @@ const meetingData = [
     title: "저녁 한강 러닝 모임",
     description: "저녁 공기를 마시며 함께 달려요.",
     category: "러닝",
-    host: "러닝 메이트 현우",
-    hostedCount: "모임 6회 진행",
     date: "12월 10일 (목)",
     time: "20:00 – 21:00",
     location: "운천저수지 입구",
@@ -81,8 +77,6 @@ const meetingData = [
     title: "농구 자유롭게 같이 해요",
     description: "실력 상관없이 편하게 농구 즐기실 분!",
     category: "농구",
-    host: "농구하는 태민",
-    hostedCount: "모임 4회 진행",
     date: "12월 12일 (토)",
     time: "14:00 – 15:30",
     location: "상무시민공원 농구장",
@@ -94,8 +88,6 @@ const meetingData = [
     title: "배드민턴 초보 환영!",
     description: "서로 알려주면서 즐겁게 운동해요.",
     category: "배드민턴",
-    host: "콕콕 메이트 지우",
-    hostedCount: "모임 2회 진행",
     date: "12월 12일 (토)",
     time: "16:00 – 17:00",
     location: "치평동 실내 체육관",
@@ -107,8 +99,6 @@ const meetingData = [
     title: "아침 상쾌하게 5km 러닝",
     description: "천천히 페이스를 맞춰 5km 달려봐요.",
     category: "러닝",
-    host: "아침 러너 서연",
-    hostedCount: "모임 9회 진행",
     date: "12월 13일 (일)",
     time: "07:30 – 08:30",
     location: "풍암호수공원 입구",
@@ -120,8 +110,6 @@ const meetingData = [
     title: "퇴근 후 농구 한 게임",
     description: "퇴근하고 가볍게 농구하고 가요.",
     category: "농구",
-    host: "농구 메이트 도윤",
-    hostedCount: "모임 7회 진행",
     date: "12월 10일 (목)",
     time: "19:00 – 20:00",
     location: "상무공원 농구장",
@@ -133,8 +121,6 @@ const meetingData = [
     title: "주말 배드민턴 메이트 구해요",
     description: "주말에 함께 운동할 메이트를 찾고 있어요.",
     category: "배드민턴",
-    host: "셔틀콕 민서",
-    hostedCount: "모임 3회 진행",
     date: "12월 13일 (일)",
     time: "13:00 – 14:30",
     location: "치평동 실내 체육관",
@@ -146,8 +132,6 @@ const meetingData = [
     title: "함께 달리는 저녁 러닝",
     description: "혼자 달리기 지루하다면 같이 달려요!",
     category: "러닝",
-    host: "러닝 메이트 유진",
-    hostedCount: "모임 10회 진행",
     date: "12월 11일 (금)",
     time: "20:30 – 21:30",
     location: "운천저수지 산책로",
@@ -159,8 +143,6 @@ const meetingData = [
     title: "초보 농구 연습 모임",
     description: "기본기부터 차근차근 연습해 봐요.",
     category: "농구",
-    host: "농구 초보 탈출 민석",
-    hostedCount: "모임 2회 진행",
     date: "12월 13일 (일)",
     time: "15:00 – 16:30",
     location: "상무공원 농구장",
@@ -172,8 +154,6 @@ const meetingData = [
     title: "가볍게 즐기는 배드민턴",
     description: "부담 없이 즐겁게 운동할 분들을 기다려요.",
     category: "배드민턴",
-    host: "배드민턴 메이트 하은",
-    hostedCount: "모임 5회 진행",
     date: "12월 12일 (토)",
     time: "11:00 – 12:00",
     location: "치평동 실내 체육관",
@@ -229,7 +209,6 @@ export default function MeetingDetail() {
 
         <Text style={styles.topTitle}>모임 정보</Text>
 
-        {/* 비회원 신고 버튼 없음 */}
         <View style={styles.topButton} />
       </View>
 
@@ -269,44 +248,39 @@ export default function MeetingDetail() {
 
         <View style={styles.divider} />
 
-        {/* 작성자 */}
-        <View style={styles.hostRow}>
-          <View style={styles.hostAvatar}>
-            <Text style={styles.hostAvatarText}>{meeting.host.charAt(0)}</Text>
-          </View>
-
-          <View style={styles.hostInfo}>
-            <Text style={styles.hostName}>{meeting.host}</Text>
-
-            <Text style={styles.hostSubText}>
-              호스트 · {meeting.hostedCount}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.divider} />
-
         {/* 모임 상세 정보 */}
         <View style={styles.infoRow}>
-          <Text style={styles.infoIcon}>▦</Text>
+          <View style={styles.infoIcon}>
+            <CalendarIcon width={20} height={20} />
+          </View>
+
           <Text style={styles.infoLabel}>날짜</Text>
           <Text style={styles.infoValue}>{meeting.date}</Text>
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoIcon}>◷</Text>
+          <View style={styles.infoIcon}>
+            <ClockIcon width={20} height={20} />
+          </View>
+
           <Text style={styles.infoLabel}>시간</Text>
           <Text style={styles.infoValue}>{meeting.time}</Text>
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoIcon}>⌖</Text>
+          <View style={styles.infoIcon}>
+            <PinIcon width={20} height={20} />
+          </View>
+
           <Text style={styles.infoLabel}>장소</Text>
           <Text style={styles.infoValue}>{meeting.location}</Text>
         </View>
 
         <View style={styles.infoRow}>
-          <Text style={styles.infoIcon}>♧</Text>
+          <View style={styles.infoIcon}>
+            <UsersIcon width={20} height={20} />
+          </View>
+
           <Text style={styles.infoLabel}>인원</Text>
 
           <View style={styles.memberValue}>
@@ -467,44 +441,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.border,
   },
 
-  hostRow: {
-    minHeight: 74,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  hostAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#FFDCCF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  hostAvatarText: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: COLORS.orange,
-  },
-
-  hostInfo: {
-    flex: 1,
-    marginLeft: 13,
-  },
-
-  hostName: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.black,
-  },
-
-  hostSubText: {
-    fontSize: 12,
-    color: COLORS.subText,
-    marginTop: 6,
-  },
-
   infoRow: {
     minHeight: 47,
     flexDirection: "row",
@@ -513,8 +449,8 @@ const styles = StyleSheet.create({
 
   infoIcon: {
     width: 30,
-    fontSize: 17,
-    color: COLORS.subText,
+    alignItems: "flex-start",
+    justifyContent: "center",
   },
 
   infoLabel: {

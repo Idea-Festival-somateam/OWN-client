@@ -194,10 +194,10 @@ const styles = StyleSheet.create({
     marginTop: 15,
   },
   levelSection: {
-    marginTop: 58,
+    marginTop: 40,
   },
   sortSection: {
-    marginTop: 48,
+    marginTop: 40,
   },
   sectionTitle: {
     fontSize: 16,

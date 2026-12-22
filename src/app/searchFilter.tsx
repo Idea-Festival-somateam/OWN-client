@@ -109,7 +109,7 @@ export default function SearchFilter() {
           styles.content,
           {
             paddingTop: insets.top + 6,
-            paddingBottom: Math.max(insets.bottom, 12) + 82,
+            paddingBottom: 12,
           },
         ]}
       >
@@ -211,14 +211,14 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   section: {
-    marginTop: 27,
-    marginBottom: 21,
+    marginTop: 22,
+    marginBottom: 17,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "800",
     color: COLORS.black,
-    marginBottom: 15,
+    marginBottom: 11,
   },
   optionRow: {
     flexDirection: "row",
@@ -229,11 +229,11 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     justifyContent: "flex-start",
     columnGap: 10,
-    rowGap: 11,
+    rowGap: 8,
   },
   optionButton: {
     minWidth: 72,
-    height: 40,
+    height: 38,
     paddingHorizontal: 16,
     borderRadius: 25,
     backgroundColor: COLORS.gray,
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.border,
   },
   regionSection: {
-    marginTop: 19,
+    marginTop: 15,
   },
   regionText: {
     fontSize: 14,
@@ -272,7 +272,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
-    marginTop: 12,
+    minHeight: 36,
+    marginTop: 7,
+    paddingVertical: 4,
+    paddingRight: 12,
     gap: 8,
   },
   moreText: {
@@ -294,7 +297,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   applyButton: {
-    height: 60,
+    height: 56,
     borderRadius: 18,
     backgroundColor: COLORS.black,
     alignItems: "center",
