@@ -1,13 +1,13 @@
 export const isEmail = (value: string) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
-// BR-14: 8~16자, 영문·숫자·특수문자 모두 포함
+// BR-14: 8~16자, 영문·숫자·특수문자 모두 포함, 한글과 공백 불가
 export const isPassword = (value: string) =>
-  /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9\s])[^\s]{8,16}$/.test(value);
+  /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9])[\x21-\x7E]{8,16}$/.test(value);
 
-export const isNickname = (value: string) => {
-  return /^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9_]{2,12}$/.test(value.trim());
-};
+// 2~12자, 한글·영문·숫자·밑줄(_)만
+export const isNickname = (value: string) =>
+  /^[가-힣A-Za-z0-9_]{2,12}$/.test(value);
 
 export const formatBirthDate = (value: string) => {
   const d = value.replace(/\D/g, "").slice(0, 8);

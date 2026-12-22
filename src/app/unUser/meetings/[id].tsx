@@ -176,7 +176,7 @@ export default function MeetingDetail() {
         {/* 지도 확인 */}
         <Pressable
           style={styles.mapButton}
-          onPress={() => router.push("/unUser/map" as any)}
+          onPress={() => router.push("/map")}
         >
           <Text style={styles.mapPin}>📍</Text>
 

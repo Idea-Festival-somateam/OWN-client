@@ -16,7 +16,7 @@ export default function PasswordStep() {
   return (
     <Screen
       back
-      step="2 / 4"
+      step="2 / 3"
       title="비밀번호를 설정해 주세요"
       description="OWN을 안전하게 이용하기 위한 비밀번호예요."
       footer={
@@ -25,7 +25,7 @@ export default function PasswordStep() {
           disabled={!isPassword(password)}
           onPress={() => {
             update({ password });
-            router.push("/signup/confirm" as any);
+            router.push("/signup/confirm");
           }}
         />
       }

@@ -1,28 +1,29 @@
 export type Gender = "MALE" | "FEMALE";
 export type Level = "ENTRY" | "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
-export type Region = "DONG_GU" | "SEO_GU" | "NAM_GU" | "BUK_GU" | "GWANGSAN_GU";
+// 지역 코드는 서버(GET /v1/regions)가 주는 값을 그대로 쓴다. 앱에 고정하지 않는다.
+export type Region = string;
 export type Sport =
-  | "RUNNING"
-  | "BASKETBALL"
   | "BADMINTON"
-  | "CYCLING"
   | "SOCCER"
-  | "HIKING"
-  | "FITNESS"
-  | "TABLE_TENNIS"
   | "FUTSAL"
+  | "BASKETBALL"
   | "BASEBALL"
   | "VOLLEYBALL"
+  | "TABLE_TENNIS"
   | "TENNIS"
   | "BOWLING"
+  | "RUNNING"
+  | "CYCLING"
+  | "HIKING"
+  | "FITNESS"
   | "SWIMMING"
   | "CLIMBING"
   | "OTHER";
 
 export type SportLevel = {
   sport: Sport;
-  sportOther?: string | null;
   level: Level;
+  sportOther?: string | null;
 };
 
 export type Tokens = { accessToken: string; refreshToken: string };
@@ -36,6 +37,7 @@ export type AuthResponse = Tokens & {
   };
 };
 
+// 서버에서 약관이 없어졌다. 가짜 서버(mock.ts)만 쓴다.
 export type Term = {
   termsCode: string;
   version: number;
@@ -52,6 +54,8 @@ export type SignupRequest = {
 
 export type DayOfWeek = "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
 export type TimeSlot = "MORNING" | "AFTERNOON" | "EVENING" | "NIGHT";
+// 서버의 선호 시간 8개(평일·주말 × 시간대). 예: WEEKDAY_MORNING
+export type PreferredTime = `${"WEEKDAY" | "WEEKEND"}_${TimeSlot}`;
 
 // 명세 '공통 객체'의 UserPublic. 비공개면 gender, ageGroup은 null (BR-16).
 export type UserPublic = {
@@ -66,7 +70,12 @@ export type UserPublic = {
 };
 
 export type MyProfile = UserPublic & {
-  preferredTimes: `${"WEEKDAY" | "WEEKEND"}_${TimeSlot}`[];
+  // 숫자는 서버가 주는 값이다. 아직 없으면 화면에서 0으로 보인다.
+  meetingCount?: number;
+  followerCount?: number;
+  followingCount?: number;
+  preferredDays: DayOfWeek[];
+  preferredTimes: TimeSlot[];
   genderPublic: boolean;
   agePublic: boolean;
 };
@@ -77,6 +86,7 @@ export type ProfileUpdate = Pick<
   | "bio"
   | "regions"
   | "sports"
+  | "preferredDays"
   | "preferredTimes"
   | "genderPublic"
   | "agePublic"

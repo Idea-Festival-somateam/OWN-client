@@ -40,7 +40,7 @@ export const mockProfile = {
       sports: [],
       gender: null,
       ageGroup: null,
-
+      preferredDays: [],
       preferredTimes: [],
       genderPublic: true,
       agePublic: true,
@@ -48,9 +48,13 @@ export const mockProfile = {
   },
   me: async () => ({ ...current() }),
   update: async (patch: Partial<MyProfile>) => {
-    const taken = [MATE, ...profiles.values()].some(
-      (p) => p.userId !== currentId && p.nickname === patch.nickname,
-    );
+    const taken =
+      patch.nickname !== undefined &&
+      [MATE, ...profiles.values()].some(
+        (p) =>
+          p.userId !== currentId &&
+          p.nickname.toLowerCase() === patch.nickname!.toLowerCase(),
+      );
     if (taken)
       throw new ApiError("NICKNAME_DUPLICATED", "이미 쓰고 있는 닉네임이에요.");
     profiles.set(currentId, { ...current(), ...patch });

@@ -1,16 +1,17 @@
-import { savePreferences } from "./profile";
 import { api, USE_MOCK } from "@/api/client";
 import { mockAuth } from "@/api/mock";
 import { mockProfile } from "@/api/mockProfile";
+import { savePreferences } from "@/api/profile";
 import type {
   AuthResponse,
   Region,
   SignupRequest,
   SportLevel,
-  Term,
 } from "@/types/user";
 
+// 닉네임+비밀번호 방식. 서버 문서(Swagger)도 같은 방식이다.
 // 재발급(reissue)은 client.ts에 있다.
+// 서버는 사용자를 토큰에서만 알아낸다. userId·viewerId 쿼리는 보내지 않는다.
 
 export async function isNicknameAvailable(nickname: string): Promise<boolean> {
   if (USE_MOCK) return mockAuth.isNicknameAvailable(nickname);
@@ -23,13 +24,22 @@ export async function isNicknameAvailable(nickname: string): Promise<boolean> {
   return data.available;
 }
 
-export async function getTerms(): Promise<Term[]> {
-  if (USE_MOCK) return mockAuth.terms();
-  throw new Error("약관 조회 API가 제공되지 않아요.");
-}
-
-export async function signup(body: SignupRequest): Promise<AuthResponse> {
-  if (USE_MOCK) return mockAuth.signup(body);
+// 서버 가입 요청에는 닉네임과 비밀번호만 보낸다.
+// 가짜 서버만 예전처럼 필수 약관 동의를 확인해서, 그 모양으로 채워 보낸다.
+export async function signup(
+  body: Pick<SignupRequest, "nickname" | "password">,
+): Promise<AuthResponse> {
+  if (USE_MOCK) {
+    const terms = await mockAuth.terms();
+    return mockAuth.signup({
+      ...body,
+      agreements: terms.map((t) => ({
+        termsCode: t.termsCode,
+        version: t.version,
+        agreed: t.required,
+      })),
+    });
+  }
   const { data } = await api.post<AuthResponse>("/v1/auth/signup", {
     nickname: body.nickname,
     password: body.password,
@@ -55,6 +65,7 @@ export async function logout() {
   await api.post("/v1/auth/logout");
 }
 
+// 처음 설정(온보딩)에서 쓴다. 저장은 프로필 명세의 PUT /v1/me/preferences다.
 export async function saveSports(sports: SportLevel[]) {
   if (USE_MOCK) return mockProfile.update({ sports });
   await savePreferences({ sports });

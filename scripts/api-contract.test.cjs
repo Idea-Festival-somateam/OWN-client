@@ -20,7 +20,12 @@ function setup() {
     const { url, headers } = config;
     calls.push(config);
     let data = [];
-    if (url.endsWith("/reissue"))
+    if (
+      url === "/v1/chat/unread-count" &&
+      headers.Authorization === "Bearer fresh"
+    )
+      data = { total: 3 };
+    else if (url.endsWith("/reissue"))
       data = { accessToken: "fresh", refreshToken: "new" };
     else if (headers.Authorization === "Bearer expired")
       throw new axios.AxiosError("expired", "401", config, null, {
@@ -42,7 +47,7 @@ function setup() {
     "@/api/tokenStorage": { tokenStorage: { get: async () => token } },
     "@/stores/session": { useSession: { getState: () => state } },
   };
-  for (const name of ["client", "meetings", "auth"]) {
+  for (const name of ["client", "meetings", "auth", "chat"]) {
     const source = fs.readFileSync("src/api/" + name + ".ts", "utf8");
     const js = ts.transpileModule(source, {
       compilerOptions: {
@@ -54,11 +59,69 @@ function setup() {
     new Function("require", "exports", "process", js)(
       (key) => deps[key] ?? {},
       out,
-      { env: { EXPO_PUBLIC_API_URL: "https://example.invalid" } },
+      {
+        env: {
+          EXPO_PUBLIC_API_URL: "https://example.invalid",
+          EXPO_PUBLIC_CHAT_URL: "https://chat.invalid",
+        },
+      },
     );
   }
-  return { ...deps["@/api/meetings"], ...deps["@/api/auth"], calls, state };
+  return {
+    ...deps["@/api/meetings"],
+    ...deps["@/api/auth"],
+    ...deps["@/api/chat"],
+    reissueToken: deps["@/api/client"].reissueToken,
+    calls,
+    state,
+  };
 }
+test("chat and meetings share refresh and retry on their own servers", async () => {
+  const s = setup();
+  const [total] = await Promise.all([s.getUnreadCount(), s.getMyPosts()]);
+  assert.equal(total, 3);
+  assert.equal(s.calls.filter((c) => c.url.endsWith("/reissue")).length, 1);
+  for (const c of s.calls) {
+    if (c.url.endsWith("/reissue")) continue;
+    assert.equal(
+      c.baseURL,
+      c.url.startsWith("/v1/chat/")
+        ? "https://chat.invalid"
+        : "https://example.invalid",
+    );
+    assert.equal(c.params?.userId, undefined);
+    assert.equal(c.params?.viewerId, undefined);
+  }
+});
+test("socket reissue requests share a single rotation", async () => {
+  const s = setup();
+  await Promise.all([s.reissueToken(), s.reissueToken()]);
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.calls[0].url, "https://example.invalid/v1/auth/reissue");
+});
+test("meeting creation, detail and management request contracts", async () => {
+  const s = setup();
+  s.state.accessToken = "fresh";
+  const body = { title: "offline", imageUrls: ["/example.png"] };
+  await s.createMeeting(body);
+  await s.getMeetingDetail(52);
+  await s.updateMeeting(52, { title: "updated" });
+  await s.updateMeetingSchedule(52, { place: "test" });
+  await s.cancelParticipation(52);
+  await s.cancelMeeting(52);
+  assert.deepEqual(JSON.parse(s.calls[0].data), body);
+  assert.deepEqual(
+    s.calls.map((c) => c.method + " " + c.url),
+    [
+      "post /v1/posts",
+      "get /v1/posts/52",
+      "patch /v1/posts/52",
+      "patch /v1/posts/52/schedule",
+      "delete /v1/posts/52/participations/me",
+      "post /v1/posts/52/cancel",
+    ],
+  );
+});
 test("public lists and signup omit stale tokens", async () => {
   const s = setup();
   await s.getSports();

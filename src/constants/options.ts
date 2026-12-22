@@ -19,6 +19,26 @@ export const SPORTS: { code: Sport; label: string; icon: string }[] = [
   { code: "TABLE_TENNIS", label: "탁구", icon: "🏓" },
 ];
 
+// 서버의 종목 코드 전체(GET /v1/sports). 화면에서 고르는 목록은 위 SPORTS 8개다.
+export const SPORT_LABELS: Record<Sport, string> = {
+  BADMINTON: "배드민턴",
+  SOCCER: "축구",
+  FUTSAL: "풋살",
+  BASKETBALL: "농구",
+  BASEBALL: "야구",
+  VOLLEYBALL: "배구",
+  TABLE_TENNIS: "탁구",
+  TENNIS: "테니스",
+  BOWLING: "볼링",
+  RUNNING: "러닝",
+  CYCLING: "자전거",
+  HIKING: "등산",
+  FITNESS: "헬스",
+  SWIMMING: "수영",
+  CLIMBING: "클라이밍",
+  OTHER: "기타",
+};
+
 export const LEVELS: { code: Level; label: string }[] = [
   { code: "ENTRY", label: "입문" },
   { code: "BEGINNER", label: "초급" },

@@ -1,5 +1,3 @@
-import { useSportOptions } from "@/api/usePosts";
-import { getRegions } from "@/api/meetings";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { Redirect, router } from "expo-router";
@@ -23,8 +21,15 @@ import { Chip } from "@/components/Chip";
 import { Avatar } from "@/components/ProfileView";
 import { Screen } from "@/components/Screen";
 import { TextField } from "@/components/TextField";
-import { LEVELS, TIME_SLOTS } from "@/constants/options";
+import {
+  DAYS,
+  LEVELS,
+  SPORT_LABELS,
+  SPORTS,
+  TIME_SLOTS,
+} from "@/constants/options";
 import { colors } from "@/constants/theme";
+import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
 import type { MyProfile, ProfileUpdate, Sport } from "@/types/user";
 import { isNickname } from "@/utils/validation";
@@ -59,14 +64,12 @@ export default function EditProfileScreen() {
 
 function EditForm({ me }: { me: MyProfile }) {
   const queryClient = useQueryClient();
-  const { options: SPORTS, isError } = useSportOptions();
-  const regions = useQuery({ queryKey: ["regions"], queryFn: getRegions });
   const [form, setForm] = useState<ProfileUpdate>({
     nickname: me.nickname,
     bio: me.bio,
     regions: me.regions,
     sports: me.sports,
-
+    preferredDays: me.preferredDays,
     preferredTimes: me.preferredTimes,
     genderPublic: me.genderPublic,
     agePublic: me.agePublic,
@@ -143,9 +146,7 @@ function EditForm({ me }: { me: MyProfile }) {
             label="저장"
             onPress={save}
             loading={saving}
-            disabled={
-              !isNickname(form.nickname) || uploading || form.sports.length > 5
-            }
+            disabled={!isNickname(form.nickname) || uploading}
           />
         </>
       }
@@ -175,8 +176,6 @@ function EditForm({ me }: { me: MyProfile }) {
         hint={`${form.bio.length}/150`}
       />
       <Group title="관심 운동">
-        {form.sports.length > 5 && <Text>최대 5개까지 선택할 수 있어요.</Text>}
-        {isError && <Text>운동 종목 조회에 실패했어요.</Text>}
         {SPORTS.map((s) => (
           <Chip
             key={s.code}
@@ -186,11 +185,8 @@ function EditForm({ me }: { me: MyProfile }) {
           />
         ))}
       </Group>
-      {form.sports.map(({ sport, level, sportOther }) => (
-        <Group
-          key={sport}
-          title={`${sportOther || SPORTS.find((s) => s.code === sport)?.label || sport} 수준`}
-        >
+      {form.sports.map(({ sport, level }) => (
+        <Group key={sport} title={`${SPORT_LABELS[sport]} 수준`}>
           {LEVELS.map((l) => (
             <Chip
               key={l.code}
@@ -199,7 +195,7 @@ function EditForm({ me }: { me: MyProfile }) {
               onPress={() =>
                 set({
                   sports: form.sports.map((s) =>
-                    s.sport === sport ? { sport, level: l.code } : s,
+                    s.sport === sport ? { ...s, level: l.code } : s,
                   ),
                 })
               }
@@ -208,36 +204,35 @@ function EditForm({ me }: { me: MyProfile }) {
         </Group>
       ))}
       <Group title="활동 지역">
-        {regions.isError && <Text>지역 조회에 실패했어요.</Text>}
-        {regions.data?.map((r) => (
+        <RegionChips
+          selected={form.regions}
+          onToggle={(code) => set({ regions: toggle(form.regions, code) })}
+        />
+      </Group>
+      <Group title="선호 요일">
+        {DAYS.map((d) => (
           <Chip
-            key={r.code}
-            label={r.name}
-            selected={form.regions.includes(r.code)}
-            onPress={() => set({ regions: toggle(form.regions, r.code) })}
+            key={d.code}
+            label={d.label}
+            selected={form.preferredDays.includes(d.code)}
+            onPress={() =>
+              set({ preferredDays: toggle(form.preferredDays, d.code) })
+            }
           />
         ))}
       </Group>
-      {(["WEEKDAY", "WEEKEND"] as const).map((day) => (
-        <Group
-          key={day}
-          title={day === "WEEKDAY" ? "평일 선호 시간대" : "주말 선호 시간대"}
-        >
-          {TIME_SLOTS.map((t) => {
-            const code = `${day}_${t.code}` as const;
-            return (
-              <Chip
-                key={code}
-                label={t.label}
-                selected={form.preferredTimes.includes(code)}
-                onPress={() =>
-                  set({ preferredTimes: toggle(form.preferredTimes, code) })
-                }
-              />
-            );
-          })}
-        </Group>
-      ))}
+      <Group title="선호 시간대">
+        {TIME_SLOTS.map((t) => (
+          <Chip
+            key={t.code}
+            label={t.label}
+            selected={form.preferredTimes.includes(t.code)}
+            onPress={() =>
+              set({ preferredTimes: toggle(form.preferredTimes, t.code) })
+            }
+          />
+        ))}
+      </Group>
       <View>
         <Toggle
           label="성별 공개"
@@ -266,6 +261,29 @@ function Group({
       <Text style={styles.heading}>{title}</Text>
       <View style={styles.row}>{children}</View>
     </View>
+  );
+}
+
+// 지역 목록은 서버(GET /v1/regions)가 주는 대로 보여 준다.
+function RegionChips({
+  selected,
+  onToggle,
+}: {
+  selected: string[];
+  onToggle: (code: string) => void;
+}) {
+  const { regions } = useRegions();
+  return (
+    <>
+      {regions.map((r) => (
+        <Chip
+          key={r.code}
+          label={r.label}
+          selected={selected.includes(r.code)}
+          onPress={() => onToggle(r.code)}
+        />
+      ))}
+    </>
   );
 }
 

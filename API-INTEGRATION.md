@@ -2,7 +2,14 @@
 
 백엔드 기준은 [OWN-server dev fc203e6](https://github.com/Idea-Festival-somateam/OWN-server/tree/fc203e654c2b974b22f19fffff5cdacf3fc8c0db)입니다. 배포 서버와 해당 커밋의 동일 여부는 확인되지 않았습니다.
 
-## 검증 범위
+## dev b556c27 통합 후 확인
+
+- TypeScript, Expo ESLint, 오프라인 API 계약 테스트 8건을 통과했습니다.
+- 일반 API와 채팅 API의 갱신 공유 및 재시도 대상, 소켓의 토큰 재발급 함수, 모임 생성·상세·관리 요청을 추가로 검사했습니다.
+- 가입 약관 화면은 제거했습니다. 아래 파일 목록과 5건의 테스트 결과는 통합 전 기록입니다.
+- 실제 소켓 연결, 실기기 화면 이동, 파일 전송, 서버 저장은 이번 검사 범위에 포함되지 않습니다.
+
+## 통합 전 검증 범위
 
 - 배포 서버에서 인증 없는 GET /v1/sports, /v1/regions, /v1/posts는 HTTP 200, /v1/terms는 HTTP 401을 반환했습니다.
 - npx tsc --noEmit, npx expo lint, git diff --check 통과

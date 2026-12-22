@@ -25,7 +25,7 @@ const respond = (user: User): AuthResponse => {
 
 export const mockAuth = {
   isNicknameAvailable: async (nickname: string) =>
-    !users.some((u) => u.nickname === nickname),
+    !users.some((u) => u.nickname.toLowerCase() === nickname.toLowerCase()),
   terms: async (): Promise<Term[]> => [
     {
       termsCode: "SERVICE",
@@ -43,7 +43,11 @@ export const mockAuth = {
     },
   ],
   signup: async (body: SignupRequest) => {
-    if (users.some((u) => u.nickname === body.nickname)) {
+    if (
+      users.some(
+        (u) => u.nickname.toLowerCase() === body.nickname.toLowerCase(),
+      )
+    ) {
       throw new ApiError("NICKNAME_DUPLICATED", "이미 쓰고 있는 닉네임이에요.");
     }
     const user = {
