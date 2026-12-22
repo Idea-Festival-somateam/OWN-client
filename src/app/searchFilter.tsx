@@ -4,6 +4,8 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Svg, Path } from "react-native-svg";
 
+import { useRegions } from "@/hooks/useRegions";
+
 const COLORS = {
   black: "#111111",
   white: "#FFFFFF",
@@ -14,7 +16,7 @@ const COLORS = {
 };
 
 const sports = ["전체", "러닝", "농구", "배드민턴", "자전거", "축구", "테니스"];
-const dates = ["오늘", "이번 주", "주말"];
+const dates = ["전체", "오늘", "이번 주", "주말"];
 const statuses = ["모집 중", "모두"];
 
 export default function SearchFilter() {
@@ -27,17 +29,22 @@ export default function SearchFilter() {
     status?: string;
     level?: string;
     sort?: string;
+    region?: string;
     search?: string;
   }>();
 
   const [category, setCategory] = useState(params.category || "전체");
-  const [date, setDate] = useState(params.date || "이번 주");
+  const [date, setDate] = useState(params.date || "전체");
   const [status, setStatus] = useState(params.status || "모집 중");
+  // 지역은 서버 코드로 들고 있고, 빈 문자열이면 전체다.
+  const [region, setRegion] = useState(params.region || "");
+  const { regions, labelOf } = useRegions();
 
   const resetFilters = () => {
     setCategory("전체");
-    setDate("이번 주");
+    setDate("전체");
     setStatus("모집 중");
+    setRegion("");
   };
 
   const openDetailFilter = () => {
@@ -49,6 +56,7 @@ export default function SearchFilter() {
         status,
         level: params.level || "누구나",
         sort: params.sort || "최신순",
+        region,
         search: params.search || "",
       },
     } as any);
@@ -63,6 +71,7 @@ export default function SearchFilter() {
         status,
         level: params.level || "누구나",
         sort: params.sort || "최신순",
+        region,
         search: params.search || "",
       },
     } as any);
@@ -156,7 +165,15 @@ export default function SearchFilter() {
 
         <View style={styles.regionSection}>
           <Text style={styles.sectionTitle}>활동 지역</Text>
-          <Text style={styles.regionText}>광주 서구 치평동</Text>
+          {renderOptions(
+            ["전체", ...regions.map((item) => item.label)],
+            region ? labelOf(region) : "전체",
+            (label) =>
+              setRegion(
+                regions.find((item) => item.label === label)?.code ?? "",
+              ),
+            true,
+          )}
 
           <Pressable style={styles.moreButton} onPress={openDetailFilter}>
             <Text style={styles.moreText}>수준 · 정렬 조건 더 보기</Text>

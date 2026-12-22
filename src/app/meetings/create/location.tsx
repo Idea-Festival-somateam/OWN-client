@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import * as ImagePicker from "expo-image-picker";
+import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
+    ActivityIndicator,
     Alert,
     Image,
     Pressable,
@@ -14,26 +15,41 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { toApiError } from "@/api/client";
+import { createMeeting, uploadMeetingImage } from "@/api/meetings";
+import { useMeetingPhoto } from "@/stores/meetingPhoto";
+import type { Region } from "@/types/meeting";
+import { pickPhoto } from "@/utils/pickPhoto";
+import { levelCodeOf } from "@/utils/post";
+
 export default function LocationScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   // 이전 화면에서 입력한 모임 정보
   const meetingInfo = useLocalSearchParams<{
     sport: string;
+    sportName: string;
+    sportOther: string;
     title: string;
-    region: string;
+    region: Region;
+    regionName: string;
     date: string;
     startTime: string;
     endTime: string;
     capacity: string;
     level: string;
     description: string;
-    photo: string;
   }>();
 
   // 만남 장소 및 대표 사진
   const [location, setLocation] = useState("");
-  const [photo, setPhoto] = useState<string | null>(meetingInfo.photo || null);
+  const { photo, setPhoto } = useMeetingPhoto();
+
+  // 등록 중 상태. 버튼을 빠르게 두 번 눌러도 한 번만 보내도록 ref로도 막는다
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const uploadedRef = useRef<{ uri: string; imageUrl: string } | null>(null);
 
   // 날짜 및 시간 표시
   const formatDateTime = () => {
@@ -57,19 +73,8 @@ export default function LocationScreen() {
 
   // 대표 사진 선택
   const handlePickImage = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: false,
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets.length > 0) {
-        setPhoto(result.assets[0].uri);
-      }
-    } catch {
-      Alert.alert("사진을 불러오지 못했어요", "잠시 후 다시 시도해 주세요.");
-    }
+    const picked = await pickPhoto();
+    if (picked) setPhoto(picked);
   };
 
   // 대표 사진 삭제
@@ -81,30 +86,83 @@ export default function LocationScreen() {
   const isValid = location.trim().length > 0;
 
   // 모임 등록
-  // 모임 등록
-  const handleSubmit = () => {
-    if (!isValid) return;
+  const handleSubmit = async () => {
+    if (!isValid || submittingRef.current) return;
 
-    const meetingData = {
-      ...meetingInfo,
-      capacity: Number(meetingInfo.capacity),
-      location: location.trim(),
-      photo,
-    };
+    submittingRef.current = true;
+    setSubmitting(true);
 
-    console.log("최종 모임 정보:", meetingData);
+    try {
+      // 등록만 실패해서 다시 누르면 이미 올린 사진을 그대로 쓴다 (사진은 하루 30장까지다)
+      if (photo && uploadedRef.current?.uri !== photo.uri) {
+        const { imageUrl } = await uploadMeetingImage({
+          uri: photo.uri,
+          name: photo.type === "image/png" ? "meeting.png" : "meeting.jpg",
+          type: photo.type,
+        });
+        uploadedRef.current = { uri: photo.uri, imageUrl };
+      }
+    } catch (error) {
+      Alert.alert("사진을 올리지 못했어요", toApiError(error).message);
+      submittingRef.current = false;
+      setSubmitting(false);
+      return;
+    }
 
-    router.replace({
-      pathname: "/meetings/create/complete",
-      params: {
+    try {
+      const level = levelCodeOf(meetingInfo.level) ?? null;
+
+      await createMeeting({
         title: meetingInfo.title,
         sport: meetingInfo.sport,
+        sportOther: meetingInfo.sportOther || null,
         region: meetingInfo.region,
-        capacity: meetingInfo.capacity,
-        startTime: meetingInfo.startTime,
-      },
-    });
+        place: location.trim(),
+        startAt: meetingInfo.startTime,
+        endAt: meetingInfo.endTime,
+        deadlineAt: null,
+        capacity: Number(meetingInfo.capacity),
+        conditions: {
+          levelMin: level,
+          levelMax: level,
+          gender: null,
+          ageMin: null,
+          ageMax: null,
+        },
+        imageUrls:
+          photo && uploadedRef.current ? [uploadedRef.current.imageUrl] : [],
+        description: meetingInfo.description,
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+
+      // 작성 화면을 모두 닫아서, 뒤로 가도 다시 등록하지 못하게 한다
+      router.dismissTo("/home");
+      router.push({
+        pathname: "/meetings/create/complete",
+        params: {
+          title: meetingInfo.title,
+          sportName: meetingInfo.sportName,
+          regionName: meetingInfo.regionName,
+          capacity: meetingInfo.capacity,
+          startTime: meetingInfo.startTime,
+        },
+      });
+    } catch (error) {
+      const { code, message } = toApiError(error);
+
+      Alert.alert(
+        "모임을 등록하지 못했어요",
+        code === "NETWORK"
+          ? `${message}\n이미 등록됐을 수도 있으니 내 모임을 먼저 확인해 주세요.`
+          : message,
+      );
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
+
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -141,6 +199,7 @@ export default function LocationScreen() {
             placeholderTextColor="#777777"
             value={location}
             onChangeText={setLocation}
+            maxLength={100}
             accessibilityLabel="만남 장소"
           />
         </View>
@@ -153,7 +212,7 @@ export default function LocationScreen() {
             {photo ? (
               <View style={styles.photoWrapper}>
                 <Pressable onPress={handlePickImage}>
-                  <Image source={{ uri: photo }} style={styles.photoPreview} />
+                  <Image source={{ uri: photo.uri }} style={styles.photoPreview} />
                 </Pressable>
 
                 <Pressable
@@ -199,7 +258,7 @@ export default function LocationScreen() {
               <Text style={styles.summaryLabel}>운동 종목</Text>
 
               <Text style={styles.summaryValue}>
-                {meetingInfo.sport || "-"}
+                {meetingInfo.sportName || "-"}
                 {meetingInfo.level ? ` · ${meetingInfo.level}` : ""}
               </Text>
             </View>
@@ -217,14 +276,18 @@ export default function LocationScreen() {
       <View style={styles.footer}>
         <Pressable
           style={[styles.submitButton, !isValid && styles.disabledButton]}
-          disabled={!isValid}
+          disabled={!isValid || submitting}
           onPress={handleSubmit}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !isValid }}
+          accessibilityState={{ disabled: !isValid || submitting }}
         >
-          <Text style={[styles.submitText, !isValid && styles.disabledText]}>
-            모임 등록하기
-          </Text>
+          {submitting ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={[styles.submitText, !isValid && styles.disabledText]}>
+              모임 등록하기
+            </Text>
+          )}
         </Pressable>
       </View>
     </SafeAreaView>

@@ -8,6 +8,7 @@ import type {
   Participant,
   PostConditions,
   PostDetail,
+  PostListParams,
   PostSummary,
   RegionOption,
   SportOption,
@@ -262,6 +263,39 @@ function findPost(postId: number): PostDetail {
 }
 
 export const mockMeetings = {
+  // 모집글 목록·검색
+  async getPosts(params: PostListParams = {}) {
+    await delay();
+
+    const q = params.q?.trim().toLowerCase();
+    const day = (post: PostDetail) =>
+      new Date(new Date(post.startAt).getTime() + 9 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+
+    const items = posts.filter(
+      (post) =>
+        (params.status === "ALL"
+          ? post.status !== "CANCELLED"
+          : post.status === (params.status ?? "OPEN")) &&
+        (!q || post.title.toLowerCase().includes(q)) &&
+        (!params.sport || params.sport.split(",").includes(post.sport)) &&
+        (!params.dateFrom || day(post) >= params.dateFrom) &&
+        (!params.dateTo || day(post) <= params.dateTo),
+    );
+
+    return copy(paginate(items.map(toSummary), params.page, params.size));
+  },
+
+  // 팔로우한 사람들의 모집글
+  async getFollowingPosts(
+    params: Pick<PostListParams, "page" | "size"> = {},
+  ): Promise<PageResponse<PostSummary>> {
+    await delay();
+
+    return paginate<PostSummary>([], params.page, params.size);
+  },
+
   // 모임 생성
   async createMeeting(data: CreatePostRequest): Promise<PostDetail> {
     await delay();
