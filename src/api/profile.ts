@@ -64,6 +64,8 @@ type ServerMe = {
   regions: Region[];
   sports: SportLevel[];
   preferredTimes: PreferredTime[];
+  followerCount?: number;
+  followingCount?: number;
 };
 
 function toMyProfile(me: ServerMe): MyProfile {
@@ -80,6 +82,8 @@ function toMyProfile(me: ServerMe): MyProfile {
     ...fromPreferredTimes(me.preferredTimes),
     genderPublic: me.visibility.genderPublic,
     agePublic: me.visibility.agePublic,
+    followerCount: me.followerCount,
+    followingCount: me.followingCount,
   };
 }
 

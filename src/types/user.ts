@@ -68,6 +68,10 @@ export type UserPublic = {
 };
 
 export type MyProfile = UserPublic & {
+  // 숫자는 서버가 주는 값이다. 아직 없으면 화면에서 0으로 보인다.
+  meetingCount?: number;
+  followerCount?: number;
+  followingCount?: number;
   preferredDays: DayOfWeek[];
   preferredTimes: TimeSlot[];
   genderPublic: boolean;
