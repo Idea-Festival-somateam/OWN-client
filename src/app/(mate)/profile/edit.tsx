@@ -229,7 +229,7 @@ function Toggle(props: { label: string; value: boolean; onChange: (value: boolea
   return (
     <View style={styles.toggle}>
       <Text style={styles.toggleLabel}>{props.label}</Text>
-      <Switch accessibilityLabel={props.label} value={props.value} onValueChange={props.onChange} />
+      <Switch accessibilityLabel={props.label} value={props.value} onValueChange={props.onChange} trackColor={{ false: "#D9DBE0", true: colors.text }} thumbColor="#FFFFFF" ios_backgroundColor="#D9DBE0" />
     </View>
   );
 }

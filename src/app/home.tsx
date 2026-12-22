@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 
 import BellIcon from "../../image/Icon bell.svg";
 import ChatIcon from "../../image/Icon chat.svg";
@@ -18,8 +18,11 @@ import HomeIcon from "../../image/Icon home.svg";
 import MapIcon from "../../image/Icon map.svg";
 import SearchTabIcon from "../../image/Icon search.svg";
 import UserIcon from "../../image/Icon user.svg";
+import PinIcon from "../../image/pin.svg";
 import SearchIcon from "../../image/search Icon.svg";
 import Wordmark from "../../image/wordmark.svg";
+
+import { useNotificationStore } from "../store/notificationStore";
 
 const COLORS = {
   black: "#111111",
@@ -75,14 +78,6 @@ function AppIcon({
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {name === "plus" && <Path d="M12 5V19M5 12H19" {...common} />}
-
-      {name === "location" && (
-        <>
-          <Circle cx="12" cy="12" r="8" {...common} />
-          <Circle cx="12" cy="12" r="2" {...common} />
-          <Path d="M12 1V4M12 20V23M1 12H4M20 12H23" {...common} />
-        </>
-      )}
     </Svg>
   );
 }
@@ -91,11 +86,14 @@ export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  const hasUnread = useNotificationStore((state) =>
+    state.notifications.some((notification) => !notification.isRead),
+  );
+
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [searchText, setSearchText] = useState("");
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
-  // 키보드가 올라오면 플러스 버튼과 내비게이션 숨기기
   useEffect(() => {
     const showSubscription = Keyboard.addListener("keyboardDidShow", () =>
       setKeyboardVisible(true),
@@ -121,7 +119,6 @@ export default function Home() {
     });
   };
 
-  // 하단 메뉴 이동
   const navigate = (page: string) => {
     if (page === "home") {
       router.replace("/home");
@@ -149,21 +146,23 @@ export default function Home() {
 
       {/* 상단 영역 */}
       <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
-        {/* 로고와 알림 */}
         <View style={styles.topRow}>
           <Wordmark width={74} height={27} />
 
           <Pressable
+            style={styles.bellButton}
             onPress={() => router.push("/notifications" as any)}
             hitSlop={10}
           >
-            <BellIcon width={23} height={23} />
+            <BellIcon width={28} height={28} />
+
+            {hasUnread && <View style={styles.bellUnreadDot} />}
           </Pressable>
         </View>
 
         {/* 위치 */}
         <Pressable style={styles.location}>
-          <AppIcon name="location" size={11} color={COLORS.subText} />
+          <PinIcon width={13} height={13} />
           <Text style={styles.locationText}>광주 서구 치평동</Text>
           <Text style={styles.arrow}>▾</Text>
         </Pressable>
@@ -220,11 +219,9 @@ export default function Home() {
 
       {/* 홈 콘텐츠 */}
       <View style={styles.content}>
-        {/* 참여 가능한 모임 */}
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleRow}>
             <View style={styles.orangeBar} />
-
             <Text style={styles.sectionTitle}>지금 참여할 수 있는 모임</Text>
           </View>
 
@@ -307,10 +304,9 @@ export default function Home() {
         </View>
       </View>
 
-      {/* 플러스 버튼과 내비게이션은 키보드가 보일 때 숨김 */}
+      {/* 키보드가 보일 때 버튼과 내비게이션 숨기기 */}
       {!keyboardVisible && (
         <>
-          {/* 모집글 작성 버튼 */}
           <Pressable
             style={[
               styles.floatingButton,
@@ -334,8 +330,8 @@ export default function Home() {
               { name: "home", route: "home", icon: HomeIcon },
               { name: "search", route: "explore", icon: SearchTabIcon },
               { name: "map", route: "map", icon: MapIcon },
-              { name: "chat", route: "chap", icon: ChatIcon },
-              { name: "user", route: "my", icon: UserIcon },
+              { name: "chat", route: "chats", icon: ChatIcon },
+              { name: "user", route: "profile", icon: UserIcon },
             ].map((item, index) => {
               const IconComponent = item.icon;
 
@@ -374,6 +370,25 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+
+  bellButton: {
+    width: 32,
+    height: 32,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  bellUnreadDot: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: "#FF3B4E",
+    borderWidth: 1,
+    borderColor: "#FFFFFF",
   },
 
   location: {
@@ -569,6 +584,17 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
+  emptyContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 35,
+  },
+
+  emptyText: {
+    fontSize: 12,
+    color: COLORS.subText,
+  },
+
   followingSection: {
     marginTop: 7,
   },
@@ -652,16 +678,5 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 3,
     backgroundColor: COLORS.white,
-  },
-
-  emptyContainer: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 35,
-  },
-
-  emptyText: {
-    fontSize: 12,
-    color: COLORS.subText,
   },
 });

@@ -28,7 +28,7 @@ export default function RootLayout() {
     restore();
   }, [restore]);
 
-  // 스플래시 화면 종료
+  // 세션 확인이 끝나면 스플래시 화면 종료
   useEffect(() => {
     if (ready) {
       SplashScreen.hideAsync();

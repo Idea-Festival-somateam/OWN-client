@@ -2,7 +2,14 @@ export type Gender = "MALE" | "FEMALE";
 export type Level = "ENTRY" | "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
 export type Region = "DONG_GU" | "SEO_GU" | "NAM_GU" | "BUK_GU" | "GWANGSAN_GU";
 export type Sport =
-  "RUNNING" | "BASKETBALL" | "BADMINTON" | "CYCLING" | "SOCCER" | "HIKING" | "FITNESS" | "TENNIS";
+  | "RUNNING"
+  | "BASKETBALL"
+  | "BADMINTON"
+  | "CYCLING"
+  | "SOCCER"
+  | "HIKING"
+  | "FITNESS"
+  | "TABLE_TENNIS";
 
 export type SportLevel = { sport: Sport; level: Level };
 
@@ -17,8 +24,6 @@ export type AuthResponse = Tokens & {
   };
 };
 
-export type EmailCode = { expiresAt: string; resendAvailableAt: string };
-
 export type Term = {
   termsCode: string;
   version: number;
@@ -28,12 +33,8 @@ export type Term = {
 };
 
 export type SignupRequest = {
-  verificationToken: string;
-  email: string;
-  password: string;
   nickname: string;
-  birthDate: string; // YYYY-MM-DD
-  gender: Gender;
+  password: string;
   agreements: { termsCode: string; version: number; agreed: boolean }[];
 };
 
