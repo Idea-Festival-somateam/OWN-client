@@ -13,17 +13,24 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useRegions } from "@/hooks/useRegions";
+
 type PickerType = "date" | "start" | "end" | null;
 
 export default function BasicInfoScreen() {
   const router = useRouter();
 
   // 이전 화면에서 선택한 운동 종목
-  const { sport } = useLocalSearchParams<{ sport: string }>();
+  const { sport, sportName, sportOther } = useLocalSearchParams<{
+    sport: string;
+    sportName: string;
+    sportOther: string;
+  }>();
 
   // 기본 정보 관리
   const [title, setTitle] = useState("");
   const [region, setRegion] = useState("");
+  const { regions, labelOf, isError, refetch } = useRegions();
 
   // 날짜 및 시간 관리
   const [date, setDate] = useState<Date | null>(null);
@@ -61,7 +68,7 @@ export default function BasicInfoScreen() {
 
   // 필수 정보 입력 여부
   const isValid = Boolean(
-    title.trim() && sport && region.trim() && date && startTime && endTime,
+    title.trim() && sport && region && date && startTime && endTime,
   );
 
   // 다음 버튼
@@ -84,19 +91,29 @@ export default function BasicInfoScreen() {
       return;
     }
 
+    // 날짜만 고르면 30일 뒤 늦은 시각이 30일을 넘을 수 있다
+    if (start.getTime() > Date.now() + 30 * 24 * 60 * 60 * 1000) {
+      Alert.alert(
+        "운동 시간 확인",
+        "운동 시간은 지금부터 30일 안으로 설정해 주세요.",
+      );
+      return;
+    }
+
     if (end <= start) {
       Alert.alert("운동 시간 확인", "종료 시간은 시작 시간보다 늦어야 해요.");
       return;
     }
 
-    console.log("상세 설정 화면으로 이동");
-
     router.push({
       pathname: "/meetings/create/detail",
       params: {
-        sport: sport,
+        sport,
+        sportName,
+        sportOther,
         title: title.trim(),
-        region: region.trim(),
+        region,
+        regionName: labelOf(region),
         date: formatDate(date),
         startTime: start.toISOString(),
         endTime: end.toISOString(),
@@ -151,11 +168,16 @@ export default function BasicInfoScreen() {
 
           <Pressable
             style={styles.sportBox}
-            onPress={() => router.back()}
+            onPress={() =>
+              router.push({
+                pathname: "/meetings/create/sport",
+                params: { change: "1" },
+              })
+            }
             accessibilityRole="button"
             accessibilityLabel="다른 운동 선택"
           >
-            <Text style={styles.sportName}>{sport || "운동 종목 선택"}</Text>
+            <Text style={styles.sportName}>{sportName || "운동 종목 선택"}</Text>
 
             <View style={styles.changeSport}>
               <Text style={styles.changeText}>다른 운동 선택</Text>
@@ -169,14 +191,38 @@ export default function BasicInfoScreen() {
         <View style={styles.field}>
           <Text style={styles.label}>활동 지역</Text>
 
-          <TextInput
-            style={styles.input}
-            placeholder="활동 지역을 입력해 주세요"
-            placeholderTextColor="#777777"
-            value={region}
-            onChangeText={setRegion}
-            accessibilityLabel="활동 지역"
-          />
+          <View style={styles.regionRow}>
+            {regions.map((item) => {
+              const isSelected = region === item.code;
+
+              return (
+                <Pressable
+                  key={item.code}
+                  style={[styles.regionChip, isSelected && styles.selectedChip]}
+                  onPress={() => setRegion(item.code)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                >
+                  <Text
+                    style={[
+                      styles.regionText,
+                      isSelected && styles.selectedText,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+
+            {isError && regions.length === 0 && (
+              <Pressable onPress={() => refetch()} accessibilityRole="button">
+                <Text style={styles.changeText}>
+                  지역을 불러오지 못했어요. 눌러서 다시 시도
+                </Text>
+              </Pressable>
+            )}
+          </View>
         </View>
 
         {/* 운동 날짜 */}
@@ -340,6 +386,36 @@ const styles = StyleSheet.create({
     color: "#141619",
     paddingVertical: 4,
     minHeight: 32,
+  },
+
+  regionRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+
+  regionChip: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: "#F3F4F5",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  selectedChip: {
+    backgroundColor: "#141619",
+  },
+
+  regionText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#141619",
+  },
+
+  selectedText: {
+    color: "#FFFFFF",
+    fontWeight: "600",
   },
 
   sportSection: {

@@ -11,6 +11,9 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Svg, Path } from "react-native-svg";
 
+import { LEVELS } from "@/constants/options";
+import { useRegions } from "@/hooks/useRegions";
+
 const COLORS = {
   black: "#111111",
   white: "#FFFFFF",
@@ -19,7 +22,7 @@ const COLORS = {
   peach: "#FFF0EA",
 };
 
-const levels = ["누구나", "초급", "중급", "상급"];
+const levels = ["누구나", ...LEVELS.map((level) => level.label)];
 const sorts = ["최신순", "마감 임박순"];
 
 export default function SearchDetailFilter() {
@@ -32,11 +35,13 @@ export default function SearchDetailFilter() {
     status?: string;
     level?: string;
     sort?: string;
+    region?: string;
     search?: string;
   }>();
 
   const [level, setLevel] = useState(params.level || "누구나");
   const [sort, setSort] = useState(params.sort || "최신순");
+  const { labelOf } = useRegions();
 
   const resetFilters = () => {
     setLevel("누구나");
@@ -48,10 +53,11 @@ export default function SearchDetailFilter() {
       pathname: "/explore",
       params: {
         category: params.category || "전체",
-        date: params.date || "이번 주",
+        date: params.date || "전체",
         status: params.status || "모집 중",
         level,
         sort,
+        region: params.region || "",
         search: params.search || "",
       },
     } as any);
@@ -136,8 +142,13 @@ export default function SearchDetailFilter() {
         <View style={styles.regionSection}>
           <Text style={styles.sectionTitle}>활동 지역</Text>
 
-          <Pressable style={styles.regionButton}>
-            <Text style={styles.regionText}>광주 서구 치평동</Text>
+          <Pressable
+            style={styles.regionButton}
+            onPress={() => router.back()}
+          >
+            <Text style={styles.regionText}>
+              광주 {params.region ? labelOf(params.region) : "전체"}
+            </Text>
             <Text style={styles.regionArrow}>▾</Text>
           </Pressable>
 

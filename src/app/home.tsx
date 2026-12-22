@@ -22,6 +22,20 @@ import ChatIcon from "../../image/Icon chat.svg";
 import UserIcon from "../../image/Icon user.svg";
 import PinIcon from "../../image/pin.svg";
 
+import { ListStatus } from "@/components/ListStatus";
+import { PostThumbnail } from "@/components/PostThumbnail";
+import { useFollowingPosts, usePosts } from "@/hooks/usePosts";
+import {
+  formatStart,
+  isClosingSoon,
+  membersLabel,
+  postDetailHref,
+  seatsLeft,
+  sportCodeOf,
+  sportIcon,
+  sportLabel,
+} from "@/utils/post";
+import { useSession } from "@/stores/session";
 import { useNotificationStore } from "../store/notificationStore";
 
 const COLORS = {
@@ -36,27 +50,6 @@ const COLORS = {
 };
 
 const categories = ["전체", "러닝", "농구", "배드민턴"];
-
-const meetings = [
-  {
-    id: "1",
-    title: "퇴근 후 가볍게 3km",
-    date: "오늘 19:30",
-    location: "상무공원",
-    category: "러닝",
-    members: "3/6명",
-    tag: "마감 임박",
-  },
-  {
-    id: "2",
-    title: "주말 아침 3대3 농구",
-    date: "토요일 09:00",
-    location: "상무공원",
-    category: "농구",
-    members: "4/6명",
-    tag: "",
-  },
-];
 
 function AppIcon({
   name,
@@ -94,6 +87,25 @@ export default function Home() {
   const [searchText, setSearchText] = useState("");
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
+  const meetings = usePosts({ sport: sportCodeOf(selectedCategory), size: 2 });
+  const following = useFollowingPosts(1);
+  const followingPost = following.posts[0];
+  const isLoggedIn = useSession((s) => s.isLoggedIn);
+
+  const [followingTitle, followingText] = followingPost
+    ? [
+        `${followingPost.author.nickname} 님이 만든 모임`,
+        `${formatStart(followingPost.startAt)} ${sportLabel(followingPost.sport, followingPost.sportOther)} · ${seatsLeft(followingPost)}자리 남음`,
+      ]
+    : following.isLoading
+      ? ["새 모임을 불러오고 있어요", "잠시만 기다려 주세요."]
+      : following.error
+        ? ["새 모임을 불러오지 못했어요", "눌러서 다시 시도해 주세요."]
+        : [
+            "아직 새 모임이 없어요",
+            "메이트를 팔로우하면 새 모임을 여기서 볼 수 있어요.",
+          ];
+
   useEffect(() => {
     const showSubscription = Keyboard.addListener("keyboardDidShow", () =>
       setKeyboardVisible(true),
@@ -109,8 +121,8 @@ export default function Home() {
     };
   }, []);
 
-  const handleMeetingPress = (id: string) => {
-    router.push(`/meetings/${id}` as any);
+  const handleMeetingPress = (postId: number) => {
+    router.push(postDetailHref(postId));
   };
 
   const navigate = (page: string) => {
@@ -144,7 +156,7 @@ export default function Home() {
         {/* 위치 */}
         <Pressable style={styles.location}>
           <PinIcon width={13} height={13} />
-          <Text style={styles.locationText}>광주 서구 치평동</Text>
+          <Text style={styles.locationText}>광주 전체</Text>
           <Text style={styles.arrow}>▾</Text>
         </Pressable>
 
@@ -212,38 +224,51 @@ export default function Home() {
         </View>
 
         {/* 모집글 목록 */}
-        {meetings.map((meeting, index) => (
+        {meetings.posts.length === 0 && (
+          <ListStatus
+            loading={meetings.isPending}
+            error={meetings.error}
+            emptyText="아직 모집 중인 모임이 없어요."
+            onRetry={meetings.refetch}
+          />
+        )}
+
+        {meetings.posts.map((meeting, index) => (
           <Pressable
-            key={meeting.id}
+            key={meeting.postId}
             style={[
               styles.meetingCard,
-              index === meetings.length - 1 && styles.lastMeetingCard,
+              index === meetings.posts.length - 1 && styles.lastMeetingCard,
             ]}
-            onPress={() => handleMeetingPress(meeting.id)}
+            onPress={() => handleMeetingPress(meeting.postId)}
           >
-            <View style={styles.meetingImage} />
+            <PostThumbnail post={meeting} style={styles.meetingImage} />
 
             <View style={styles.meetingInfo}>
               <Text style={styles.meetingTitle} numberOfLines={1}>
                 {meeting.title}
               </Text>
 
-              <Text style={styles.meetingDate}>
-                {meeting.date} · {meeting.location}
+              <Text style={styles.meetingDate} numberOfLines={1}>
+                {formatStart(meeting.startAt)} · {meeting.place}
               </Text>
 
               <View style={styles.meetingMeta}>
-                <Text style={styles.meetingMetaText}>{meeting.category}</Text>
+                <Text style={styles.meetingMetaText}>
+                  {sportLabel(meeting.sport, meeting.sportOther)}
+                </Text>
 
                 <Text style={styles.metaDot}>·</Text>
 
-                <Text style={styles.meetingMetaText}>{meeting.members}</Text>
+                <Text style={styles.meetingMetaText}>
+                  {membersLabel(meeting)}
+                </Text>
               </View>
             </View>
 
-            {meeting.tag !== "" && (
+            {isClosingSoon(meeting) && (
               <View style={styles.tag}>
-                <Text style={styles.tagText}>{meeting.tag}</Text>
+                <Text style={styles.tagText}>마감 임박</Text>
               </View>
             )}
           </Pressable>
@@ -261,17 +286,26 @@ export default function Home() {
 
           <Pressable
             style={styles.followingCard}
-            onPress={() => handleMeetingPress("3")}
+            disabled={!followingPost && !following.error}
+            onPress={() =>
+              followingPost
+                ? handleMeetingPress(followingPost.postId)
+                : following.refetch()
+            }
           >
             <View style={styles.profileCircle}>
-              <Text style={styles.profileEmoji}>🏀</Text>
+              <Text style={styles.profileEmoji}>
+                {followingPost ? sportIcon(followingPost.sport) : "👋"}
+              </Text>
             </View>
 
             <View style={styles.followingInfo}>
-              <Text style={styles.followingTitle}>민지 님이 만든 모임</Text>
+              <Text style={styles.followingTitle} numberOfLines={1}>
+                {followingTitle}
+              </Text>
 
-              <Text style={styles.followingDescription}>
-                금요일 저녁 배드민턴 · 2자리 남음
+              <Text style={styles.followingDescription} numberOfLines={1}>
+                {followingText}
               </Text>
             </View>
           </Pressable>
@@ -288,7 +322,12 @@ export default function Home() {
                 bottom: Math.max(insets.bottom, 6) + 72,
               },
             ]}
-            onPress={() => router.push("/meetings/create/basic")}
+            onPress={() =>
+              // 모임 만들기는 회원만 할 수 있다. 다 적은 뒤에 막히지 않게 먼저 확인한다
+              router.push(
+                isLoggedIn ? "/meetings/create/sport" : "/login-required",
+              )
+            }
           >
             <AppIcon name="plus" color={COLORS.white} size={27} />
           </Pressable>

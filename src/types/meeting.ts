@@ -188,6 +188,20 @@ export interface UploadPostImageResponse {
   imageUrl: string;
 }
 
+// 모집글 목록·검색 조건 (GET /v1/posts)
+export interface PostListParams {
+  q?: string;
+  sport?: string;
+  region?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  level?: Level;
+  status?: PostStatus | "ALL";
+  sort?: "LATEST" | "START_SOON" | "REMAINING" | "DEADLINE_SOON";
+  page?: number;
+  size?: number;
+}
+
 // 내 모집글 조회 옵션
 export interface MyPostsParams {
   status?: PostStatus;

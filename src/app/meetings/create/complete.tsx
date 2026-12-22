@@ -15,8 +15,8 @@ export default function CompleteScreen() {
   // 이전 화면에서 전달받은 모임 정보
   const meetingInfo = useLocalSearchParams<{
     title: string;
-    sport: string;
-    region: string;
+    sportName: string;
+    regionName: string;
     capacity: string;
     startTime: string;
   }>();
@@ -48,8 +48,7 @@ export default function CompleteScreen() {
 
   // 홈으로 돌아가기
   const handleHome = () => {
-    router.dismissAll();
-    router.replace("/");
+    router.dismissTo("/home");
   };
 
   return (
@@ -91,9 +90,9 @@ export default function CompleteScreen() {
           <Text style={styles.meetingDate}>{formatDateTime()}</Text>
 
           <Text style={styles.meetingDetail}>
-            {meetingInfo.sport || "-"}
+            {meetingInfo.sportName || "-"}
             {" · "}
-            {meetingInfo.region || "-"}
+            {meetingInfo.regionName || "-"}
             {" · "}
             정원 {meetingInfo.capacity || "-"}명
           </Text>

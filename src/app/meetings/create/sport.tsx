@@ -1,8 +1,9 @@
 import { getSports } from "@/api/meetings";
+import { useMeetingPhoto } from "@/stores/meetingPhoto";
 import type { SportOption } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -26,6 +27,21 @@ export default function SportSelectionScreen() {
 
   // 선택한 운동 종목
   const [selectedSport, setSelectedSport] = useState<SportOption | null>(null);
+
+  // '기타'를 골랐을 때 직접 적는 종목 이름 (2~20자)
+  const [sportOther, setSportOther] = useState("");
+  const isOther = selectedSport?.code === "OTHER";
+  const isValid =
+    !!selectedSport && (!isOther || sportOther.trim().length >= 2);
+
+  // 기본 정보에서 "다른 운동 선택"으로 왔으면 1이다. 고른 뒤 적던 화면으로 돌아간다
+  const { change } = useLocalSearchParams<{ change?: string }>();
+
+  // 새로 만들기를 시작할 때 지난번에 고른 사진을 비운다
+  const setPhoto = useMeetingPhoto((s) => s.setPhoto);
+  useEffect(() => {
+    if (!change) setPhoto(null);
+  }, [change, setPhoto]);
 
   // 운동 종목 조회
   useEffect(() => {
@@ -64,18 +80,20 @@ export default function SportSelectionScreen() {
 
   // 선택 완료 버튼 클릭
   const handleComplete = () => {
-    if (!selectedSport) {
-      Alert.alert("운동 종목 선택", "운동 종목을 선택해 주세요.");
-      return;
-    }
+    if (!selectedSport || !isValid) return;
 
-    router.push({
+    const basic = {
       pathname: "/meetings/create/basic",
       params: {
         sport: selectedSport.code,
-        sportName: selectedSport.name,
+        sportName: isOther ? sportOther.trim() : selectedSport.name,
+        sportOther: isOther ? sportOther.trim() : "",
       },
-    });
+    } as const;
+
+    // dismissTo는 아래에 있는 화면을 그대로 살려서, 적어 둔 제목·지역·날짜가 남는다
+    if (change) router.dismissTo(basic);
+    else router.push(basic);
   };
 
   return (
@@ -174,24 +192,36 @@ export default function SportSelectionScreen() {
         <Text style={styles.guideText}>
           목록에 없는 운동은 ‘기타’를 선택해 주세요.
         </Text>
+
+        {isOther && (
+          <TextInput
+            style={styles.otherInput}
+            placeholder="운동 이름을 2~20자로 적어 주세요"
+            placeholderTextColor="#777777"
+            value={sportOther}
+            onChangeText={setSportOther}
+            maxLength={20}
+            accessibilityLabel="기타 운동 이름"
+          />
+        )}
       </ScrollView>
 
       {/* 하단 선택 완료 버튼 */}
       <View style={styles.footer}>
         <Pressable
-          disabled={!selectedSport}
+          disabled={!isValid}
           accessibilityRole="button"
           accessibilityState={{
-            disabled: !selectedSport,
+            disabled: !isValid,
           }}
           onPress={handleComplete}
           style={[
             styles.completeButton,
-            !selectedSport && styles.disabledButton,
+            !isValid && styles.disabledButton,
           ]}
         >
           <Text
-            style={[styles.completeText, !selectedSport && styles.disabledText]}
+            style={[styles.completeText, !isValid && styles.disabledText]}
           >
             선택 완료
           </Text>
@@ -317,6 +347,18 @@ const styles = StyleSheet.create({
     color: "#777777",
     marginVertical: 32,
     fontSize: 14,
+  },
+
+  // 기타 운동 이름 입력
+  otherInput: {
+    height: 48,
+    borderWidth: 1,
+    borderColor: "#DDDDDD",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginTop: 12,
+    fontSize: 14,
+    color: "#222222",
   },
 
   // 기타 운동 입력 안내 문구
