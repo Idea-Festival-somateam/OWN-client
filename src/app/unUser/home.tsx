@@ -7,6 +7,7 @@ import {
   StyleSheet,
   StatusBar,
   Keyboard,
+  Modal,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,8 +32,6 @@ const COLORS = {
   border: "#EAECEF",
 };
 
-const categories = ["전체", "러닝", "농구", "배드민턴"];
-
 const meetings = [
   {
     id: "1",
@@ -41,7 +40,6 @@ const meetings = [
     location: "상무공원",
     category: "러닝",
     members: "3/6명",
-    tag: "마감 임박",
   },
   {
     id: "2",
@@ -50,7 +48,6 @@ const meetings = [
     location: "상무공원",
     category: "농구",
     members: "4/6명",
-    tag: "",
   },
 ];
 
@@ -58,18 +55,18 @@ export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const [selectedCategory, setSelectedCategory] = useState("전체");
   const [searchText, setSearchText] = useState("");
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
 
   useEffect(() => {
-    const showSubscription = Keyboard.addListener("keyboardDidShow", () =>
-      setKeyboardVisible(true),
-    );
+    const showSubscription = Keyboard.addListener("keyboardDidShow", () => {
+      setKeyboardVisible(true);
+    });
 
-    const hideSubscription = Keyboard.addListener("keyboardDidHide", () =>
-      setKeyboardVisible(false),
-    );
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+      setKeyboardVisible(false);
+    });
 
     return () => {
       showSubscription.remove();
@@ -79,32 +76,50 @@ export default function Home() {
 
   // 비회원용 모집 상세 페이지
   const handleMeetingPress = (id: string) => {
+    Keyboard.dismiss();
     router.push(`/unUser/meetings/${id}` as any);
+  };
+
+  // 탐색 페이지 이동
+  const handleExplorePress = () => {
+    Keyboard.dismiss();
+    router.push("/unUser/explore" as any);
   };
 
   // 하단 메뉴 이동
   const navigate = (page: string) => {
+    Keyboard.dismiss();
+
     if (page === "home") {
       router.replace("/unUser/home" as any);
-    } else if (page === "explore" || page === "map") {
-      router.push(`/unUser/${page}` as any);
+    } else if (page === "explore") {
+      router.push("/unUser/explore" as any);
     } else {
-      router.push("/login" as any);
+      setShowLoginModal(true);
     }
   };
 
-  // 카테고리 및 검색어 필터링
-  const filteredMeetings = meetings.filter((meeting) => {
-    const matchesCategory =
-      selectedCategory === "전체" || meeting.category === selectedCategory;
+  // 로그인 페이지 이동
+  const handleLogin = () => {
+    setShowLoginModal(false);
+    router.push("/login" as any);
+  };
 
-    const matchesSearch =
+  // 검색어 필터링
+  const filteredMeetings = meetings.filter((meeting) => {
+    return (
       meeting.title.includes(searchText) ||
       meeting.location.includes(searchText) ||
-      meeting.category.includes(searchText);
-
-    return matchesCategory && matchesSearch;
+      meeting.category.includes(searchText)
+    );
   });
+
+  // 검색창 외부 터치 시 키보드 닫기
+  const dismissKeyboard = () => {
+    if (keyboardVisible) {
+      Keyboard.dismiss();
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -117,20 +132,20 @@ export default function Home() {
         </View>
 
         {/* 위치 */}
-        <Pressable style={styles.location}>
+        <Pressable style={styles.location} onPress={dismissKeyboard}>
           <PinIcon width={13} height={13} />
           <Text style={styles.locationText}>광주 서구 치평동</Text>
           <Text style={styles.arrow}>▾</Text>
         </Pressable>
 
         {/* 홈 소개 */}
-        <View style={styles.intro}>
+        <Pressable style={styles.intro} onPress={dismissKeyboard}>
           <Text style={styles.mainTitle}>운동은 같이하면 더 즐거워요</Text>
 
           <Text style={styles.subtitle}>
             오늘 내 주변에서 열리는 모임을 찾아봐요.
           </Text>
-        </View>
+        </Pressable>
 
         {/* 검색창 */}
         <View style={styles.searchBox}>
@@ -142,46 +157,30 @@ export default function Home() {
             placeholderTextColor="#A2A8B1"
             value={searchText}
             onChangeText={setSearchText}
+            returnKeyType="search"
+            onSubmitEditing={Keyboard.dismiss}
           />
         </View>
 
         {/* 카테고리 */}
         <View style={styles.categoryRow}>
-          {categories.map((category) => {
-            const selected = selectedCategory === category;
-
-            return (
-              <Pressable
-                key={category}
-                onPress={() => setSelectedCategory(category)}
-                style={[
-                  styles.categoryButton,
-                  selected && styles.categorySelected,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.categoryText,
-                    selected && styles.categorySelectedText,
-                  ]}
-                >
-                  {category}
-                </Text>
-              </Pressable>
-            );
-          })}
+          <View style={[styles.categoryButton, styles.categorySelected]}>
+            <Text style={[styles.categoryText, styles.categorySelectedText]}>
+              전체
+            </Text>
+          </View>
         </View>
       </View>
 
       {/* 홈 콘텐츠 */}
-      <View style={styles.content}>
+      <View style={styles.content} onTouchStart={dismissKeyboard}>
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleRow}>
             <View style={styles.orangeBar} />
             <Text style={styles.sectionTitle}>지금 참여할 수 있는 모임</Text>
           </View>
 
-          <Pressable onPress={() => router.push("/unUser/explore" as any)}>
+          <Pressable onPress={handleExplorePress}>
             <Text style={styles.moreText}>더 보기 ›</Text>
           </Pressable>
         </View>
@@ -215,12 +214,6 @@ export default function Home() {
                 <Text style={styles.meetingMetaText}>{meeting.members}</Text>
               </View>
             </View>
-
-            {meeting.tag !== "" && (
-              <View style={styles.tag}>
-                <Text style={styles.tagText}>{meeting.tag}</Text>
-              </View>
-            )}
           </Pressable>
         ))}
 
@@ -263,6 +256,42 @@ export default function Home() {
           })}
         </View>
       )}
+
+      {/* 로그인 안내 모달 */}
+      <Modal
+        visible={showLoginModal}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setShowLoginModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            {/* 닫기 버튼 */}
+            <Pressable
+              style={styles.closeButton}
+              onPress={() => setShowLoginModal(false)}
+              hitSlop={10}
+            >
+              <Text style={styles.closeButtonText}>×</Text>
+            </Pressable>
+
+            {/* 안내 문구 */}
+            <View style={styles.modalContent}>
+              <Text style={styles.modalTitle}>로그인이 필요해요</Text>
+
+              <Text style={styles.modalDescription}>
+                로그인 후 이용할 수 있어요.
+              </Text>
+
+              {/* 로그인 버튼 */}
+              <Pressable style={styles.loginButton} onPress={handleLogin}>
+                <Text style={styles.loginButtonText}>로그인 하기</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -462,22 +491,6 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
 
-  tag: {
-    position: "absolute",
-    right: 0,
-    bottom: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 14,
-    backgroundColor: "#FFF0EA",
-  },
-
-  tagText: {
-    fontSize: 10,
-    color: COLORS.orange,
-    fontWeight: "600",
-  },
-
   bottomNavigation: {
     position: "absolute",
     left: 24,
@@ -516,5 +529,71 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 12,
     color: COLORS.subText,
+  },
+
+  // 로그인 모달
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 32,
+  },
+
+  modalContainer: {
+    width: "100%",
+    backgroundColor: COLORS.white,
+    borderRadius: 22,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 25,
+  },
+
+  closeButton: {
+    alignSelf: "flex-end",
+    width: 30,
+    height: 30,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  closeButtonText: {
+    fontSize: 29,
+    lineHeight: 30,
+    color: COLORS.subText,
+    fontWeight: "300",
+  },
+
+  modalContent: {
+    alignItems: "center",
+    paddingTop: 8,
+  },
+
+  modalTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: COLORS.black,
+  },
+
+  modalDescription: {
+    fontSize: 13,
+    color: COLORS.text,
+    marginTop: 10,
+    marginBottom: 25,
+  },
+
+  loginButton: {
+    width: "100%",
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: COLORS.black,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  loginButtonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: "700",
   },
 });
