@@ -17,8 +17,9 @@ export default function RootLayout() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
 
   // 로그아웃하면 이전 사용자의 캐시를 지운다.
+  // removeQueries로 지우면 보고 있는 화면이 다시 불러오지 않아 계속 로딩으로 남는다.
   useEffect(() => {
-    if (!isLoggedIn) queryClient.removeQueries();
+    if (!isLoggedIn) void queryClient.resetQueries();
   }, [isLoggedIn]);
 
   // 로그인 상태 복원

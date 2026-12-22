@@ -273,6 +273,16 @@ export const mockMeetings = {
         .toISOString()
         .slice(0, 10);
 
+    const levels = ["ENTRY", "BEGINNER", "INTERMEDIATE", "ADVANCED"];
+    const canJoin = ({ conditions: { levelMin, levelMax } }: PostDetail) => {
+      if (!params.level) return true;
+      const mine = levels.indexOf(params.level);
+      return (
+        (!levelMin || mine >= levels.indexOf(levelMin)) &&
+        (!levelMax || mine <= levels.indexOf(levelMax))
+      );
+    };
+
     const items = posts.filter(
       (post) =>
         (params.status === "ALL"
@@ -280,9 +290,14 @@ export const mockMeetings = {
           : post.status === (params.status ?? "OPEN")) &&
         (!q || post.title.toLowerCase().includes(q)) &&
         (!params.sport || params.sport.split(",").includes(post.sport)) &&
+        (!params.region || params.region.split(",").includes(post.region)) &&
+        canJoin(post) &&
         (!params.dateFrom || day(post) >= params.dateFrom) &&
         (!params.dateTo || day(post) <= params.dateTo),
     );
+    if (params.sort === "DEADLINE_SOON") {
+      items.sort((a, b) => Date.parse(a.deadlineAt) - Date.parse(b.deadlineAt));
+    }
 
     return copy(paginate(items.map(toSummary), params.page, params.size));
   },

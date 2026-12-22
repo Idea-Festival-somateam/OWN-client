@@ -35,6 +35,7 @@ import {
   sportIcon,
   sportLabel,
 } from "@/utils/post";
+import { useSession } from "@/stores/session";
 import { useNotificationStore } from "../store/notificationStore";
 
 const COLORS = {
@@ -89,6 +90,21 @@ export default function Home() {
   const meetings = usePosts({ sport: sportCodeOf(selectedCategory), size: 2 });
   const following = useFollowingPosts(1);
   const followingPost = following.posts[0];
+  const isLoggedIn = useSession((s) => s.isLoggedIn);
+
+  const [followingTitle, followingText] = followingPost
+    ? [
+        `${followingPost.author.nickname} 님이 만든 모임`,
+        `${formatStart(followingPost.startAt)} ${sportLabel(followingPost.sport, followingPost.sportOther)} · ${seatsLeft(followingPost)}자리 남음`,
+      ]
+    : following.isLoading
+      ? ["새 모임을 불러오고 있어요", "잠시만 기다려 주세요."]
+      : following.error
+        ? ["새 모임을 불러오지 못했어요", "눌러서 다시 시도해 주세요."]
+        : [
+            "아직 새 모임이 없어요",
+            "메이트를 팔로우하면 새 모임을 여기서 볼 수 있어요.",
+          ];
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener("keyboardDidShow", () =>
@@ -270,9 +286,11 @@ export default function Home() {
 
           <Pressable
             style={styles.followingCard}
-            disabled={!followingPost}
+            disabled={!followingPost && !following.error}
             onPress={() =>
-              followingPost && handleMeetingPress(followingPost.postId)
+              followingPost
+                ? handleMeetingPress(followingPost.postId)
+                : following.refetch()
             }
           >
             <View style={styles.profileCircle}>
@@ -283,15 +301,11 @@ export default function Home() {
 
             <View style={styles.followingInfo}>
               <Text style={styles.followingTitle} numberOfLines={1}>
-                {followingPost
-                  ? `${followingPost.author.nickname} 님이 만든 모임`
-                  : "아직 새 모임이 없어요"}
+                {followingTitle}
               </Text>
 
               <Text style={styles.followingDescription} numberOfLines={1}>
-                {followingPost
-                  ? `${formatStart(followingPost.startAt)} ${sportLabel(followingPost.sport, followingPost.sportOther)} · ${seatsLeft(followingPost)}자리 남음`
-                  : "메이트를 팔로우하면 새 모임을 여기서 볼 수 있어요."}
+                {followingText}
               </Text>
             </View>
           </Pressable>
@@ -308,7 +322,12 @@ export default function Home() {
                 bottom: Math.max(insets.bottom, 6) + 72,
               },
             ]}
-            onPress={() => router.push("/meetings/create/sport")}
+            onPress={() =>
+              // 모임 만들기는 회원만 할 수 있다. 다 적은 뒤에 막히지 않게 먼저 확인한다
+              router.push(
+                isLoggedIn ? "/meetings/create/sport" : "/login-required",
+              )
+            }
           >
             <AppIcon name="plus" color={COLORS.white} size={27} />
           </Pressable>

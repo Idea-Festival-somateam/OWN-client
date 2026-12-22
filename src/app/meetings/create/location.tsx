@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
+    BackHandler,
     Image,
     Pressable,
     ScrollView,
@@ -50,6 +51,16 @@ export default function LocationScreen() {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const uploadedRef = useRef<{ uri: string; imageUrl: string } | null>(null);
+
+  // 등록 중에 나갔다가 다시 등록하면 모임이 두 개 생기므로 안드로이드 뒤로 키도 막는다
+  useEffect(() => {
+    if (!submitting) return;
+    const listener = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => true,
+    );
+    return () => listener.remove();
+  }, [submitting]);
 
   // 날짜 및 시간 표시
   const formatDateTime = () => {
@@ -165,12 +176,15 @@ export default function LocationScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <Stack.Screen options={{ headerShown: false }} />
+      <Stack.Screen
+        options={{ headerShown: false, gestureEnabled: !submitting }}
+      />
 
       {/* 뒤로 가기 */}
       <Pressable
         style={styles.backButton}
         onPress={() => router.back()}
+        disabled={submitting}
         accessibilityRole="button"
         accessibilityLabel="뒤로 가기"
       >

@@ -26,6 +26,7 @@ import { PostThumbnail } from "@/components/PostThumbnail";
 import { usePosts } from "@/hooks/usePosts";
 import { useRegions } from "@/hooks/useRegions";
 import {
+  closedLabel,
   dateRange,
   formatStart,
   levelCodeOf,
@@ -275,6 +276,14 @@ export default function Explore() {
                     <Text style={styles.meetingMetaText}>
                       {membersLabel(meeting)}
                     </Text>
+                    {closedLabel(meeting.status) && (
+                      <>
+                        <Text style={styles.metaDot}>·</Text>
+                        <Text style={styles.meetingMetaText}>
+                          {closedLabel(meeting.status)}
+                        </Text>
+                      </>
+                    )}
                   </View>
                 </View>
               </Pressable>

@@ -1,5 +1,5 @@
 import { LEVELS, SPORT_LABELS, SPORTS } from "@/constants/options";
-import type { PostListParams, PostSummary } from "@/types/meeting";
+import type { PostListParams, PostStatus, PostSummary } from "@/types/meeting";
 
 // 날짜와 시간은 기기 설정과 상관없이 한국 시간으로 보여준다. 한국은 서머타임이 없어서 9시간만 더하면 된다.
 const HOUR = 60 * 60 * 1000;
@@ -79,6 +79,15 @@ export const sportIcon = (sport: string) =>
 export const membersLabel = (
   post: Pick<PostSummary, "confirmedCount" | "capacity">,
 ) => `${post.confirmedCount}/${post.capacity}명`;
+
+/** 모집 중이 아닌 글에만 붙이는 상태. 모집 중이면 undefined다 */
+export const closedLabel = (status: PostStatus) =>
+  ({
+    OPEN: undefined,
+    CLOSED: "모집 완료",
+    CANCELLED: "모집 취소",
+    ENDED: "종료",
+  })[status];
 
 export const seatsLeft = (
   post: Pick<PostSummary, "confirmedCount" | "capacity">,

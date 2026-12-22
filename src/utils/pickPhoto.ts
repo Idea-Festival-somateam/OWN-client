@@ -1,4 +1,7 @@
-import { launchImageLibraryAsync } from "expo-image-picker";
+import {
+  launchImageLibraryAsync,
+  UIImagePickerPreferredAssetRepresentationMode,
+} from "expo-image-picker";
 import { Alert } from "react-native";
 
 const MAX_SIZE = 5 * 1024 * 1024;
@@ -12,6 +15,9 @@ export async function pickPhoto(): Promise<Photo | null> {
       mediaTypes: ["images"],
       allowsEditing: false,
       quality: 0.8,
+      // 아이폰 사진(HEIC)을 서버가 받는 jpg로 바꿔서 받는다
+      preferredAssetRepresentationMode:
+        UIImagePickerPreferredAssetRepresentationMode.Compatible,
     });
     if (result.canceled) return null;
 
