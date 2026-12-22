@@ -21,9 +21,10 @@ import {
   markRead,
   sendMessage,
 } from "@/api/chat";
-import { toApiError } from "@/api/client";
+import { toApiError, USE_CHAT_MOCK } from "@/api/client";
 import { getMyProfile } from "@/api/profile";
 import { colors } from "@/constants/theme";
+import { useChatRoomLive } from "@/hooks/useChatRoomLive";
 import { useSession } from "@/stores/session";
 import type { ChatMessage, SendBlocked } from "@/types/chat";
 import { formatDate, formatTime } from "@/utils/chatTime";
@@ -44,18 +45,20 @@ export default function ChatRoomScreen() {
     queryFn: getMyProfile,
     enabled: isLoggedIn,
   });
+  // 가짜 서버는 예전처럼 주기적으로 새로 받고, 실서버는 실시간 이벤트로 갱신한다.
   const room = useQuery({
     queryKey: ["room", id],
     queryFn: () => getRoom(id),
     enabled: isLoggedIn,
-    refetchInterval: 5000,
+    refetchInterval: USE_CHAT_MOCK ? 5000 : false,
   });
   const messages = useQuery({
     queryKey: ["messages", id],
     queryFn: () => getMessages(id),
     enabled: isLoggedIn,
-    refetchInterval: 3000,
+    refetchInterval: USE_CHAT_MOCK ? 3000 : false,
   });
+  const members = useChatRoomLive(id, isLoggedIn);
   const [text, setText] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
@@ -64,7 +67,7 @@ export default function ChatRoomScreen() {
   const lastId = messages.data?.at(-1)?.messageId;
   useEffect(() => {
     if (!isLoggedIn || lastId === undefined) return;
-    markRead(id)
+    markRead(id, lastId)
       .then(() => queryClient.invalidateQueries({ queryKey: ["rooms"] }))
       .catch(() => {});
   }, [id, isLoggedIn, lastId, queryClient]);
@@ -108,6 +111,16 @@ export default function ChatRoomScreen() {
   };
 
   const info = room.data;
+  // 목록 응답에는 참가자 수가 없어서, 방에 들어가 받은 멤버 수를 쓴다.
+  const memberCount = info?.memberCount || members.length;
+  // 실서버: 이 메시지를 아직 안 읽은 사람 수를 멤버별 읽은 위치로 계산한다. (보낸 사람은 뺀다)
+  const unreadOf = (m: ChatMessage) =>
+    USE_CHAT_MOCK
+      ? m.unreadCount
+      : members.filter(
+          (x) =>
+            x.userId !== m.senderId && (x.lastReadMessageId ?? 0) < m.messageId,
+        ).length;
   // inverted 목록은 최신 메시지가 앞에 있어야 한다.
   const newestFirst = [...(messages.data ?? [])].reverse();
 
@@ -122,11 +135,10 @@ export default function ChatRoomScreen() {
     const older = newestFirst[index + 1];
     const newDay =
       !older || formatDate(older.sentAt) !== formatDate(item.sentAt);
+    const unread = item.deleted ? 0 : unreadOf(item);
     const meta = (
       <View style={mine ? styles.metaMine : styles.metaOther}>
-        {item.unreadCount > 0 && (
-          <Text style={styles.unread}>{item.unreadCount}</Text>
-        )}
+        {unread > 0 && <Text style={styles.unread}>{unread}</Text>}
         <Text style={styles.time}>{formatTime(item.sentAt)}</Text>
       </View>
     );
@@ -189,8 +201,8 @@ export default function ChatRoomScreen() {
             <Text style={styles.title} numberOfLines={1}>
               {info?.title}
             </Text>
-            {info?.type === "GROUP" && info.memberCount > 0 && (
-              <Text style={styles.time}>참가자 {info.memberCount}명</Text>
+            {info?.type === "GROUP" && memberCount > 0 && (
+              <Text style={styles.time}>참가자 {memberCount}명</Text>
             )}
           </Pressable>
         </View>
@@ -205,7 +217,7 @@ export default function ChatRoomScreen() {
             style={styles.list}
             contentContainerStyle={styles.listContent}
             data={newestFirst}
-            extraData={selected}
+            extraData={[selected, members]}
             keyExtractor={(m) => String(m.messageId)}
             renderItem={renderItem}
           />

@@ -62,6 +62,9 @@ function refreshOnce() {
   return refreshing;
 }
 
+// 채팅 소켓이 만료된 토큰을 새로 받을 때 쓴다. (api/chatSocket.ts)
+export const reissueToken = () => refreshOnce();
+
 // 로그아웃은 인증이 필요하다. 나머지 /v1/auth/ 는 공개 API다.
 const LOGOUT = "/v1/auth/logout";
 const isPublicAuth = (url?: string) =>

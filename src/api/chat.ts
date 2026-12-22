@@ -1,9 +1,10 @@
+import { socketDelete, socketRead, socketSend } from "@/api/chatSocket";
 import { ApiError, chatApi, USE_CHAT_MOCK } from "@/api/client";
 import { mockChat } from "@/api/mockChat";
 import type { ChatMessage, ChatRoom, SendBlocked } from "@/types/chat";
 
 // 명세 '6. 채팅 (Nest)'. 서버 응답은 아래 Server… 모양이고, 화면에는 types/chat.ts 모양으로 바꿔 준다.
-// 메시지 보내기·읽음·삭제는 REST가 아니라 Socket.IO다. 연결은 다음 단계에서 붙인다.
+// 메시지 보내기·읽음·삭제는 REST가 아니라 Socket.IO다. (api/chatSocket.ts)
 
 type CursorPage<T> = {
   content: T[];
@@ -91,7 +92,7 @@ export function toMessage(message: ServerMessage): ChatMessage {
     content: message.content ?? "",
     deleted: message.deleted,
     sentAt: message.createdAt,
-    // 안 읽은 사람 수는 방에 들어갈 때 받은 멤버 정보로 앱이 계산한다 (다음 단계).
+    // 안 읽은 사람 수는 방 멤버의 읽은 위치로 화면이 계산한다. (hooks/useChatRoomLive.ts)
     unreadCount: 0,
   };
 }
@@ -146,25 +147,21 @@ export async function getUnreadCount(): Promise<number> {
   return data.total;
 }
 
-// 아래 셋은 Socket.IO(message:read / message:send / message:delete)로 바꿀 자리다.
-const SOCKET_NOT_READY = new ApiError(
-  "CHAT_SOCKET_NOT_READY",
-  "실시간 채팅 연결을 준비 중이에요.",
-);
-
-export async function markRead(roomId: number) {
+/** 방에서 마지막으로 본 메시지를 서버에 알린다. */
+export async function markRead(roomId: number, lastReadMessageId?: number) {
   if (USE_CHAT_MOCK) return mockChat.read(roomId);
-  throw SOCKET_NOT_READY;
+  if (lastReadMessageId === undefined) return;
+  await socketRead(roomId, lastReadMessageId);
 }
 
 export async function sendMessage(roomId: number, content: string) {
   if (USE_CHAT_MOCK) return mockChat.send(roomId, content);
-  throw SOCKET_NOT_READY;
+  await socketSend(roomId, content);
 }
 
 export async function deleteMessage(roomId: number, messageId: number) {
   if (USE_CHAT_MOCK) return mockChat.remove(roomId, messageId);
-  throw SOCKET_NOT_READY;
+  await socketDelete(roomId, messageId);
 }
 
 /** 1:1은 '메시지 요청'을 보내서 시작한다. 요청 화면이 생기기 전까지는 막아 둔다. */

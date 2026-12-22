@@ -2,8 +2,9 @@ import { Image } from "expo-image";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { GENDERS, LEVELS, REGIONS, SPORT_LABELS } from "@/constants/options";
+import { GENDERS, LEVELS, SPORT_LABELS } from "@/constants/options";
 import { colors } from "@/constants/theme";
+import { useRegions } from "@/hooks/useRegions";
 import type { UserPublic } from "@/types/user";
 
 export function Avatar({ name, uri }: { name: string; uri: string | null }) {
@@ -38,11 +39,11 @@ export function ProfileView({
   stats?: Stat[];
   actions?: ReactNode;
 }) {
-  const regions = user.regions.map(
-    (code) => REGIONS.find((r) => r.code === code)?.label,
-  );
+  // 지역 이름은 서버 목록(GET /v1/regions)에서 찾는다. 목록을 받기 전에는 비어 있다.
+  const { labelOf } = useRegions();
+  const regions = user.regions.map(labelOf).filter(Boolean);
   const about = [
-    regions.length ? `광주 ${regions.join("·")}` : null,
+    regions.length ? regions.join("·") : null,
     GENDERS.find((g) => g.code === user.gender)?.label,
     user.ageGroup === null ? null : `${user.ageGroup}대`,
   ]
