@@ -1,0 +1,639 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  StatusBar,
+  Keyboard,
+  TouchableWithoutFeedback,
+} from "react-native";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import SearchIcon from "../../image/search Icon.svg";
+import HomeIcon from "../../image/Icon home.svg";
+import SearchTabIcon from "../../image/Icon search.svg";
+import MapIcon from "../../image/Icon map.svg";
+import ChatIcon from "../../image/Icon chat.svg";
+import UserIcon from "../../image/Icon user.svg";
+import MateBlue from "../../image/mate blue.svg";
+
+const COLORS = {
+  black: "#111111",
+  white: "#FFFFFF",
+  gray: "#F5F6F8",
+  text: "#555B66",
+  subText: "#969DA8",
+  border: "#EAECEF",
+};
+
+const categories = ["전체", "러닝", "농구", "배드민턴"];
+
+const meetings = [
+  {
+    id: "1",
+    title: "퇴근 후 가볍게 3km",
+    date: "오늘 19:30",
+    distance: "1.2km",
+    category: "러닝",
+    members: "3/6명",
+  },
+  {
+    id: "2",
+    title: "주말 아침 3대3 농구",
+    date: "토요일 09:00",
+    distance: "1.8km",
+    category: "농구",
+    members: "4/6명",
+  },
+  {
+    id: "3",
+    title: "초보끼리 배드민턴",
+    date: "일요일 10:00",
+    distance: "2.4km",
+    category: "배드민턴",
+    members: "2/4명",
+  },
+  {
+    id: "4",
+    title: "저녁 한강 러닝 모임",
+    date: "오늘 20:00",
+    distance: "1.5km",
+    category: "러닝",
+    members: "5/8명",
+  },
+  {
+    id: "5",
+    title: "농구 자유롭게 같이 해요",
+    date: "토요일 14:00",
+    distance: "2.1km",
+    category: "농구",
+    members: "3/6명",
+  },
+  {
+    id: "6",
+    title: "배드민턴 초보 환영!",
+    date: "토요일 16:00",
+    distance: "2.7km",
+    category: "배드민턴",
+    members: "3/4명",
+  },
+  {
+    id: "7",
+    title: "아침 상쾌하게 5km 러닝",
+    date: "일요일 07:30",
+    distance: "1.1km",
+    category: "러닝",
+    members: "4/8명",
+  },
+  {
+    id: "8",
+    title: "퇴근 후 농구 한 게임",
+    date: "오늘 19:00",
+    distance: "2.9km",
+    category: "농구",
+    members: "5/10명",
+  },
+  {
+    id: "9",
+    title: "주말 배드민턴 메이트 구해요",
+    date: "일요일 13:00",
+    distance: "1.9km",
+    category: "배드민턴",
+    members: "2/6명",
+  },
+  {
+    id: "10",
+    title: "함께 달리는 저녁 러닝",
+    date: "금요일 20:30",
+    distance: "2.3km",
+    category: "러닝",
+    members: "6/8명",
+  },
+  {
+    id: "11",
+    title: "초보 농구 연습 모임",
+    date: "일요일 15:00",
+    distance: "1.6km",
+    category: "농구",
+    members: "2/5명",
+  },
+  {
+    id: "12",
+    title: "가볍게 즐기는 배드민턴",
+    date: "토요일 11:00",
+    distance: "2.5km",
+    category: "배드민턴",
+    members: "3/6명",
+  },
+];
+
+export default function Explore() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  const params = useLocalSearchParams<{
+    category?: string;
+    date?: string;
+    status?: string;
+    level?: string;
+    sort?: string;
+    search?: string;
+  }>();
+
+  const [selectedCategory, setSelectedCategory] = useState(
+    params.category || "전체",
+  );
+  const [selectedDate, setSelectedDate] = useState(params.date || "이번 주");
+  const [selectedStatus, setSelectedStatus] = useState(
+    params.status || "모집 중",
+  );
+  const [selectedLevel, setSelectedLevel] = useState(params.level || "전체");
+  const [selectedSort, setSelectedSort] = useState(params.sort || "가까운 순");
+  const [searchText, setSearchText] = useState(params.search || "");
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () =>
+      setKeyboardVisible(true),
+    );
+    const hide = Keyboard.addListener("keyboardDidHide", () =>
+      setKeyboardVisible(false),
+    );
+
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (params.category) setSelectedCategory(params.category);
+    if (params.date) setSelectedDate(params.date);
+    if (params.status) setSelectedStatus(params.status);
+    if (params.level) setSelectedLevel(params.level);
+    if (params.sort) setSelectedSort(params.sort);
+    if (params.search !== undefined) setSearchText(params.search);
+  }, [
+    params.category,
+    params.date,
+    params.status,
+    params.level,
+    params.sort,
+    params.search,
+  ]);
+
+  const filteredMeetings = useMemo(() => {
+    let result = meetings.filter((meeting) => {
+      const matchesCategory =
+        selectedCategory === "전체" || meeting.category === selectedCategory;
+
+      const searchTarget =
+        `${meeting.title} ${meeting.category} ${meeting.date}`.toLowerCase();
+
+      const matchesSearch = searchTarget.includes(
+        searchText.trim().toLowerCase(),
+      );
+
+      const matchesDate =
+        selectedDate === "전체" ||
+        (selectedDate === "오늘" && meeting.date.startsWith("오늘")) ||
+        (selectedDate === "주말" &&
+          (meeting.date.startsWith("토요일") ||
+            meeting.date.startsWith("일요일"))) ||
+        selectedDate === "이번 주";
+
+      const matchesStatus = selectedStatus === "모두" || true;
+      const matchesLevel = selectedLevel === "전체" || true;
+
+      return (
+        matchesCategory &&
+        matchesSearch &&
+        matchesDate &&
+        matchesStatus &&
+        matchesLevel
+      );
+    });
+
+    if (selectedSort === "가까운 순") {
+      result.sort((a, b) => parseFloat(a.distance) - parseFloat(b.distance));
+    }
+
+    return result;
+  }, [
+    selectedCategory,
+    selectedDate,
+    selectedStatus,
+    selectedLevel,
+    selectedSort,
+    searchText,
+  ]);
+
+  const openConditions = () => {
+    Keyboard.dismiss();
+
+    router.push({
+      pathname: "/searchFilter",
+      params: {
+        category: selectedCategory,
+        date: selectedDate,
+        status: selectedStatus,
+        level: selectedLevel,
+        sort: selectedSort,
+        search: searchText,
+      },
+    } as any);
+  };
+
+  const handleMeetingPress = (id: string) => {
+    Keyboard.dismiss();
+    router.push(`/meetings/${id}` as any);
+  };
+
+  const navigate = (page: string) => {
+    Keyboard.dismiss();
+
+    if (page === "explore") {
+      router.replace("/explore" as any);
+    } else {
+      router.push(`/${page}` as any);
+    }
+  };
+
+  return (
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+      <View style={styles.screen}>
+        <StatusBar barStyle="dark-content" />
+
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+          <Text style={styles.title}>모임 찾아보기</Text>
+          <Text style={styles.subtitle}>
+            운동 종류와 일정으로 딱 맞는 모임을 찾아요.
+          </Text>
+
+          <View style={styles.searchBox}>
+            <SearchIcon width={19} height={19} />
+
+            <TextInput
+              style={styles.searchInput}
+              placeholder="운동명, 지역, 모임 이름 검색"
+              placeholderTextColor="#A2A8B1"
+              value={searchText}
+              onChangeText={setSearchText}
+              keyboardType="default"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              onSubmitEditing={Keyboard.dismiss}
+            />
+          </View>
+
+          <View style={styles.categoryRow}>
+            {categories.map((category) => {
+              const selected = selectedCategory === category;
+
+              return (
+                <Pressable
+                  key={category}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setSelectedCategory(category);
+                  }}
+                  style={[
+                    styles.categoryButton,
+                    selected && styles.categorySelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      selected && styles.categorySelectedText,
+                    ]}
+                  >
+                    {category}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.filterRow}>
+            <Pressable style={styles.locationButton} onPress={Keyboard.dismiss}>
+              <Text style={styles.locationIcon}>⌖</Text>
+              <Text style={styles.locationText}>광주 서구 치평동</Text>
+              <Text style={styles.locationArrow}>▾</Text>
+            </Pressable>
+
+            <Pressable style={styles.conditionButton} onPress={openConditions}>
+              <Text style={styles.conditionText}>조건 설정</Text>
+              <Text style={styles.conditionArrow}>›</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.listHeader}>
+          <Text style={styles.listTitle}>
+            근처 모임 {filteredMeetings.length}개
+          </Text>
+        </View>
+
+        {filteredMeetings.length > 0 ? (
+          <ScrollView
+            style={styles.scrollArea}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {filteredMeetings.map((meeting) => (
+              <Pressable
+                key={meeting.id}
+                style={styles.meetingCard}
+                onPress={() => handleMeetingPress(meeting.id)}
+              >
+                <View style={styles.meetingImage} />
+
+                <View style={styles.meetingInfo}>
+                  <Text style={styles.meetingTitle} numberOfLines={1}>
+                    {meeting.title}
+                  </Text>
+
+                  <Text style={styles.meetingDate}>
+                    {meeting.date} · {meeting.distance}
+                  </Text>
+
+                  <View style={styles.meetingMeta}>
+                    <Text style={styles.meetingMetaText}>
+                      {meeting.category}
+                    </Text>
+                    <Text style={styles.metaDot}>·</Text>
+                    <Text style={styles.meetingMetaText}>
+                      {meeting.members}
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
+            ))}
+
+            <Text style={styles.guideText}>
+              좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
+            </Text>
+            <View style={{ height: 100 }} />
+          </ScrollView>
+        ) : (
+          <View style={styles.emptyState}>
+            <MateBlue width={190} height={210} />
+
+            <Text style={styles.emptyTitle}>조건에 맞는 모임이 없어요.</Text>
+
+            <Text style={styles.emptyDescription}>
+              필터를 바꾸거나 새로운 모임을 만들어보세요.
+            </Text>
+          </View>
+        )}
+
+        {!keyboardVisible && (
+          <View
+            style={[
+              styles.bottomNavigation,
+              { bottom: Math.max(insets.bottom, 6) },
+            ]}
+          >
+            {[
+              { name: "home", route: "home", icon: HomeIcon },
+              { name: "search", route: "explore", icon: SearchTabIcon },
+              { name: "map", route: "map", icon: MapIcon },
+              { name: "chat", route: "chat", icon: ChatIcon },
+              { name: "user", route: "my", icon: UserIcon },
+            ].map((item, index) => {
+              const IconComponent = item.icon;
+
+              return (
+                <Pressable
+                  key={item.name}
+                  style={styles.navItem}
+                  onPress={() => navigate(item.route)}
+                >
+                  <IconComponent width={23} height={23} />
+                  {index === 1 && <View style={styles.activeDot} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </TouchableWithoutFeedback>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+  },
+  header: {
+    paddingHorizontal: 28,
+    backgroundColor: COLORS.white,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: COLORS.black,
+    letterSpacing: -0.7,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: COLORS.subText,
+    marginTop: 9,
+  },
+  searchBox: {
+    height: 60,
+    borderRadius: 17,
+    backgroundColor: COLORS.gray,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 18,
+    marginTop: 31,
+  },
+  searchInput: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 14,
+    color: COLORS.black,
+  },
+  categoryRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 20,
+    marginBottom: 12,
+  },
+  categoryButton: {
+    height: 42,
+    minWidth: 75,
+    paddingHorizontal: 17,
+    borderRadius: 24,
+    backgroundColor: COLORS.gray,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  categorySelected: {
+    backgroundColor: COLORS.black,
+  },
+  categoryText: {
+    fontSize: 13,
+    color: COLORS.text,
+    fontWeight: "500",
+  },
+  categorySelectedText: {
+    color: COLORS.white,
+  },
+  filterRow: {
+    height: 62,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+  },
+  locationButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  locationIcon: {
+    fontSize: 17,
+    color: COLORS.subText,
+  },
+  locationText: {
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  locationArrow: {
+    fontSize: 12,
+    color: COLORS.text,
+  },
+  conditionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  conditionText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.black,
+  },
+  conditionArrow: {
+    fontSize: 25,
+    color: COLORS.subText,
+  },
+  listHeader: {
+    paddingHorizontal: 28,
+    height: 66,
+    justifyContent: "center",
+  },
+  listTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: COLORS.black,
+  },
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 28,
+    paddingBottom: 100,
+  },
+  meetingCard: {
+    minHeight: 141,
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  meetingImage: {
+    width: 98,
+    height: 98,
+    borderRadius: 13,
+    backgroundColor: COLORS.gray,
+  },
+  meetingInfo: {
+    flex: 1,
+    marginLeft: 17,
+  },
+  meetingTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: COLORS.black,
+  },
+  meetingDate: {
+    fontSize: 13,
+    color: COLORS.subText,
+    marginTop: 12,
+  },
+  meetingMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 11,
+  },
+  meetingMetaText: {
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  metaDot: {
+    marginHorizontal: 10,
+    color: COLORS.text,
+  },
+  guideText: {
+    fontSize: 11,
+    color: COLORS.subText,
+    marginTop: 27,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    paddingBottom: 65,
+  },
+  emptyTitle: {
+    fontSize: 21,
+    fontWeight: "800",
+    color: COLORS.black,
+    marginTop: 18,
+  },
+  emptyDescription: {
+    fontSize: 14,
+    color: COLORS.subText,
+    marginTop: 17,
+    textAlign: "center",
+  },
+  bottomNavigation: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    height: 64,
+    backgroundColor: COLORS.black,
+    borderRadius: 35,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    paddingHorizontal: 8,
+  },
+  navItem: {
+    flex: 1,
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  activeDot: {
+    position: "absolute",
+    bottom: 4,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: COLORS.white,
+  },
+});
