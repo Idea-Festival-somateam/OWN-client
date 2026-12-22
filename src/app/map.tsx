@@ -300,8 +300,8 @@ export default function MapScreen() {
           { name: "home", route: "home", icon: HomeIcon },
           { name: "search", route: "explore", icon: SearchIcon },
           { name: "map", route: "map", icon: MapIcon },
-          { name: "chat", route: "chat", icon: ChatIcon },
-          { name: "user", route: "my", icon: UserIcon },
+          { name: "chat", route: "chats", icon: ChatIcon },
+          { name: "user", route: "profile", icon: UserIcon },
         ].map((item, index) => {
           const IconComponent = item.icon;
 

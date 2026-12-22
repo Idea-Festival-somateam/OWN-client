@@ -302,7 +302,7 @@ export default function Home() {
                 bottom: Math.max(insets.bottom, 6) + 72,
               },
             ]}
-            onPress={() => router.push("/create" as any)}
+            onPress={() => router.push("/meetings/create/basic")}
           >
             <AppIcon name="plus" color={COLORS.white} size={27} />
           </Pressable>
