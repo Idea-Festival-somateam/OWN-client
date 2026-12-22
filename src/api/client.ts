@@ -67,10 +67,28 @@ const LOGOUT = "/v1/auth/logout";
 const isPublicAuth = (url?: string) =>
   !!url?.startsWith("/v1/auth/") && url !== LOGOUT;
 
+// 서버 문서(Swagger)가 요구하는 쿼리를 대신 붙인다.
+// - 내 정보(/v1/me, /v1/me/...)와 로그아웃: userId
+// - 다른 사람 프로필·팔로워·팔로잉 조회: viewerId (나)
+function addUserParams(config: InternalAxiosRequestConfig) {
+  const userId = useSession.getState().userId;
+  if (userId === null) return;
+  const url = config.url ?? "";
+  const method = (config.method ?? "get").toLowerCase();
+  const needsUserId =
+    url === LOGOUT || url === "/v1/me" || url.startsWith("/v1/me/");
+  const needsViewerId =
+    method === "get" &&
+    /^\/v1\/users\/\d+(\/followers|\/followings)?$/.test(url);
+  if (needsUserId) config.params = { userId, ...config.params };
+  if (needsViewerId) config.params = { viewerId: userId, ...config.params };
+}
+
 type RetryConfig = InternalAxiosRequestConfig & { retried?: boolean };
 
 // 일반 서버와 채팅 서버가 같은 토큰 규칙을 쓰도록 두 통신 도구에 똑같이 붙인다.
-function addAuth(client: AxiosInstance) {
+// userId 쿼리는 일반 서버(Spring)에만 붙인다.
+function addAuth(client: AxiosInstance, sendUserId: boolean) {
   client.interceptors.request.use(async (config) => {
     // 앱을 다시 켠 직후에는 Access 토큰이 없다. 공개 API는 401을 주지 않으므로 먼저 받는다.
     const { isLoggedIn, accessToken } = useSession.getState();
@@ -78,6 +96,7 @@ function addAuth(client: AxiosInstance) {
       await refreshOnce();
     const token = useSession.getState().accessToken;
     if (token) config.headers.Authorization = `Bearer ${token}`;
+    if (sendUserId) addUserParams(config);
     // 재발급하면 Refresh 토큰이 바뀌므로 보내기 직전에 읽는다.
     if (config.url === LOGOUT)
       config.data = { refreshToken: await tokenStorage.get() };
@@ -101,8 +120,8 @@ function addAuth(client: AxiosInstance) {
   });
 }
 
-addAuth(api);
-addAuth(chatApi);
+addAuth(api, true);
+addAuth(chatApi, false);
 
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
