@@ -168,7 +168,12 @@ export default function BasicInfoScreen() {
 
           <Pressable
             style={styles.sportBox}
-            onPress={() => router.back()}
+            onPress={() =>
+              router.push({
+                pathname: "/meetings/create/sport",
+                params: { change: "1" },
+              })
+            }
             accessibilityRole="button"
             accessibilityLabel="다른 운동 선택"
           >

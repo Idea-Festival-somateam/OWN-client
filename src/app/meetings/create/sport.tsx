@@ -3,7 +3,7 @@ import { useMeetingPhoto } from "@/stores/meetingPhoto";
 import type { SportOption } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -34,9 +34,14 @@ export default function SportSelectionScreen() {
   const isValid =
     !!selectedSport && (!isOther || sportOther.trim().length >= 2);
 
+  // 기본 정보에서 "다른 운동 선택"으로 왔으면 1이다. 고른 뒤 적던 화면으로 돌아간다
+  const { change } = useLocalSearchParams<{ change?: string }>();
+
   // 새로 만들기를 시작할 때 지난번에 고른 사진을 비운다
   const setPhoto = useMeetingPhoto((s) => s.setPhoto);
-  useEffect(() => setPhoto(null), [setPhoto]);
+  useEffect(() => {
+    if (!change) setPhoto(null);
+  }, [change, setPhoto]);
 
   // 운동 종목 조회
   useEffect(() => {
@@ -77,14 +82,18 @@ export default function SportSelectionScreen() {
   const handleComplete = () => {
     if (!selectedSport || !isValid) return;
 
-    router.push({
+    const basic = {
       pathname: "/meetings/create/basic",
       params: {
         sport: selectedSport.code,
         sportName: isOther ? sportOther.trim() : selectedSport.name,
         sportOther: isOther ? sportOther.trim() : "",
       },
-    });
+    } as const;
+
+    // dismissTo는 아래에 있는 화면을 그대로 살려서, 적어 둔 제목·지역·날짜가 남는다
+    if (change) router.dismissTo(basic);
+    else router.push(basic);
   };
 
   return (
