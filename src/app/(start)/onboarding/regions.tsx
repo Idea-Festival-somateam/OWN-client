@@ -1,37 +1,52 @@
 import { Redirect, router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { saveRegions } from "@/api/auth";
 import { toApiError } from "@/api/client";
 import { Button } from "@/components/Button";
 import { PinIcon, SearchIcon } from "@/components/icons";
 import { Screen } from "@/components/Screen";
-import { DONGS, REGIONS } from "@/constants/options";
 import { colors } from "@/constants/theme";
+import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
 import type { Region } from "@/types/user";
 
-const guLabel = (code: Region) =>
-  REGIONS.find((r) => r.code === code)?.label ?? "";
+// 서버가 한 사람에게 받는 지역은 최대 5개다.
+const MAX_REGIONS = 5;
+// 검색어가 없을 때 보여 줄 개수. 지역이 많아져도 화면이 무거워지지 않게 한다.
+const SHOWN_WITHOUT_QUERY = 30;
 
 const normalize = (text: string) => text.replace(/\s/g, "").toLowerCase();
 
 export default function Regions() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
+  const {
+    regions,
+    labelOf,
+    isPending,
+    isError,
+    error: loadError,
+    refetch,
+  } = useRegions();
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<Region[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const keyword = normalize(query);
 
   const list = useMemo(() => {
-    if (!keyword) return DONGS.filter((d) => d.recommended);
-    return DONGS.filter((d) =>
-      normalize(`광주광역시${guLabel(d.region)}${d.name}`).includes(keyword),
-    );
-  }, [keyword]);
+    if (!keyword) return regions.slice(0, SHOWN_WITHOUT_QUERY);
+    return regions.filter((r) => normalize(r.label).includes(keyword));
+  }, [regions, keyword]);
 
   if (!isLoggedIn) return <Redirect href="/" />;
 
@@ -45,13 +60,7 @@ export default function Regions() {
     setLoading(true);
     setError("");
     try {
-      // 고른 동네를 소속 구 코드로 바꿔 중복 없이 저장한다.
-      const regions = [
-        ...new Set(
-          DONGS.filter((d) => selected.includes(d.name)).map((d) => d.region),
-        ),
-      ];
-      await saveRegions(regions);
+      await saveRegions(selected);
       finish();
     } catch (e) {
       setError(toApiError(e).message);
@@ -59,15 +68,21 @@ export default function Regions() {
     }
   };
 
-  const toggle = (name: string) =>
-    setSelected((prev) =>
-      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name],
-    );
+  const toggle = (code: Region) => {
+    setError("");
+    if (selected.includes(code)) {
+      setSelected(selected.filter((c) => c !== code));
+    } else if (selected.length >= MAX_REGIONS) {
+      setError(`지역은 최대 ${MAX_REGIONS}개까지 고를 수 있어요.`);
+    } else {
+      setSelected([...selected, code]);
+    }
+  };
 
   return (
     <Screen
       back
-      title="어느 동네에서 운동할까요?"
+      title="어느 지역에서 운동할까요?"
       description="활동 지역만 공개해요. 나중에 설정해도 돼요."
       footer={
         <>
@@ -106,26 +121,38 @@ export default function Regions() {
         )}
       </View>
 
-      <Text style={styles.section}>{keyword ? "검색 결과" : "추천 지역"}</Text>
+      {selected.length > 0 && (
+        <Text style={styles.selected}>
+          선택한 지역 ({selected.length}/{MAX_REGIONS}):{" "}
+          {selected.map(labelOf).join(", ")}
+        </Text>
+      )}
 
-      {list.length === 0 ? (
+      <Text style={styles.section}>{keyword ? "검색 결과" : "지역"}</Text>
+
+      {isPending ? (
+        <ActivityIndicator style={styles.empty} />
+      ) : isError ? (
+        <View>
+          <Text style={styles.empty}>{toApiError(loadError).message}</Text>
+          <Button variant="text" label="다시 시도" onPress={() => refetch()} />
+        </View>
+      ) : list.length === 0 ? (
         <Text style={styles.empty}>찾는 지역이 없어요.</Text>
       ) : (
         <View>
-          {list.map((d) => {
-            const on = selected.includes(d.name);
+          {list.map((r) => {
+            const on = selected.includes(r.code);
             return (
               <Pressable
-                key={d.name}
+                key={r.code}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: on }}
-                onPress={() => toggle(d.name)}
+                onPress={() => toggle(r.code)}
                 style={styles.row}
               >
                 <PinIcon size={24} color={on ? colors.accent : "#6B7280"} />
-                <Text style={styles.name}>
-                  광주광역시 {guLabel(d.region)} {d.name}
-                </Text>
+                <Text style={styles.name}>{r.label}</Text>
                 <Text style={[styles.check, on && styles.checked]}>✓</Text>
               </Pressable>
             );
@@ -148,8 +175,9 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 15, color: colors.text, padding: 0 },
   clear: { fontSize: 14, color: "#9AA0A8" },
+  selected: { marginTop: 14, fontSize: 13, color: colors.subText },
   section: {
-    marginTop: 28,
+    marginTop: 20,
     marginBottom: 4,
     fontSize: 17,
     fontWeight: "700",

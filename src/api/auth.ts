@@ -1,16 +1,17 @@
 import { api, USE_MOCK } from "@/api/client";
 import { mockAuth } from "@/api/mock";
 import { mockProfile } from "@/api/mockProfile";
+import { savePreferences } from "@/api/profile";
 import type {
   AuthResponse,
   Region,
   SignupRequest,
   SportLevel,
-  Term,
 } from "@/types/user";
 
-// 닉네임+비밀번호 방식. 명세 '1. 회원·인증'(이메일 방식)과 달라서 서버도 맞춰야 한다.
+// 닉네임+비밀번호 방식. 서버 문서(Swagger)도 같은 방식이다.
 // 재발급(reissue)은 client.ts에 있다.
+// 서버는 사용자를 토큰에서만 알아낸다. userId·viewerId 쿼리는 보내지 않는다.
 
 export async function isNicknameAvailable(nickname: string): Promise<boolean> {
   if (USE_MOCK) return mockAuth.isNicknameAvailable(nickname);
@@ -23,15 +24,26 @@ export async function isNicknameAvailable(nickname: string): Promise<boolean> {
   return data.available;
 }
 
-export async function getTerms(): Promise<Term[]> {
-  if (USE_MOCK) return mockAuth.terms();
-  const { data } = await api.get<Term[]>("/v1/terms");
-  return data;
-}
-
-export async function signup(body: SignupRequest): Promise<AuthResponse> {
-  if (USE_MOCK) return mockAuth.signup(body);
-  const { data } = await api.post<AuthResponse>("/v1/auth/signup", body);
+// 서버에서 약관이 없어졌다. 서버는 agreements를 받아도 무시하므로 빈 배열로 보낸다.
+// 가짜 서버만 예전처럼 필수 약관 동의를 확인해서, 그 모양으로 채워 보낸다.
+export async function signup(
+  body: Pick<SignupRequest, "nickname" | "password">,
+): Promise<AuthResponse> {
+  if (USE_MOCK) {
+    const terms = await mockAuth.terms();
+    return mockAuth.signup({
+      ...body,
+      agreements: terms.map((t) => ({
+        termsCode: t.termsCode,
+        version: t.version,
+        agreed: t.required,
+      })),
+    });
+  }
+  const { data } = await api.post<AuthResponse>("/v1/auth/signup", {
+    ...body,
+    agreements: [],
+  });
   return data;
 }
 
@@ -53,10 +65,10 @@ export async function logout() {
   await api.post("/v1/auth/logout");
 }
 
-// 아래 두 개는 '2. 프로필' 명세를 받기 전까지 임시다.
+// 처음 설정(온보딩)에서 쓴다. 저장은 프로필 명세의 PUT /v1/me/preferences다.
 export async function saveSports(sports: SportLevel[]) {
   if (USE_MOCK) return mockProfile.update({ sports });
-  await api.patch("/v1/users/me", { sports });
+  await savePreferences({ sports });
 }
 
 export async function saveRegions(regions: Region[]) {
@@ -64,5 +76,5 @@ export async function saveRegions(regions: Region[]) {
     await mockProfile.update({ regions });
     return mockAuth.completeOnboarding();
   }
-  await api.patch("/v1/users/me", { regions });
+  await savePreferences({ regions });
 }

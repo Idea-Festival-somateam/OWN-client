@@ -39,7 +39,7 @@ export default function NicknameStep() {
   return (
     <Screen
       back
-      step="1 / 4"
+      step="1 / 3"
       title="닉네임을 알려주세요"
       description="모임에서 사용할 이름이에요."
       footer={

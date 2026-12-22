@@ -2,17 +2,34 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Switch, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 
 import { toApiError } from "@/api/client";
-import { getMyProfile, updateMyProfile, uploadProfileImage } from "@/api/profile";
+import {
+  getMyProfile,
+  updateMyProfile,
+  uploadProfileImage,
+} from "@/api/profile";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { Avatar } from "@/components/ProfileView";
 import { Screen } from "@/components/Screen";
 import { TextField } from "@/components/TextField";
-import { DAYS, LEVELS, REGIONS, SPORTS, TIME_SLOTS } from "@/constants/options";
+import {
+  DAYS,
+  LEVELS,
+  SPORT_LABELS,
+  SPORTS,
+  TIME_SLOTS,
+} from "@/constants/options";
 import { colors } from "@/constants/theme";
+import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
 import type { MyProfile, ProfileUpdate, Sport } from "@/types/user";
 import { isNickname } from "@/utils/validation";
@@ -24,13 +41,21 @@ const toggle = <T,>(list: T[], value: T) =>
 
 export default function EditProfileScreen() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
-  const me = useQuery({ queryKey: ["me"], queryFn: getMyProfile, enabled: isLoggedIn });
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: getMyProfile,
+    enabled: isLoggedIn,
+  });
 
   if (!isLoggedIn) return <Redirect href="/" />;
   if (!me.data) {
     return (
       <Screen back title="프로필 수정">
-        {me.isError ? <Text>{toApiError(me.error).message}</Text> : <ActivityIndicator />}
+        {me.isError ? (
+          <Text>{toApiError(me.error).message}</Text>
+        ) : (
+          <ActivityIndicator />
+        )}
       </Screen>
     );
   }
@@ -52,7 +77,8 @@ function EditForm({ me }: { me: MyProfile }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const set = (patch: Partial<ProfileUpdate>) => setForm((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<ProfileUpdate>) =>
+    setForm((prev) => ({ ...prev, ...patch }));
 
   const toggleSport = (sport: Sport) =>
     set({
@@ -73,7 +99,9 @@ function EditForm({ me }: { me: MyProfile }) {
       });
       if (result.canceled) return;
       const { uri, mimeType, fileSize } = result.assets[0];
-      const type = mimeType ?? (uri.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg");
+      const type =
+        mimeType ??
+        (uri.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg");
       if (type !== "image/jpeg" && type !== "image/png") {
         setError("jpg, png 사진만 올릴 수 있어요.");
         return;
@@ -125,7 +153,12 @@ function EditForm({ me }: { me: MyProfile }) {
     >
       <View style={styles.photo}>
         <Avatar name={me.nickname} uri={me.profileImageUrl} />
-        <Button variant="text" label="사진 바꾸기" onPress={pickImage} loading={uploading} />
+        <Button
+          variant="text"
+          label="사진 바꾸기"
+          onPress={pickImage}
+          loading={uploading}
+        />
       </View>
       <TextField
         label="닉네임"
@@ -153,7 +186,7 @@ function EditForm({ me }: { me: MyProfile }) {
         ))}
       </Group>
       {form.sports.map(({ sport, level }) => (
-        <Group key={sport} title={`${SPORTS.find((s) => s.code === sport)?.label} 수준`}>
+        <Group key={sport} title={`${SPORT_LABELS[sport]} 수준`}>
           {LEVELS.map((l) => (
             <Chip
               key={l.code}
@@ -162,7 +195,7 @@ function EditForm({ me }: { me: MyProfile }) {
               onPress={() =>
                 set({
                   sports: form.sports.map((s) =>
-                    s.sport === sport ? { sport, level: l.code } : s,
+                    s.sport === sport ? { ...s, level: l.code } : s,
                   ),
                 })
               }
@@ -171,14 +204,10 @@ function EditForm({ me }: { me: MyProfile }) {
         </Group>
       ))}
       <Group title="활동 지역">
-        {REGIONS.map((r) => (
-          <Chip
-            key={r.code}
-            label={r.label}
-            selected={form.regions.includes(r.code)}
-            onPress={() => set({ regions: toggle(form.regions, r.code) })}
-          />
-        ))}
+        <RegionChips
+          selected={form.regions}
+          onToggle={(code) => set({ regions: toggle(form.regions, code) })}
+        />
       </Group>
       <Group title="선호 요일">
         {DAYS.map((d) => (
@@ -186,7 +215,9 @@ function EditForm({ me }: { me: MyProfile }) {
             key={d.code}
             label={d.label}
             selected={form.preferredDays.includes(d.code)}
-            onPress={() => set({ preferredDays: toggle(form.preferredDays, d.code) })}
+            onPress={() =>
+              set({ preferredDays: toggle(form.preferredDays, d.code) })
+            }
           />
         ))}
       </Group>
@@ -196,7 +227,9 @@ function EditForm({ me }: { me: MyProfile }) {
             key={t.code}
             label={t.label}
             selected={form.preferredTimes.includes(t.code)}
-            onPress={() => set({ preferredTimes: toggle(form.preferredTimes, t.code) })}
+            onPress={() =>
+              set({ preferredTimes: toggle(form.preferredTimes, t.code) })
+            }
           />
         ))}
       </Group>
@@ -216,7 +249,13 @@ function EditForm({ me }: { me: MyProfile }) {
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <View style={styles.group}>
       <Text style={styles.heading}>{title}</Text>
@@ -225,11 +264,45 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Toggle(props: { label: string; value: boolean; onChange: (value: boolean) => void }) {
+// 지역 목록은 서버(GET /v1/regions)가 주는 대로 보여 준다.
+function RegionChips({
+  selected,
+  onToggle,
+}: {
+  selected: string[];
+  onToggle: (code: string) => void;
+}) {
+  const { regions } = useRegions();
+  return (
+    <>
+      {regions.map((r) => (
+        <Chip
+          key={r.code}
+          label={r.label}
+          selected={selected.includes(r.code)}
+          onPress={() => onToggle(r.code)}
+        />
+      ))}
+    </>
+  );
+}
+
+function Toggle(props: {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
   return (
     <View style={styles.toggle}>
       <Text style={styles.toggleLabel}>{props.label}</Text>
-      <Switch accessibilityLabel={props.label} value={props.value} onValueChange={props.onChange} trackColor={{ false: "#D9DBE0", true: colors.text }} thumbColor="#FFFFFF" ios_backgroundColor="#D9DBE0" />
+      <Switch
+        accessibilityLabel={props.label}
+        value={props.value}
+        onValueChange={props.onChange}
+        trackColor={{ false: "#D9DBE0", true: colors.text }}
+        thumbColor="#FFFFFF"
+        ios_backgroundColor="#D9DBE0"
+      />
     </View>
   );
 }
