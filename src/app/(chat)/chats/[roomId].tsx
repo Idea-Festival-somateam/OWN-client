@@ -14,7 +14,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { deleteMessage, getMessages, getRoom, markRead, sendMessage } from "@/api/chat";
+import {
+  deleteMessage,
+  getMessages,
+  getRoom,
+  markRead,
+  sendMessage,
+} from "@/api/chat";
 import { toApiError } from "@/api/client";
 import { getMyProfile } from "@/api/profile";
 import { colors } from "@/constants/theme";
@@ -24,7 +30,8 @@ import { formatDate, formatTime } from "@/utils/chatTime";
 
 const BLOCKED: Record<SendBlocked, string> = {
   MEETING_ENDED: "끝난 모임이라 읽기만 할 수 있어요.",
-  DIRECT_DISABLED: "작성자가 1:1 문의를 받지 않아요.",
+  DIRECT_BLOCKED: "차단 때문에 메시지를 보낼 수 없어요.",
+  DIRECT_CLOSED: "상대가 나가서 닫힌 대화예요.",
 };
 
 export default function ChatRoomScreen() {
@@ -32,7 +39,11 @@ export default function ChatRoomScreen() {
   const id = Number(roomId);
   const isLoggedIn = useSession((s) => s.isLoggedIn);
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ["me"], queryFn: getMyProfile, enabled: isLoggedIn });
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: getMyProfile,
+    enabled: isLoggedIn,
+  });
   const room = useQuery({
     queryKey: ["room", id],
     queryFn: () => getRoom(id),
@@ -60,11 +71,17 @@ export default function ChatRoomScreen() {
 
   if (!isLoggedIn) {
     return (
-      <Redirect href={{ pathname: "/login-required", params: { returnTo: `/chats/${id}` } }} />
+      <Redirect
+        href={{
+          pathname: "/login-required",
+          params: { returnTo: `/chats/${id}` },
+        }}
+      />
     );
   }
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["messages", id] });
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ["messages", id] });
   const run = async (task: () => Promise<unknown>) => {
     setError("");
     try {
@@ -94,13 +111,22 @@ export default function ChatRoomScreen() {
   // inverted 목록은 최신 메시지가 앞에 있어야 한다.
   const newestFirst = [...(messages.data ?? [])].reverse();
 
-  const renderItem = ({ item, index }: { item: ChatMessage; index: number }) => {
+  const renderItem = ({
+    item,
+    index,
+  }: {
+    item: ChatMessage;
+    index: number;
+  }) => {
     const mine = item.senderId === me.data?.userId;
     const older = newestFirst[index + 1];
-    const newDay = !older || formatDate(older.sentAt) !== formatDate(item.sentAt);
+    const newDay =
+      !older || formatDate(older.sentAt) !== formatDate(item.sentAt);
     const meta = (
       <View style={mine ? styles.metaMine : styles.metaOther}>
-        {item.unreadCount > 0 && <Text style={styles.unread}>{item.unreadCount}</Text>}
+        {item.unreadCount > 0 && (
+          <Text style={styles.unread}>{item.unreadCount}</Text>
+        )}
         <Text style={styles.time}>{formatTime(item.sentAt)}</Text>
       </View>
     );
@@ -123,10 +149,16 @@ export default function ChatRoomScreen() {
         </View>
         {selected === item.messageId && (
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={() => remove(item.messageId)}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => remove(item.messageId)}
+            >
               <Text style={styles.remove}>삭제</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setSelected(null)}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSelected(null)}
+            >
               <Text style={styles.time}>취소</Text>
             </Pressable>
           </View>
@@ -143,7 +175,9 @@ export default function ChatRoomScreen() {
             accessibilityRole="button"
             accessibilityLabel="뒤로"
             hitSlop={12}
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/chats"))}
+            onPress={() =>
+              router.canGoBack() ? router.back() : router.replace("/chats")
+            }
           >
             <Text style={styles.back}>‹</Text>
           </Pressable>
@@ -155,7 +189,9 @@ export default function ChatRoomScreen() {
             <Text style={styles.title} numberOfLines={1}>
               {info?.title}
             </Text>
-            {info?.type === "GROUP" && <Text style={styles.time}>참가자 {info.memberCount}명</Text>}
+            {info?.type === "GROUP" && info.memberCount > 0 && (
+              <Text style={styles.time}>참가자 {info.memberCount}명</Text>
+            )}
           </Pressable>
         </View>
 
@@ -198,7 +234,12 @@ export default function ChatRoomScreen() {
                 disabled={!text.trim() || sending}
                 onPress={send}
               >
-                <Text style={[styles.send, (!text.trim() || sending) && styles.sendOff]}>
+                <Text
+                  style={[
+                    styles.send,
+                    (!text.trim() || sending) && styles.sendOff,
+                  ]}
+                >
                   보내기
                 </Text>
               </Pressable>
@@ -226,7 +267,12 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: "800", color: colors.text },
   list: { flex: 1, backgroundColor: colors.surface },
   listContent: { padding: 16, gap: 10 },
-  day: { textAlign: "center", fontSize: 12, color: colors.subText, marginVertical: 8 },
+  day: {
+    textAlign: "center",
+    fontSize: 12,
+    color: colors.subText,
+    marginVertical: 8,
+  },
   sender: { fontSize: 12, color: colors.text, marginBottom: 4 },
   line: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
   lineMine: { justifyContent: "flex-end" },
@@ -244,10 +290,25 @@ const styles = StyleSheet.create({
   metaOther: { alignItems: "flex-start" },
   unread: { fontSize: 11, color: colors.accent },
   time: { fontSize: 11, color: colors.subText },
-  actions: { flexDirection: "row", justifyContent: "flex-end", gap: 16, paddingTop: 6 },
+  actions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 16,
+    paddingTop: 6,
+  },
   remove: { fontSize: 12, color: colors.danger, fontWeight: "700" },
-  notice: { padding: 16, textAlign: "center", fontSize: 13, color: colors.subText },
-  error: { paddingTop: 8, textAlign: "center", fontSize: 13, color: colors.danger },
+  notice: {
+    padding: 16,
+    textAlign: "center",
+    fontSize: 13,
+    color: colors.subText,
+  },
+  error: {
+    paddingTop: 8,
+    textAlign: "center",
+    fontSize: 13,
+    color: colors.danger,
+  },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
