@@ -145,7 +145,6 @@ export default function Home() {
         <Pressable style={styles.location}>
           <PinIcon width={13} height={13} />
           <Text style={styles.locationText}>광주 서구 치평동</Text>
-          <Text style={styles.arrow}>▾</Text>
         </Pressable>
 
         {/* 홈 소개 */}
