@@ -1,11 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { getRooms } from "@/api/chat";
 import { toApiError } from "@/api/client";
 import { Button } from "@/components/Button";
+import BottomNavigation from "@/components/navigation/BottomNavigation";
 import { Screen } from "@/components/Screen";
 import { colors } from "@/constants/theme";
 import { useSession } from "@/stores/session";
@@ -28,13 +35,22 @@ export default function ChatListScreen() {
   });
 
   if (!isLoggedIn) {
-    return <Redirect href={{ pathname: "/login-required", params: { returnTo: "/chats" } }} />;
+    return (
+      <Redirect
+        href={{ pathname: "/login-required", params: { returnTo: "/chats" } }}
+      />
+    );
   }
 
   const list = rooms.data?.filter((r) => r.type === tab) ?? [];
 
   return (
-    <Screen back title="채팅" description="함께 운동하는 메이트와 이야기를 나눠요.">
+    <Screen
+      back
+      title="채팅"
+      description="함께 운동하는 메이트와 이야기를 나눠요."
+      footer={<BottomNavigation activeTab="chat" />}
+    >
       <View style={styles.tabs}>
         {TABS.map(({ type, label }) => (
           <Pressable
@@ -44,7 +60,9 @@ export default function ChatListScreen() {
             onPress={() => setTab(type)}
             style={[styles.tab, tab === type && styles.tabOn]}
           >
-            <Text style={[styles.tabLabel, tab === type && styles.tabLabelOn]}>{label}</Text>
+            <Text style={[styles.tabLabel, tab === type && styles.tabLabelOn]}>
+              {label}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -56,7 +74,9 @@ export default function ChatListScreen() {
             <Button label="다시 시도" onPress={() => rooms.refetch()} />
           </>
         )}
-        {rooms.data && list.length === 0 && <Text style={styles.sub}>아직 대화가 없어요.</Text>}
+        {rooms.data && list.length === 0 && (
+          <Text style={styles.sub}>아직 대화가 없어요.</Text>
+        )}
         {list.map((r) => (
           <Pressable
             key={r.roomId}
@@ -77,8 +97,12 @@ export default function ChatListScreen() {
               </Text>
             </View>
             <View style={styles.right}>
-              <Text style={styles.sub}>{r.lastMessageAt && formatTime(r.lastMessageAt)}</Text>
-              {r.unreadCount > 0 && <Text style={styles.badge}>{r.unreadCount}</Text>}
+              <Text style={styles.sub}>
+                {r.lastMessageAt && formatTime(r.lastMessageAt)}
+              </Text>
+              {r.unreadCount > 0 && (
+                <Text style={styles.badge}>{r.unreadCount}</Text>
+              )}
             </View>
           </Pressable>
         ))}
@@ -88,8 +112,18 @@ export default function ChatListScreen() {
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: "row", backgroundColor: colors.surface, borderRadius: 999, padding: 4 },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 999 },
+  tabs: {
+    flexDirection: "row",
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    padding: 4,
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
   tabOn: { backgroundColor: colors.text },
   tabLabel: { fontSize: 14, color: colors.subText },
   tabLabelOn: { color: colors.white, fontWeight: "700" },

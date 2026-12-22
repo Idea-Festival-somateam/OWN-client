@@ -1,11 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import {
-  Alert,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 
 type TabName = "home" | "search" | "map" | "chat" | "my";
 
@@ -22,7 +17,7 @@ const TABS: {
   { name: "search", icon: "search-outline", label: "검색" },
   { name: "map", icon: "map-outline", label: "지도" },
   { name: "chat", icon: "chatbubble-outline", label: "채팅" },
-  { name: "my", icon: "person-outline", label: "내 모임" },
+  { name: "my", icon: "person-outline", label: "마이" },
 ];
 
 export default function BottomNavigation({
@@ -33,16 +28,19 @@ export default function BottomNavigation({
   const handleTabPress = (tab: TabName) => {
     switch (tab) {
       case "my":
-        router.push("/meetings/manage");
+        router.push("/profile");
         break;
 
       case "home":
-        router.replace("/");
+        router.replace("/home");
+        break;
+
+      case "chat":
+        router.push("/chats");
         break;
 
       case "search":
       case "map":
-      case "chat":
         Alert.alert(
           "준비 중",
           `${TABS.find((item) => item.name === tab)?.label} 화면은 아직 개발 중이에요.`,
