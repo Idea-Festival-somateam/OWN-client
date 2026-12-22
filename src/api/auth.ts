@@ -8,7 +8,6 @@ import type {
   Region,
   SignupRequest,
   SportLevel,
-  Term,
 } from "@/types/user";
 
 // 닉네임+비밀번호 방식. 서버 문서(Swagger)도 같은 방식이다.
@@ -33,15 +32,26 @@ export async function isNicknameAvailable(nickname: string): Promise<boolean> {
   return data.available;
 }
 
-export async function getTerms(): Promise<Term[]> {
-  if (USE_MOCK) return mockAuth.terms();
-  const { data } = await api.get<Term[]>("/v1/terms");
-  return data;
-}
-
-export async function signup(body: SignupRequest): Promise<AuthResponse> {
-  if (USE_MOCK) return mockAuth.signup(body);
-  const { data } = await api.post<ServerAuth>("/v1/auth/signup", body);
+// 서버에서 약관이 없어졌다. 서버는 agreements를 받아도 무시하므로 빈 배열로 보낸다.
+// 가짜 서버만 예전처럼 필수 약관 동의를 확인해서, 그 모양으로 채워 보낸다.
+export async function signup(
+  body: Pick<SignupRequest, "nickname" | "password">,
+): Promise<AuthResponse> {
+  if (USE_MOCK) {
+    const terms = await mockAuth.terms();
+    return mockAuth.signup({
+      ...body,
+      agreements: terms.map((t) => ({
+        termsCode: t.termsCode,
+        version: t.version,
+        agreed: t.required,
+      })),
+    });
+  }
+  const { data } = await api.post<ServerAuth>("/v1/auth/signup", {
+    ...body,
+    agreements: [],
+  });
   await rememberUser(data);
   return data;
 }
