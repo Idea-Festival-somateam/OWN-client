@@ -9,14 +9,14 @@ export default function CancelCompleteScreen() {
     title: string;
   }>();
 
-  const title = params.title || "퇴근 후 가볍게 3km";
+  const title = params.title || "모임";
 
   const handleMyMeetings = () => {
     router.replace("/meetings/manage");
   };
 
   const handleHome = () => {
-    router.replace("/");
+    router.replace("/home");
   };
 
   return (

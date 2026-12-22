@@ -1,3 +1,4 @@
+import { useClock } from "@/api/useClock";
 import { toApiError } from "@/api/client";
 import { getMeetingDetail, getMeetingParticipants } from "@/api/meetings";
 import type { Participant, PostDetail } from "@/types/meeting";
@@ -9,7 +10,7 @@ import {
   useLocalSearchParams,
   useRouter,
 } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -57,6 +58,7 @@ function ParticipantProfile({
 }
 
 export default function ParticipantsScreen() {
+  const clock = useClock();
   const router = useRouter();
 
   const params = useLocalSearchParams<{
@@ -74,11 +76,17 @@ export default function ParticipantsScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [reloadKey, setReloadKey] = useState(0);
+  const revision = useRef(0);
+  const reload = () => {
+    revision.current += 1;
+    setReloadKey(revision.current);
+  };
 
   // 모임 상세 정보 및 참가자 목록 조회
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      const isCurrent = () => active && revision.current === reloadKey;
 
       const loadParticipants = async () => {
         setLoading(true);
@@ -86,7 +94,7 @@ export default function ParticipantsScreen() {
 
         try {
           if (!Number.isSafeInteger(postId) || postId <= 0) {
-            if (active) {
+            if (isCurrent()) {
               setError("올바르지 않은 모임 정보입니다.");
             }
 
@@ -99,7 +107,7 @@ export default function ParticipantsScreen() {
             getMeetingParticipants(postId),
           ]);
 
-          if (active) {
+          if (isCurrent()) {
             setMeeting(meetingData);
 
             // 모임장이 목록의 가장 위에 표시되도록 정렬
@@ -110,11 +118,11 @@ export default function ParticipantsScreen() {
             setParticipants(sortedParticipants);
           }
         } catch (error) {
-          if (active) {
+          if (isCurrent()) {
             setError(toApiError(error).message);
           }
         } finally {
-          if (active) {
+          if (isCurrent()) {
             setLoading(false);
           }
         }
@@ -130,7 +138,7 @@ export default function ParticipantsScreen() {
 
   // 새로고침
   const handleRefresh = () => {
-    setReloadKey((prev) => prev + 1);
+    reload();
   };
 
   // 로딩 화면
@@ -196,7 +204,7 @@ export default function ParticipantsScreen() {
 
   const remaining = Math.max(0, meeting.capacity - meeting.confirmedCount);
 
-  const hasStarted = new Date(meeting.startAt).getTime() <= Date.now();
+  const hasStarted = new Date(meeting.startAt).getTime() <= clock;
 
   // 모집 상태에 따른 안내 문구
   let countDescription = `참가 확정 · 남은 자리 ${remaining}명`;

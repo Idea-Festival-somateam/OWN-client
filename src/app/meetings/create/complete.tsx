@@ -5,7 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  View
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -49,7 +49,7 @@ export default function CompleteScreen() {
   // 홈으로 돌아가기
   const handleHome = () => {
     router.dismissAll();
-    router.replace("/");
+    router.replace("/home");
   };
 
   return (

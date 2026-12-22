@@ -1,3 +1,4 @@
+import { useSports } from "@/api/usePosts";
 import React, { useState } from "react";
 import { View, Text, Pressable, StyleSheet, StatusBar } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -13,11 +14,11 @@ const COLORS = {
   border: "#EAECEF",
 };
 
-const sports = ["전체", "러닝", "농구", "배드민턴", "자전거", "축구", "테니스"];
 const dates = ["오늘", "이번 주", "주말"];
 const statuses = ["모집 중", "모두"];
 
 export default function SearchFilter() {
+  const sports = ["전체", ...(useSports().data ?? []).map((s) => s.name)];
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -156,7 +157,7 @@ export default function SearchFilter() {
 
         <View style={styles.regionSection}>
           <Text style={styles.sectionTitle}>활동 지역</Text>
-          <Text style={styles.regionText}>광주 서구 치평동</Text>
+          <Text style={styles.regionText}>광주 전체</Text>
 
           <Pressable style={styles.moreButton} onPress={openDetailFilter}>
             <Text style={styles.moreText}>수준 · 정렬 조건 더 보기</Text>

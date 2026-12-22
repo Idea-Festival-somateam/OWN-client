@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useClock } from "@/api/useClock";
 import { toApiError } from "@/api/client";
 import {
   cancelMeeting,
@@ -130,6 +132,8 @@ function formatLevel(post: PostDetail) {
 }
 
 export default function MeetingDetailScreen() {
+  const clock = useClock();
+  const cache = useQueryClient();
   const router = useRouter();
 
   const params = useLocalSearchParams<{
@@ -145,6 +149,11 @@ export default function MeetingDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const revision = useRef(0);
+  const reload = () => {
+    revision.current += 1;
+    setReloadKey(revision.current);
+  };
 
   // 참가 신청
   const [joinModalVisible, setJoinModalVisible] = useState(false);
@@ -162,6 +171,7 @@ export default function MeetingDetailScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      const isCurrent = () => active && revision.current === reloadKey;
 
       const loadMeeting = async () => {
         setLoading(true);
@@ -175,11 +185,11 @@ export default function MeetingDetailScreen() {
 
           const data = await getMeetingDetail(postId);
 
-          if (active) {
+          if (isCurrent()) {
             setMeeting(data);
           }
         } catch (error) {
-          if (active) {
+          if (isCurrent()) {
             setError(
               !Number.isSafeInteger(postId) || postId <= 0
                 ? "올바르지 않은 모임 정보입니다."
@@ -187,7 +197,7 @@ export default function MeetingDetailScreen() {
             );
           }
         } finally {
-          if (active) {
+          if (isCurrent()) {
             setLoading(false);
           }
         }
@@ -243,10 +253,7 @@ export default function MeetingDetailScreen() {
             {error || "모임을 찾을 수 없습니다."}
           </Text>
 
-          <Pressable
-            style={styles.retryButton}
-            onPress={() => setReloadKey((prev) => prev + 1)}
-          >
+          <Pressable style={styles.retryButton} onPress={() => reload()}>
             <Text style={styles.joinButtonText}>다시 시도하기</Text>
           </Pressable>
         </View>
@@ -285,7 +292,7 @@ export default function MeetingDetailScreen() {
 
   const isJoined = meeting.myParticipation === "CONFIRMED";
 
-  const hasStarted = new Date(meeting.startAt).getTime() <= Date.now();
+  const hasStarted = new Date(meeting.startAt).getTime() <= clock;
 
   // 모집 취소 및 삭제 가능 여부
   const canManage =
@@ -363,21 +370,15 @@ export default function MeetingDetailScreen() {
 
     try {
       const result = await joinMeeting(meeting.postId);
+      void cache.invalidateQueries({ queryKey: ["posts"] });
+      void cache.invalidateQueries({ queryKey: ["post", String(postId)] });
 
       setJoinModalVisible(false);
 
       // 참가 완료 화면 이동
       router.replace({
-        pathname: "/meetings/create/complete",
-        params: {
-          postId: String(meeting.postId),
-          title: meeting.title,
-          startAt: meeting.startAt,
-          endAt: meeting.endAt,
-          region: meeting.region,
-          place: meeting.place,
-          chatRoomId: String(result.chatRoomId),
-        },
+        pathname: "/meetings/[id]",
+        params: { id: String(result.post.postId), joined: "yes" },
       });
     } catch (error) {
       const apiError = toApiError(error);
@@ -387,7 +388,7 @@ export default function MeetingDetailScreen() {
       setJoinModalVisible(false);
 
       // 서버 상태 다시 조회
-      setReloadKey((prev) => prev + 1);
+      reload();
     } finally {
       joinSubmittingRef.current = false;
       setJoinSubmitting(false);
@@ -406,12 +407,16 @@ export default function MeetingDetailScreen() {
     try {
       if (isDelete) {
         await deleteMeeting(meeting.postId);
+        void cache.invalidateQueries({ queryKey: ["posts"] });
+        void cache.invalidateQueries({ queryKey: ["post", String(postId)] });
 
         setCancelModalVisible(false);
 
         router.replace("/meetings/manage");
       } else {
         const result = await cancelMeeting(meeting.postId);
+        void cache.invalidateQueries({ queryKey: ["posts"] });
+        void cache.invalidateQueries({ queryKey: ["post", String(postId)] });
 
         setCancelModalVisible(false);
 
@@ -430,7 +435,7 @@ export default function MeetingDetailScreen() {
 
       setCancelModalVisible(false);
 
-      setReloadKey((prev) => prev + 1);
+      reload();
     } finally {
       submittingRef.current = false;
       setSubmitting(false);

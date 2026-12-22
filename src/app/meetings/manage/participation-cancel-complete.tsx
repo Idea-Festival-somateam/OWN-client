@@ -13,9 +13,8 @@ export default function ParticipationCancelCompleteScreen() {
     participants: string;
   }>();
 
-  const title = params.title || "퇴근 후 가볍게 3km";
-  const date = params.date || "11월 25일 (수) · 19:30";
-  const sport = params.sport || "러닝";
+  const title = params.title || "모임";
+  const date = params.date || "";
 
   const handleFindMeeting = () => {
     router.replace("/meetings/manage");

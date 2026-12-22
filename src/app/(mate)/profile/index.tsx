@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { logout } from "@/api/auth";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Redirect, router } from "expo-router";
-import { ActivityIndicator, Text } from "react-native";
+import { Alert, ActivityIndicator, Text } from "react-native";
 
 import { toApiError } from "@/api/client";
 import { getMyProfile } from "@/api/profile";
@@ -11,10 +12,31 @@ import { useSession } from "@/stores/session";
 
 export default function MyProfileScreen() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
-  const me = useQuery({ queryKey: ["me"], queryFn: getMyProfile, enabled: isLoggedIn });
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: getMyProfile,
+    enabled: isLoggedIn,
+  });
 
+  const exit = useMutation({
+    mutationFn: async () => {
+      try {
+        await logout();
+      } catch (e) {
+        Alert.alert("기기에서 로그아웃합니다", toApiError(e).message);
+      } finally {
+        await useSession.getState().signOut();
+        if (router.canDismiss()) router.dismissAll();
+        router.replace("/");
+      }
+    },
+  });
   if (!isLoggedIn) {
-    return <Redirect href={{ pathname: "/login-required", params: { returnTo: "/profile" } }} />;
+    return (
+      <Redirect
+        href={{ pathname: "/login-required", params: { returnTo: "/profile" } }}
+      />
+    );
   }
 
   return (
@@ -22,7 +44,12 @@ export default function MyProfileScreen() {
       back
       title="마이페이지"
       footer={
-        me.data && <Button label="프로필 수정" onPress={() => router.push("/profile/edit")} />
+        me.data && (
+          <Button
+            label="프로필 수정"
+            onPress={() => router.push("/profile/edit")}
+          />
+        )
       }
     >
       {me.isPending && <ActivityIndicator />}
@@ -33,6 +60,19 @@ export default function MyProfileScreen() {
         </>
       )}
       {me.data && <ProfileView user={me.data} />}
+      <Button
+        variant="text"
+        label="내 모임"
+        onPress={() => router.push("/meetings/manage")}
+      />
+      <Button
+        variant="text"
+        label="로그아웃"
+        loading={exit.isPending}
+        onPress={() => {
+          if (!exit.isPending) exit.mutate();
+        }}
+      />
     </Screen>
   );
 }

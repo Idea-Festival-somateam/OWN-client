@@ -1,17 +1,29 @@
+import { useSportOptions } from "@/api/usePosts";
+import { getRegions } from "@/api/meetings";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Switch, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 
 import { toApiError } from "@/api/client";
-import { getMyProfile, updateMyProfile, uploadProfileImage } from "@/api/profile";
+import {
+  getMyProfile,
+  updateMyProfile,
+  uploadProfileImage,
+} from "@/api/profile";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { Avatar } from "@/components/ProfileView";
 import { Screen } from "@/components/Screen";
 import { TextField } from "@/components/TextField";
-import { DAYS, LEVELS, REGIONS, SPORTS, TIME_SLOTS } from "@/constants/options";
+import { LEVELS, TIME_SLOTS } from "@/constants/options";
 import { colors } from "@/constants/theme";
 import { useSession } from "@/stores/session";
 import type { MyProfile, ProfileUpdate, Sport } from "@/types/user";
@@ -24,13 +36,21 @@ const toggle = <T,>(list: T[], value: T) =>
 
 export default function EditProfileScreen() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
-  const me = useQuery({ queryKey: ["me"], queryFn: getMyProfile, enabled: isLoggedIn });
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: getMyProfile,
+    enabled: isLoggedIn,
+  });
 
   if (!isLoggedIn) return <Redirect href="/" />;
   if (!me.data) {
     return (
       <Screen back title="프로필 수정">
-        {me.isError ? <Text>{toApiError(me.error).message}</Text> : <ActivityIndicator />}
+        {me.isError ? (
+          <Text>{toApiError(me.error).message}</Text>
+        ) : (
+          <ActivityIndicator />
+        )}
       </Screen>
     );
   }
@@ -39,12 +59,14 @@ export default function EditProfileScreen() {
 
 function EditForm({ me }: { me: MyProfile }) {
   const queryClient = useQueryClient();
+  const { options: SPORTS, isError } = useSportOptions();
+  const regions = useQuery({ queryKey: ["regions"], queryFn: getRegions });
   const [form, setForm] = useState<ProfileUpdate>({
     nickname: me.nickname,
     bio: me.bio,
     regions: me.regions,
     sports: me.sports,
-    preferredDays: me.preferredDays,
+
     preferredTimes: me.preferredTimes,
     genderPublic: me.genderPublic,
     agePublic: me.agePublic,
@@ -52,7 +74,8 @@ function EditForm({ me }: { me: MyProfile }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const set = (patch: Partial<ProfileUpdate>) => setForm((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<ProfileUpdate>) =>
+    setForm((prev) => ({ ...prev, ...patch }));
 
   const toggleSport = (sport: Sport) =>
     set({
@@ -73,7 +96,9 @@ function EditForm({ me }: { me: MyProfile }) {
       });
       if (result.canceled) return;
       const { uri, mimeType, fileSize } = result.assets[0];
-      const type = mimeType ?? (uri.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg");
+      const type =
+        mimeType ??
+        (uri.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg");
       if (type !== "image/jpeg" && type !== "image/png") {
         setError("jpg, png 사진만 올릴 수 있어요.");
         return;
@@ -118,14 +143,21 @@ function EditForm({ me }: { me: MyProfile }) {
             label="저장"
             onPress={save}
             loading={saving}
-            disabled={!isNickname(form.nickname) || uploading}
+            disabled={
+              !isNickname(form.nickname) || uploading || form.sports.length > 5
+            }
           />
         </>
       }
     >
       <View style={styles.photo}>
         <Avatar name={me.nickname} uri={me.profileImageUrl} />
-        <Button variant="text" label="사진 바꾸기" onPress={pickImage} loading={uploading} />
+        <Button
+          variant="text"
+          label="사진 바꾸기"
+          onPress={pickImage}
+          loading={uploading}
+        />
       </View>
       <TextField
         label="닉네임"
@@ -143,6 +175,8 @@ function EditForm({ me }: { me: MyProfile }) {
         hint={`${form.bio.length}/150`}
       />
       <Group title="관심 운동">
+        {form.sports.length > 5 && <Text>최대 5개까지 선택할 수 있어요.</Text>}
+        {isError && <Text>운동 종목 조회에 실패했어요.</Text>}
         {SPORTS.map((s) => (
           <Chip
             key={s.code}
@@ -152,8 +186,11 @@ function EditForm({ me }: { me: MyProfile }) {
           />
         ))}
       </Group>
-      {form.sports.map(({ sport, level }) => (
-        <Group key={sport} title={`${SPORTS.find((s) => s.code === sport)?.label} 수준`}>
+      {form.sports.map(({ sport, level, sportOther }) => (
+        <Group
+          key={sport}
+          title={`${sportOther || SPORTS.find((s) => s.code === sport)?.label || sport} 수준`}
+        >
           {LEVELS.map((l) => (
             <Chip
               key={l.code}
@@ -171,35 +208,36 @@ function EditForm({ me }: { me: MyProfile }) {
         </Group>
       ))}
       <Group title="활동 지역">
-        {REGIONS.map((r) => (
+        {regions.isError && <Text>지역 조회에 실패했어요.</Text>}
+        {regions.data?.map((r) => (
           <Chip
             key={r.code}
-            label={r.label}
+            label={r.name}
             selected={form.regions.includes(r.code)}
             onPress={() => set({ regions: toggle(form.regions, r.code) })}
           />
         ))}
       </Group>
-      <Group title="선호 요일">
-        {DAYS.map((d) => (
-          <Chip
-            key={d.code}
-            label={d.label}
-            selected={form.preferredDays.includes(d.code)}
-            onPress={() => set({ preferredDays: toggle(form.preferredDays, d.code) })}
-          />
-        ))}
-      </Group>
-      <Group title="선호 시간대">
-        {TIME_SLOTS.map((t) => (
-          <Chip
-            key={t.code}
-            label={t.label}
-            selected={form.preferredTimes.includes(t.code)}
-            onPress={() => set({ preferredTimes: toggle(form.preferredTimes, t.code) })}
-          />
-        ))}
-      </Group>
+      {(["WEEKDAY", "WEEKEND"] as const).map((day) => (
+        <Group
+          key={day}
+          title={day === "WEEKDAY" ? "평일 선호 시간대" : "주말 선호 시간대"}
+        >
+          {TIME_SLOTS.map((t) => {
+            const code = `${day}_${t.code}` as const;
+            return (
+              <Chip
+                key={code}
+                label={t.label}
+                selected={form.preferredTimes.includes(code)}
+                onPress={() =>
+                  set({ preferredTimes: toggle(form.preferredTimes, code) })
+                }
+              />
+            );
+          })}
+        </Group>
+      ))}
       <View>
         <Toggle
           label="성별 공개"
@@ -216,7 +254,13 @@ function EditForm({ me }: { me: MyProfile }) {
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <View style={styles.group}>
       <Text style={styles.heading}>{title}</Text>
@@ -225,11 +269,22 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Toggle(props: { label: string; value: boolean; onChange: (value: boolean) => void }) {
+function Toggle(props: {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
   return (
     <View style={styles.toggle}>
       <Text style={styles.toggleLabel}>{props.label}</Text>
-      <Switch accessibilityLabel={props.label} value={props.value} onValueChange={props.onChange} trackColor={{ false: "#D9DBE0", true: colors.text }} thumbColor="#FFFFFF" ios_backgroundColor="#D9DBE0" />
+      <Switch
+        accessibilityLabel={props.label}
+        value={props.value}
+        onValueChange={props.onChange}
+        trackColor={{ false: "#D9DBE0", true: colors.text }}
+        thumbColor="#FFFFFF"
+        ios_backgroundColor="#D9DBE0"
+      />
     </View>
   );
 }

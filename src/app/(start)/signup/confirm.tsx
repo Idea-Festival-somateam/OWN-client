@@ -15,9 +15,9 @@ export default function PasswordConfirmStep() {
   return (
     <Screen
       back
-      step="3 / 5"
+      step="3 / 4"
       title="비밀번호를 확인할게요"
-      description="비밀번호를 확인하면 가입이 완료돼요."
+      description="앞에서 입력한 비밀번호를 다시 입력해 주세요."
       footer={
         <Button
           label="다음"

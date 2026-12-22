@@ -331,7 +331,7 @@ export default function BasicInfoScreen() {
             "시·도를 선택해 주세요",
             selectedCity,
             false,
-            REGION_DATA,
+            REGION_DATA.filter((city) => city.name === "광주광역시"),
             handleCitySelect,
           )}
 

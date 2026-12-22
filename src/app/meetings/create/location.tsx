@@ -1,3 +1,6 @@
+import { isAxiosError } from "axios";
+import { toApiError } from "@/api/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { createMeeting, uploadMeetingImage } from "@/api/meetings";
 import type { CreatePostRequest, Level, Region } from "@/types/meeting";
 
@@ -18,6 +21,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function LocationScreen() {
+  const cache = useQueryClient();
   const router = useRouter();
 
   // 이전 화면에서 입력한 모임 정보
@@ -33,11 +37,13 @@ export default function LocationScreen() {
     capacity: string;
     level: string;
     description: string;
+    mime?: string;
     photo: string;
   }>();
 
   // 만남 장소 및 대표 사진
   const [location, setLocation] = useState("");
+  const [mime, setMime] = useState(meetingInfo.mime ?? "");
   const [photo, setPhoto] = useState<string | null>(meetingInfo.photo || null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -80,7 +86,23 @@ export default function LocationScreen() {
       });
 
       if (!result.canceled && result.assets.length > 0) {
-        setPhoto(result.assets[0].uri);
+        const asset = result.assets[0];
+        const type =
+          asset.mimeType ||
+          (/\.png$/i.test(asset.uri)
+            ? "image/png"
+            : /\.jpe?g$/i.test(asset.uri)
+              ? "image/jpeg"
+              : "");
+        if (
+          !["image/jpeg", "image/png"].includes(type) ||
+          (asset.fileSize ?? 0) > 5 * 1024 * 1024
+        ) {
+          Alert.alert("5MB 이하의 JPG 또는 PNG 사진을 선택해 주세요.");
+          return;
+        }
+        setMime(type);
+        setPhoto(asset.uri);
       }
     } catch {
       Alert.alert("사진을 불러오지 못했어요", "잠시 후 다시 시도해 주세요.");
@@ -187,14 +209,12 @@ export default function LocationScreen() {
       let imageUrls: string[] = [];
 
       if (photo) {
-        const fileName = photo.split("/").pop() || "meeting.jpg";
+        const fileName = mime === "image/png" ? "meeting.png" : "meeting.jpg";
 
         const uploaded = await uploadMeetingImage({
           uri: photo,
           name: fileName,
-          type: fileName.toLowerCase().endsWith(".png")
-            ? "image/png"
-            : "image/jpeg",
+          type: mime,
         });
 
         imageUrls = [uploaded.imageUrl];
@@ -239,7 +259,7 @@ export default function LocationScreen() {
       // 모집글 생성 API
       const createdMeeting = await createMeeting(requestData);
 
-      // 등록 완료 화면 이동
+      void cache.invalidateQueries({ queryKey: ["posts"] });
       router.replace({
         pathname: "/meetings/create/complete",
         params: {
@@ -254,7 +274,11 @@ export default function LocationScreen() {
     } catch (error) {
       Alert.alert(
         "등록 실패",
-        error instanceof Error ? error.message : "모임 등록에 실패했어요.",
+        isAxiosError(error)
+          ? toApiError(error).message
+          : error instanceof Error
+            ? error.message
+            : "모임 등록에 실패했어요.",
       );
     } finally {
       setIsSubmitting(false);

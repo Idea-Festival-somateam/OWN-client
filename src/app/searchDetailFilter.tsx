@@ -137,7 +137,7 @@ export default function SearchDetailFilter() {
           <Text style={styles.sectionTitle}>활동 지역</Text>
 
           <Pressable style={styles.regionButton}>
-            <Text style={styles.regionText}>광주 서구 치평동</Text>
+            <Text style={styles.regionText}>광주 전체</Text>
             <Text style={styles.regionArrow}>▾</Text>
           </Pressable>
 

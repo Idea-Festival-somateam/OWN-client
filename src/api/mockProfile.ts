@@ -40,7 +40,7 @@ export const mockProfile = {
       sports: [],
       gender: null,
       ageGroup: null,
-      preferredDays: [],
+
       preferredTimes: [],
       genderPublic: true,
       agePublic: true,

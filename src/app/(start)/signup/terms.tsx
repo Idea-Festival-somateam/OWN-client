@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { getTerms, signup } from "@/api/auth";
-import { toApiError } from "@/api/client";
+import { USE_MOCK, toApiError } from "@/api/client";
 import { Button } from "@/components/Button";
 import { Screen } from "@/components/Screen";
 import { colors } from "@/constants/theme";
@@ -18,11 +18,16 @@ export default function TermsStep() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const { nickname, password: savedPassword } = useSignupDraft();
-  const terms = useQuery({ queryKey: ["terms"], queryFn: getTerms });
+  const terms = useQuery({
+    queryKey: ["terms"],
+    queryFn: getTerms,
+    enabled: USE_MOCK,
+  });
   const list = terms.data ?? [];
   const ok =
-    list.length > 0 &&
-    list.every((t) => !t.required || agreed.includes(t.termsCode));
+    !USE_MOCK ||
+    (list.length > 0 &&
+      list.every((t) => !t.required || agreed.includes(t.termsCode)));
 
   if (!done && (!nickname || !savedPassword))
     return <Redirect href="/signup" />;
@@ -64,7 +69,7 @@ export default function TermsStep() {
     <Screen
       back
       step="4 / 4"
-      title="약관에 동의해 주세요"
+      title={USE_MOCK ? "약관에 동의해 주세요" : "가입 정보를 확인해 주세요"}
       footer={
         <Button
           label="가입 완료"
@@ -75,6 +80,7 @@ export default function TermsStep() {
       }
     >
       <View>
+        {!USE_MOCK && <Text>{nickname} 님으로 가입할까요?</Text>}
         {list.map((t) => {
           const checked = agreed.includes(t.termsCode);
           return (

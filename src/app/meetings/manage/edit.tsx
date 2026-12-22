@@ -1,8 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { toApiError } from "@/api/client";
 import {
-    getMeetingDetail,
-    updateMeeting,
-    updateMeetingSchedule,
+  getMeetingDetail,
+  updateMeeting,
+  updateMeetingSchedule,
 } from "@/api/meetings";
 
 import type { PostDetail, Region } from "@/types/meeting";
@@ -14,15 +15,15 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 
 import {
-    ActivityIndicator,
-    Alert,
-    Modal,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -41,6 +42,7 @@ const REGION_OPTIONS: {
 ];
 
 export default function MeetingEditScreen() {
+  const cache = useQueryClient();
   const router = useRouter();
 
   const { postId } = useLocalSearchParams<{
@@ -285,19 +287,37 @@ export default function MeetingEditScreen() {
         const oldDeadline = new Date(meeting.deadlineAt);
 
         const deadlineAt =
+          !meeting.deadlineCustom ||
           Number.isNaN(oldDeadline.getTime()) ||
           oldDeadline <= new Date() ||
           oldDeadline > start
             ? null
             : meeting.deadlineAt;
 
-        await updateMeetingSchedule(meeting.postId, {
+        const schedule = {
           startAt: start.toISOString(),
           endAt: end.toISOString(),
           deadlineAt,
           region,
           place: place.trim(),
-        });
+        };
+        try {
+          await updateMeetingSchedule(meeting.postId, schedule);
+        } catch (e) {
+          if (toApiError(e).code !== "REOPEN_DECISION_REQUIRED") throw e;
+          const reopen = await new Promise<boolean>((resolve) =>
+            Alert.alert(
+              "모집을 다시 열까요?",
+              "변경한 일정으로 모집을 재개할 수 있어요.",
+              [
+                { text: "마감 유지", onPress: () => resolve(false) },
+                { text: "다시 모집", onPress: () => resolve(true) },
+              ],
+              { cancelable: false },
+            ),
+          );
+          await updateMeetingSchedule(meeting.postId, { ...schedule, reopen });
+        }
       }
 
       Alert.alert("수정 완료", "모임 정보가 수정되었습니다.", [
@@ -317,6 +337,10 @@ export default function MeetingEditScreen() {
     } catch (error) {
       Alert.alert("수정 실패", toApiError(error).message);
     } finally {
+      void cache.invalidateQueries({ queryKey: ["posts"] });
+      void cache.invalidateQueries({
+        queryKey: ["post", String(meeting.postId)],
+      });
       setSaving(false);
     }
   };

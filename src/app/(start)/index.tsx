@@ -16,7 +16,7 @@ export default function Welcome() {
   const [startedLoggedIn] = useState(() => useSession.getState().isLoggedIn);
 
   if (startedLoggedIn && key) {
-    return <Redirect href="/meetings/create/sport" />;
+    return <Redirect href="/home" />;
   }
 
   return (

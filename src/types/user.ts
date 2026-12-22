@@ -9,9 +9,21 @@ export type Sport =
   | "SOCCER"
   | "HIKING"
   | "FITNESS"
-  | "TABLE_TENNIS";
+  | "TABLE_TENNIS"
+  | "FUTSAL"
+  | "BASEBALL"
+  | "VOLLEYBALL"
+  | "TENNIS"
+  | "BOWLING"
+  | "SWIMMING"
+  | "CLIMBING"
+  | "OTHER";
 
-export type SportLevel = { sport: Sport; level: Level };
+export type SportLevel = {
+  sport: Sport;
+  sportOther?: string | null;
+  level: Level;
+};
 
 export type Tokens = { accessToken: string; refreshToken: string };
 
@@ -54,8 +66,7 @@ export type UserPublic = {
 };
 
 export type MyProfile = UserPublic & {
-  preferredDays: DayOfWeek[];
-  preferredTimes: TimeSlot[];
+  preferredTimes: `${"WEEKDAY" | "WEEKEND"}_${TimeSlot}`[];
   genderPublic: boolean;
   agePublic: boolean;
 };
@@ -66,7 +77,6 @@ export type ProfileUpdate = Pick<
   | "bio"
   | "regions"
   | "sports"
-  | "preferredDays"
   | "preferredTimes"
   | "genderPublic"
   | "agePublic"

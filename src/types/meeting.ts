@@ -174,7 +174,7 @@ export interface JoinPostResponse {
   participationId: number;
   status: "CONFIRMED";
   post: ParticipationPost;
-  chatRoomId: number;
+  chatRoomId: number | null;
 }
 
 // 참가 취소 응답

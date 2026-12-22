@@ -42,6 +42,7 @@ export default function DetailInfoScreen() {
   const [description, setDescription] = useState("");
 
   // 선택한 사진
+  const [mime, setMime] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
 
   // 모집 인원 숫자만 입력
@@ -59,7 +60,23 @@ export default function DetailInfoScreen() {
       });
 
       if (!result.canceled && result.assets.length > 0) {
-        setPhoto(result.assets[0].uri);
+        const asset = result.assets[0];
+        const type =
+          asset.mimeType ||
+          (/\.png$/i.test(asset.uri)
+            ? "image/png"
+            : /\.jpe?g$/i.test(asset.uri)
+              ? "image/jpeg"
+              : "");
+        if (
+          !["image/jpeg", "image/png"].includes(type) ||
+          (asset.fileSize ?? 0) > 5 * 1024 * 1024
+        ) {
+          Alert.alert("5MB 이하의 JPG 또는 PNG 사진을 선택해 주세요.");
+          return;
+        }
+        setMime(type);
+        setPhoto(asset.uri);
       }
     } catch {
       Alert.alert("사진을 불러오지 못했어요", "잠시 후 다시 시도해 주세요.");
@@ -75,7 +92,9 @@ export default function DetailInfoScreen() {
   const isValid =
     capacity.trim() !== "" &&
     Number.isSafeInteger(Number(capacity)) &&
-    Number(capacity) >= 2;
+    Number(capacity) >= 2 &&
+    Number(capacity) <= 50 &&
+    !!description.trim();
 
   // 다음 버튼
   const handleNext = () => {
@@ -88,6 +107,7 @@ export default function DetailInfoScreen() {
         capacity: String(capacity),
         level: level,
         description: description.trim(),
+        mime,
         photo: photo ?? "",
       },
     });
@@ -173,12 +193,13 @@ export default function DetailInfoScreen() {
 
         {/* 상세 설명 */}
         <View style={styles.descriptionSection}>
-          <Text style={styles.label}>상세 설명 (선택)</Text>
+          <Text style={styles.label}>상세 설명 (필수)</Text>
 
           <TextInput
             style={styles.descriptionInput}
             placeholder={"함께할 모임에 대해 자유롭게 작성해 주세요."}
             placeholderTextColor="#777777"
+            maxLength={1000}
             value={description}
             onChangeText={setDescription}
             multiline

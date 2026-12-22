@@ -1,5 +1,13 @@
+import { usePosts } from "@/api/usePosts";
 import React from "react";
-import { View, Text, Pressable, StyleSheet, StatusBar } from "react-native";
+import {
+  ScrollView,
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  StatusBar,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -7,6 +15,7 @@ export default function Following() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  const { feed, filteredMeetings } = usePosts("", "전체", {}, true);
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
@@ -19,24 +28,41 @@ export default function Following() {
         <Text style={styles.title}>팔로잉 메이트의 모임</Text>
       </View>
 
-      <View style={styles.content}>
-        <View style={styles.card}>
-          <View style={styles.profile}>
-            <Text style={styles.emoji}>🏀</Text>
-          </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        {filteredMeetings.map((m) => (
+          <Pressable
+            key={m.id}
+            onPress={() => router.push(`/meetings/${m.id}` as any)}
+          >
+            <View style={styles.card}>
+              <View style={styles.profile}>
+                <Text style={styles.emoji}>{m.author.charAt(0)}</Text>
+              </View>
 
-          <View style={styles.info}>
-            <Text style={styles.name}>민지 님이 만든 모임</Text>
-            <Text style={styles.description}>
-              금요일 저녁 배드민턴 · 2자리 남음
-            </Text>
+              <View style={styles.info}>
+                <Text style={styles.name}>{m.author} 님이 만든 모임</Text>
+                <Text style={styles.description}>
+                  {m.title} · {m.remaining}
+                </Text>
+              </View>
+            </View>
+          </Pressable>
+        ))}
+        {feed.isFetching && <Text>불러오는 중이에요.</Text>}
+        {feed.isError && (
+          <Text onPress={() => feed.refetch()}>조회 실패 · 다시 시도</Text>
+        )}
+        {feed.hasNextPage && (
+          <Text disabled={feed.isFetching} onPress={() => feed.fetchNextPage()}>
+            더 보기
+          </Text>
+        )}
+        {feed.isSuccess && !filteredMeetings.length && (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>새로운 모임을 기다리고 있어요.</Text>
           </View>
-        </View>
-
-        <View style={styles.empty}>
-          <Text style={styles.emptyText}>새로운 모임을 기다리고 있어요.</Text>
-        </View>
-      </View>
+        )}
+      </ScrollView>
     </View>
   );
 }

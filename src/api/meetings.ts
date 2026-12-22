@@ -1,4 +1,4 @@
-import { api as meetingApi, USE_MOCK } from "@/api/client";
+import { ApiError, api as meetingApi, USE_MOCK } from "@/api/client";
 import { mockMeetings } from "@/api/mockMeetings";
 
 import type {
@@ -157,7 +157,17 @@ export const joinMeeting = async (
     throw new Error("참가 신청 Mock API는 아직 구현되지 않았습니다.");
   }
 
-  const response = await meetingApi.post(`/v1/posts/${postId}/participations`);
+  const response = await meetingApi.post<JoinPostResponse>(
+    `/v1/posts/${postId}/participations`,
+  );
+  if (
+    response.data?.status !== "CONFIRMED" ||
+    response.data.post?.postId !== postId
+  )
+    throw new ApiError(
+      "JOIN_UNKNOWN",
+      "내 모임에서 참가 결과를 확인해 주세요.",
+    );
 
   return response.data;
 };
@@ -193,7 +203,7 @@ export const uploadMeetingImage = async (file: {
     uri: file.uri,
     name: file.name,
     type: file.type,
-  } as any);
+  } as unknown as Blob);
 
   const response = await meetingApi.post("/v1/posts/images", formData, {
     headers: {

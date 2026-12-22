@@ -112,24 +112,13 @@ export default function SportSelectionScreen() {
   }, []);
 
   // 서버 데이터와 화면 운동 종목 연결
-  const displaySports = SPORT_ITEMS.map((item) => {
-    const matched = sports.find((sport) =>
-      item.aliases.some(
-        (alias) =>
-          alias.toUpperCase() === sport.code.toUpperCase() ||
-          alias.toUpperCase() === sport.name.toUpperCase(),
-      ),
-    );
-
-    if (!matched) return null;
-
-    return {
-      ...matched,
-      name: item.name,
-      image: item.image,
-    };
-  }).filter((item) => item !== null);
-
+  const displaySports = sports.map((sport) => ({
+    ...sport,
+    image:
+      SPORT_ITEMS.find(
+        (item) => item.aliases.includes(sport.code) || item.name === sport.name,
+      )?.image ?? SPORT_ITEMS[SPORT_ITEMS.length - 1].image,
+  }));
   // 검색 결과
   const filteredSports = displaySports.filter((sport) =>
     sport.name.toLowerCase().includes(search.trim().toLowerCase()),
@@ -183,14 +172,9 @@ export default function SportSelectionScreen() {
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* 뒤로 가기 */}
       <Pressable
         style={styles.backButton}
-        onPress={() =>
-          router.canGoBack() ? router.back() : router.replace("/")
-        }
-        accessibilityRole="button"
-        accessibilityLabel="뒤로 가기"
+        onPress={() => router.replace("/home")}
       >
         <Ionicons name="chevron-back" size={25} color="#171717" />
       </Pressable>
@@ -320,7 +304,7 @@ export default function SportSelectionScreen() {
         )}
 
         <Text style={styles.guideText}>
-          목록에 없는 운동은 '기타'를 선택해 주세요.
+          목록에 없는 운동은 ‘기타’를 선택해 주세요.
         </Text>
       </ScrollView>
 
@@ -352,7 +336,7 @@ const styles = StyleSheet.create({
   backButton: {
     width: 44,
     height: 44,
-    marginLeft: 16,
+    marginLeft: 10,
     justifyContent: "center",
     alignItems: "center",
   },

@@ -1,13 +1,20 @@
+import { useSportOptions } from "@/api/usePosts";
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 
-import { GENDERS, LEVELS, REGIONS, SPORTS } from "@/constants/options";
+import { GENDERS, LEVELS, REGIONS } from "@/constants/options";
 import { colors } from "@/constants/theme";
 import type { UserPublic } from "@/types/user";
 
 export function Avatar({ name, uri }: { name: string; uri: string | null }) {
   if (uri) {
-    return <Image source={{ uri }} style={styles.avatar} accessibilityLabel={`${name} 사진`} />;
+    return (
+      <Image
+        source={{ uri }}
+        style={styles.avatar}
+        accessibilityLabel={`${name} 사진`}
+      />
+    );
   }
   return (
     <View style={[styles.avatar, styles.initialBox]}>
@@ -17,7 +24,10 @@ export function Avatar({ name, uri }: { name: string; uri: string | null }) {
 }
 
 export function ProfileView({ user }: { user: UserPublic }) {
-  const regions = user.regions.map((code) => REGIONS.find((r) => r.code === code)?.label);
+  const { options: SPORTS } = useSportOptions();
+  const regions = user.regions.map(
+    (code) => REGIONS.find((r) => r.code === code)?.label,
+  );
   const about = [
     regions.length ? `광주 ${regions.join("·")}` : null,
     GENDERS.find((g) => g.code === user.gender)?.label,
@@ -38,13 +48,17 @@ export function ProfileView({ user }: { user: UserPublic }) {
       {!!user.bio && <Text style={styles.bio}>{user.bio}</Text>}
       <View style={styles.section}>
         <Text style={styles.heading}>좋아하는 운동</Text>
-        {user.sports.length === 0 && <Text style={styles.sub}>아직 고른 운동이 없어요.</Text>}
+        {user.sports.length === 0 && (
+          <Text style={styles.sub}>아직 고른 운동이 없어요.</Text>
+        )}
         <View style={styles.row}>
-          {user.sports.map(({ sport, level }) => (
+          {user.sports.map(({ sport, level, sportOther }) => (
             <View key={sport} style={styles.tag}>
               <Text style={styles.tagLabel}>
-                {SPORTS.find((s) => s.code === sport)?.label} ·{" "}
-                {LEVELS.find((l) => l.code === level)?.label}
+                {sportOther ||
+                  SPORTS.find((s) => s.code === sport)?.label ||
+                  sport}{" "}
+                · {LEVELS.find((l) => l.code === level)?.label}
               </Text>
             </View>
           ))}

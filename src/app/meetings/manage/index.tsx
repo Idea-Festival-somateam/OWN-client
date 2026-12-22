@@ -5,7 +5,7 @@ import type { PageResponse, PostSummary, Region } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -280,11 +280,17 @@ export default function MyMeetingsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const revision = useRef(0);
+  const reload = () => {
+    revision.current += 1;
+    setReloadKey(revision.current);
+  };
 
   // 탭 변경 또는 화면 복귀 시 데이터 다시 조회
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      const isCurrent = () => active && revision.current === reloadKey;
 
       const loadMeetings = async () => {
         setLoading(true);
@@ -294,15 +300,15 @@ export default function MyMeetingsScreen() {
         try {
           const data = await fetchMeetings(activeTab);
 
-          if (active) {
+          if (isCurrent()) {
             setMeetings(data);
           }
         } catch (error) {
-          if (active) {
+          if (isCurrent()) {
             setError(toApiError(error).message);
           }
         } finally {
-          if (active) {
+          if (isCurrent()) {
             setLoading(false);
           }
         }
@@ -317,14 +323,14 @@ export default function MyMeetingsScreen() {
   );
 
   const handleRefresh = () => {
-    setReloadKey((prev) => prev + 1);
+    reload();
   };
 
   const handleMeetingPress = (meeting: Meeting) => {
     router.push({
       pathname: meeting.isCreated
-        ? "/meetings/manage/my-detail"
-        : "/meetings/manage/detail",
+        ? "/meetings/manage/detail"
+        : "/meetings/manage/my-detail",
       params: {
         postId: String(meeting.id),
         title: meeting.title,
