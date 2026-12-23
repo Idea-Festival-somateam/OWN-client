@@ -8,7 +8,6 @@ import {
   StatusBar,
   ScrollView,
   Keyboard,
-  Modal,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -51,7 +50,6 @@ export default function Home() {
 
   const [searchText, setSearchText] = useState("");
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const [showLoginModal, setShowLoginModal] = useState(false);
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener("keyboardDidShow", () => {
@@ -91,16 +89,15 @@ export default function Home() {
     } else if (page === "map") {
       router.push("/map");
     } else {
-      setShowLoginModal(true);
+      // 채팅·프로필은 로그인 안내를 거쳐, 로그인하면 누른 탭으로 간다.
+      router.push({
+        pathname: "/login-required",
+        params: { returnTo: `/${page}` },
+      } as any);
     }
   };
 
   const [selectedCategory, setSelectedCategory] = useState("전체");
-  // 로그인 페이지 이동
-  const handleLogin = () => {
-    setShowLoginModal(false);
-    router.push("/login" as any);
-  };
 
   const sports = useSports().data ?? [];
   const categories = ["전체", ...sports.map((sport) => sport.name)];
@@ -309,41 +306,6 @@ export default function Home() {
         </View>
       )}
 
-      {/* 로그인 안내 모달 */}
-      <Modal
-        visible={showLoginModal}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={() => setShowLoginModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            {/* 닫기 버튼 */}
-            <Pressable
-              style={styles.closeButton}
-              onPress={() => setShowLoginModal(false)}
-              hitSlop={10}
-            >
-              <Text style={styles.closeButtonText}>×</Text>
-            </Pressable>
-
-            {/* 안내 문구 */}
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>로그인이 필요해요</Text>
-
-              <Text style={styles.modalDescription}>
-                로그인 후 이용할 수 있어요.
-              </Text>
-
-              {/* 로그인 버튼 */}
-              <Pressable style={styles.loginButton} onPress={handleLogin}>
-                <Text style={styles.loginButtonText}>로그인 하기</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -590,68 +552,4 @@ const styles = StyleSheet.create({
   },
 
   // 로그인 모달
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 32,
-  },
-
-  modalContainer: {
-    width: "100%",
-    backgroundColor: COLORS.white,
-    borderRadius: 22,
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 25,
-  },
-
-  closeButton: {
-    alignSelf: "flex-end",
-    width: 30,
-    height: 30,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  closeButtonText: {
-    fontSize: 29,
-    lineHeight: 30,
-    color: COLORS.subText,
-    fontWeight: "300",
-  },
-
-  modalContent: {
-    alignItems: "center",
-    paddingTop: 8,
-  },
-
-  modalTitle: {
-    fontSize: 19,
-    fontWeight: "800",
-    color: COLORS.black,
-  },
-
-  modalDescription: {
-    fontSize: 13,
-    color: COLORS.text,
-    marginTop: 10,
-    marginBottom: 25,
-  },
-
-  loginButton: {
-    width: "100%",
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: COLORS.black,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  loginButtonText: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: "700",
-  },
 });
