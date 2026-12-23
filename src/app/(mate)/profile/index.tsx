@@ -11,6 +11,7 @@ import {
 
 import { toApiError } from "@/api/client";
 import type { FollowType } from "@/api/follows";
+import { getMyParticipations, getMyPosts } from "@/api/meetings";
 import { getMyProfile } from "@/api/profile";
 import { Button } from "@/components/Button";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
@@ -22,12 +23,28 @@ import { useSession } from "@/stores/session";
 const openFollows = (type: FollowType) =>
   router.push({ pathname: "/profile/follows", params: { type } });
 
+// 지금까지 함께한 모임 수: 참가해서 끝난 모임 + 내가 만들어서 끝난 모임.
+// 서버가 전체 개수(totalElements)를 주므로 목록은 한 개만 받는다.
+const getMeetingCount = async () => {
+  const [joined, hosted] = await Promise.all([
+    getMyParticipations({ scope: "PAST", size: 1 }),
+    getMyPosts({ status: "ENDED", size: 1 }),
+  ]);
+  return joined.totalElements + hosted.totalElements;
+};
+
 export default function MyProfileScreen() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
   const signOut = useSession((s) => s.signOut);
   const me = useQuery({
     queryKey: ["me"],
     queryFn: getMyProfile,
+    enabled: isLoggedIn,
+  });
+
+  const meetingCount = useQuery({
+    queryKey: ["me", "meetingCount"],
+    queryFn: getMeetingCount,
     enabled: isLoggedIn,
   });
 
@@ -73,7 +90,7 @@ export default function MyProfileScreen() {
         <ProfileView
           user={me.data}
           stats={[
-            { label: "모임", value: me.data.meetingCount ?? 0 },
+            { label: "모임", value: meetingCount.data ?? 0 },
             {
               label: "팔로워",
               value: me.data.followerCount ?? 0,
