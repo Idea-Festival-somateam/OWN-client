@@ -196,7 +196,10 @@ export default function DetailInfoScreen() {
                   accessibilityLabel="사진 변경"
                   accessibilityRole="button"
                 >
-                  <Image source={{ uri: photo.uri }} style={styles.previewImage} />
+                  <Image
+                    source={{ uri: photo.uri }}
+                    style={styles.previewImage}
+                  />
                 </Pressable>
 
                 <Pressable

@@ -24,7 +24,7 @@ export async function isNicknameAvailable(nickname: string): Promise<boolean> {
   return data.available;
 }
 
-// 서버에서 약관이 없어졌다. 서버는 agreements를 받아도 무시하므로 빈 배열로 보낸다.
+// 서버 가입 요청에는 닉네임과 비밀번호만 보낸다.
 // 가짜 서버만 예전처럼 필수 약관 동의를 확인해서, 그 모양으로 채워 보낸다.
 export async function signup(
   body: Pick<SignupRequest, "nickname" | "password">,
@@ -41,8 +41,8 @@ export async function signup(
     });
   }
   const { data } = await api.post<AuthResponse>("/v1/auth/signup", {
-    ...body,
-    agreements: [],
+    nickname: body.nickname,
+    password: body.password,
   });
   return data;
 }

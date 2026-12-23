@@ -1,3 +1,4 @@
+import { useSportOptions } from "@/api/usePosts";
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -8,13 +9,14 @@ import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { SportIcon } from "@/components/icons";
 import { Screen } from "@/components/Screen";
-import { LEVELS, SPORTS } from "@/constants/options";
+import { LEVELS } from "@/constants/options";
 import { colors } from "@/constants/theme";
 import { useSession } from "@/stores/session";
 import type { Level, Sport } from "@/types/user";
 
 export default function Sports() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
+  const { options: SPORTS, isError } = useSportOptions();
   const [levels, setLevels] = useState<Partial<Record<Sport, Level | null>>>(
     {},
   );
@@ -24,7 +26,10 @@ export default function Sports() {
   if (!isLoggedIn) return <Redirect href="/" />;
 
   const selected = SPORTS.filter((s) => s.code in levels);
-  const complete = selected.length > 0 && selected.every((s) => levels[s.code]);
+  const complete =
+    selected.length > 0 &&
+    selected.length <= 5 &&
+    selected.every((s) => levels[s.code]);
   const next = () => router.push("/onboarding/regions");
 
   const toggle = (code: Sport) =>
@@ -54,7 +59,7 @@ export default function Sports() {
   return (
     <Screen
       title="어떤 운동이 좋아요?"
-      description="관심 운동과 수준을 선택해요. 나중에 바꿀 수 있어요."
+      description="관심 운동을 최대 5개 선택하고 수준을 정해요. 나중에 바꿀 수 있어요."
       footer={
         <>
           {!!error && <Text style={styles.error}>{error}</Text>}
@@ -69,6 +74,7 @@ export default function Sports() {
       }
     >
       <View style={styles.grid}>
+        {isError && <Text>운동 종목 조회에 실패했어요.</Text>}
         {SPORTS.map((s) => {
           const on = s.code in levels;
           return (

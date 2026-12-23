@@ -1,5 +1,13 @@
+import { useSports } from "@/api/usePosts";
 import React, { useState } from "react";
-import { View, Text, Pressable, StyleSheet, StatusBar } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  ScrollView,
+  StatusBar,
+} from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Svg, Path } from "react-native-svg";
@@ -15,11 +23,23 @@ const COLORS = {
   border: "#EAECEF",
 };
 
-const sports = ["전체", "러닝", "농구", "배드민턴", "자전거", "축구", "테니스"];
+const fallbackSports = [
+  "전체",
+  "러닝",
+  "농구",
+  "배드민턴",
+  "자전거",
+  "축구",
+  "테니스",
+];
 const dates = ["전체", "오늘", "이번 주", "주말"];
 const statuses = ["모집 중", "모두"];
 
 export default function SearchFilter() {
+  const options = useSports().data;
+  const sports = options?.length
+    ? ["전체", ...options.map((item) => item.name)]
+    : fallbackSports;
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -113,8 +133,8 @@ export default function SearchFilter() {
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
 
-      <View
-        style={[
+      <ScrollView
+        contentContainerStyle={[
           styles.content,
           {
             paddingTop: insets.top + 6,
@@ -180,7 +200,7 @@ export default function SearchFilter() {
             <Text style={styles.moreArrow}>›</Text>
           </Pressable>
         </View>
-      </View>
+      </ScrollView>
 
       <View
         style={[
@@ -202,7 +222,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 32,
   },
   topRow: {

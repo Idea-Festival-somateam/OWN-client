@@ -1,3 +1,6 @@
+import { useClock } from "@/api/useClock";
+import { useSession } from "@/stores/session";
+import { useSports } from "@/api/usePosts";
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -6,6 +9,7 @@ import {
   Pressable,
   FlatList,
   StyleSheet,
+  ScrollView,
   StatusBar,
   Keyboard,
   TouchableWithoutFeedback,
@@ -31,7 +35,6 @@ import {
   formatStart,
   levelCodeOf,
   membersLabel,
-  postDetailHref,
   sportCodeOf,
   sportLabel,
 } from "@/utils/post";
@@ -45,7 +48,7 @@ const COLORS = {
   border: "#EAECEF",
 };
 
-const categories = ["전체", "러닝", "농구", "배드민턴"];
+const fallbackSports = ["전체", "러닝", "농구", "배드민턴"];
 
 const SORTS = {
   최신순: "LATEST",
@@ -53,6 +56,11 @@ const SORTS = {
 } as const;
 
 export default function Explore() {
+  const options = useSports().data;
+  const categories = options?.length
+    ? ["전체", ...options.map((item) => item.name)]
+    : fallbackSports;
+  const loggedIn = useSession((s) => s.isLoggedIn);
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -66,18 +74,14 @@ export default function Explore() {
     search?: string;
   }>();
 
-  const [selectedCategory, setSelectedCategory] = useState(
-    params.category || "전체",
-  );
-  const [selectedDate, setSelectedDate] = useState(params.date || "전체");
-  const [selectedStatus, setSelectedStatus] = useState(
-    params.status || "모집 중",
-  );
-  const [selectedLevel, setSelectedLevel] = useState(params.level || "누구나");
-  const [selectedSort, setSelectedSort] = useState(params.sort || "최신순");
-  const [selectedRegion, setSelectedRegion] = useState(params.region || "");
+  const selectedCategory = params.category || "전체";
+  const selectedDate = params.date || "전체";
+  const selectedStatus = params.status || "모집 중";
+  const selectedLevel = params.level || "누구나";
+  const selectedSort = params.sort || "최신순";
+  const selectedRegion = params.region || "";
   const { labelOf } = useRegions();
-  const [searchText, setSearchText] = useState(params.search || "");
+  const searchText = params.search || "";
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -94,24 +98,6 @@ export default function Explore() {
     };
   }, []);
 
-  useEffect(() => {
-    if (params.category) setSelectedCategory(params.category);
-    if (params.date) setSelectedDate(params.date);
-    if (params.status) setSelectedStatus(params.status);
-    if (params.level) setSelectedLevel(params.level);
-    if (params.sort) setSelectedSort(params.sort);
-    if (params.region !== undefined) setSelectedRegion(params.region);
-    if (params.search !== undefined) setSearchText(params.search);
-  }, [
-    params.category,
-    params.date,
-    params.status,
-    params.level,
-    params.sort,
-    params.region,
-    params.search,
-  ]);
-
   // 글자를 칠 때마다 부르지 않고, 잠깐 멈췄을 때 한 번만 검색한다.
   const [query, setQuery] = useState(searchText.trim());
   useEffect(() => {
@@ -119,14 +105,17 @@ export default function Explore() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
+  const now = useClock();
   const meetings = usePosts({
     q: query || undefined,
-    sport: sportCodeOf(selectedCategory),
+    sport:
+      options?.find((item) => item.name === selectedCategory)?.code ??
+      sportCodeOf(selectedCategory),
     region: selectedRegion || undefined,
     level: levelCodeOf(selectedLevel),
     status: selectedStatus === "모두" ? "ALL" : "OPEN",
     sort: SORTS[selectedSort as keyof typeof SORTS] ?? "LATEST",
-    ...dateRange(selectedDate),
+    ...dateRange(selectedDate, now),
   });
 
   const openConditions = () => {
@@ -148,10 +137,11 @@ export default function Explore() {
 
   const handleMeetingPress = (postId: number) => {
     Keyboard.dismiss();
-    router.push(postDetailHref(postId));
+    router.push(`${loggedIn ? "" : "/unUser"}/meetings/${postId}` as const);
   };
 
   const navigate = (page: string) => {
+    if (!loggedIn && page === "home") return router.replace("/unUser/home");
     Keyboard.dismiss();
 
     if (page === "explore") {
@@ -180,7 +170,7 @@ export default function Explore() {
               placeholder="운동명, 모임 이름 검색"
               placeholderTextColor="#A2A8B1"
               value={searchText}
-              onChangeText={setSearchText}
+              onChangeText={(search) => router.setParams({ search })}
               keyboardType="default"
               autoCapitalize="none"
               autoCorrect={false}
@@ -189,7 +179,11 @@ export default function Explore() {
             />
           </View>
 
-          <View style={styles.categoryRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryRow}
+          >
             {categories.map((category) => {
               const selected = selectedCategory === category;
 
@@ -198,7 +192,7 @@ export default function Explore() {
                   key={category}
                   onPress={() => {
                     Keyboard.dismiss();
-                    setSelectedCategory(category);
+                    router.setParams({ category });
                   }}
                   style={[
                     styles.categoryButton,
@@ -216,7 +210,7 @@ export default function Explore() {
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
 
           <View style={styles.filterRow}>
             <Pressable style={styles.locationButton} onPress={openConditions}>
@@ -235,9 +229,7 @@ export default function Explore() {
         </View>
 
         <View style={styles.listHeader}>
-          <Text style={styles.listTitle}>
-            모임 {meetings.total}개
-          </Text>
+          <Text style={styles.listTitle}>모임 {meetings.total}개</Text>
         </View>
 
         {meetings.posts.length > 0 ? (

@@ -14,7 +14,6 @@ import type { ChatMessage } from "@/types/chat";
 
 // 서버 이벤트 payload의 정확한 모양은 own-docs contracts/api/06-chat.md로 확인해야 한다.
 // 여기서는 { message } 또는 message 자체, { messageId }, { userId, lastReadMessageId }로 가정한다.
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
  * 채팅방 화면에서 실시간으로 받은 이벤트를 메시지 목록에 반영하고,

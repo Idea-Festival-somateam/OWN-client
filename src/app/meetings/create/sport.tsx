@@ -1,12 +1,15 @@
-import { getSports } from "@/api/meetings";
 import { useMeetingPhoto } from "@/stores/meetingPhoto";
+import { getSports } from "@/api/meetings";
 import type { SportOption } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useRouter, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
+
 import {
+  ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,27 +17,60 @@ import {
   TextInput,
   View,
 } from "react-native";
+
 import { SafeAreaView } from "react-native-safe-area-context";
+
+// 운동 종목 및 PNG 이미지
+const SPORT_ITEMS = [
+  {
+    name: "러닝",
+    aliases: ["RUNNING", "러닝"],
+    image: require("../../../../assets/images/sports/running.png"),
+  },
+  {
+    name: "농구",
+    aliases: ["BASKETBALL", "농구"],
+    image: require("../../../../assets/images/sports/basketball.png"),
+  },
+  {
+    name: "배드민턴",
+    aliases: ["BADMINTON", "배드민턴"],
+    image: require("../../../../assets/images/sports/badminton.png"),
+  },
+  {
+    name: "축구",
+    aliases: ["SOCCER", "축구"],
+    image: require("../../../../assets/images/sports/soccer.png"),
+  },
+  {
+    name: "테니스",
+    aliases: ["TENNIS", "테니스"],
+    image: require("../../../../assets/images/sports/tennis.png"),
+  },
+  {
+    name: "탁구",
+    aliases: ["TABLE_TENNIS", "탁구"],
+    image: require("../../../../assets/images/sports/table-tennis.png"),
+  },
+  {
+    name: "헬스",
+    aliases: ["FITNESS", "헬스"],
+    image: require("../../../../assets/images/sports/fitness.png"),
+  },
+  {
+    name: "등산",
+    aliases: ["HIKING", "등산"],
+    image: require("../../../../assets/images/sports/hiking.png"),
+  },
+  {
+    name: "기타",
+    aliases: ["OTHER", "기타"],
+    image: require("../../../../assets/images/sports/other.png"),
+  },
+];
 
 export default function SportSelectionScreen() {
   const router = useRouter();
-
-  // 검색어 관리
-  const [search, setSearch] = useState("");
-
-  // 서버에서 받아온 운동 종목
-  const [sports, setSports] = useState<SportOption[]>([]);
-
-  // 선택한 운동 종목
-  const [selectedSport, setSelectedSport] = useState<SportOption | null>(null);
-
-  // '기타'를 골랐을 때 직접 적는 종목 이름 (2~20자)
-  const [sportOther, setSportOther] = useState("");
-  const isOther = selectedSport?.code === "OTHER";
-  const isValid =
-    !!selectedSport && (!isOther || sportOther.trim().length >= 2);
-
-  // 기본 정보에서 "다른 운동 선택"으로 왔으면 1이다. 고른 뒤 적던 화면으로 돌아간다
   const { change } = useLocalSearchParams<{ change?: string }>();
 
   // 새로 만들기를 시작할 때 지난번에 고른 사진을 비운다
@@ -42,6 +78,12 @@ export default function SportSelectionScreen() {
   useEffect(() => {
     if (!change) setPhoto(null);
   }, [change, setPhoto]);
+
+  const [search, setSearch] = useState("");
+  const [sports, setSports] = useState<SportOption[]>([]);
+  const [selectedSport, setSelectedSport] = useState<SportOption | null>(null);
+  const [sportOther, setSportOther] = useState("");
+  const [loading, setLoading] = useState(true);
 
   // 운동 종목 조회
   useEffect(() => {
@@ -63,6 +105,10 @@ export default function SportSelectionScreen() {
             "운동 종목을 불러오지 못했어요. 다시 시도해 주세요.",
           );
         }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
       }
     };
 
@@ -73,14 +119,47 @@ export default function SportSelectionScreen() {
     };
   }, []);
 
+  // 서버 데이터와 화면 운동 종목 연결
+  const displaySports = sports.map((sport) => ({
+    ...sport,
+    image:
+      SPORT_ITEMS.find(
+        (item) => item.aliases.includes(sport.code) || item.name === sport.name,
+      )?.image ?? SPORT_ITEMS[SPORT_ITEMS.length - 1].image,
+  }));
   // 검색 결과
-  const filteredSports = sports.filter((sport) =>
+  const filteredSports = displaySports.filter((sport) =>
     sport.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
 
-  // 선택 완료 버튼 클릭
+  // 기타 여부
+  const isOther =
+    selectedSport?.code.toUpperCase() === "OTHER" ||
+    selectedSport?.name === "기타";
+
+  // 운동 종목 선택
+  const handleSportSelect = (sport: SportOption) => {
+    setSelectedSport(sport);
+
+    if (sport.code.toUpperCase() !== "OTHER" && sport.name !== "기타") {
+      setSportOther("");
+    }
+  };
+
+  // 선택 완료
   const handleComplete = () => {
-    if (!selectedSport || !isValid) return;
+    if (!selectedSport) {
+      Alert.alert("운동 종목 선택", "운동 종목을 선택해 주세요.");
+      return;
+    }
+
+    if (
+      isOther &&
+      (sportOther.trim().length < 2 || sportOther.trim().length > 20)
+    ) {
+      Alert.alert("운동 이름 확인", "운동 이름을 2~20자로 입력해 주세요.");
+      return;
+    }
 
     const basic = {
       pathname: "/meetings/create/basic",
@@ -96,132 +175,162 @@ export default function SportSelectionScreen() {
     else router.push(basic);
   };
 
+  const isDisabled =
+    !selectedSport ||
+    (isOther &&
+      (sportOther.trim().length < 2 || sportOther.trim().length > 20));
+
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* 뒤로 가기 버튼 */}
       <Pressable
         style={styles.backButton}
         onPress={() =>
-          router.canGoBack() ? router.back() : router.replace("/")
+          router.canGoBack() ? router.back() : router.replace("/home")
         }
-        accessibilityLabel="뒤로 가기"
-        accessibilityRole="button"
       >
-        <Ionicons name="chevron-back" size={24} color="#222222" />
+        <Ionicons name="chevron-back" size={25} color="#171717" />
       </Pressable>
 
       <ScrollView
         contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* 화면 제목 */}
+        {/* 제목 */}
         <Text style={styles.title}>운동 종목 선택</Text>
 
         <Text style={styles.description}>
           모임에서 함께할 운동을 하나 선택해 주세요.
         </Text>
 
-        {/* 운동 종목 검색창 */}
+        {/* 검색창 */}
         <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={20} color="#777777" />
+          <Ionicons name="search-outline" size={21} color="#888888" />
 
           <TextInput
             style={styles.searchInput}
             placeholder="운동 종목 검색"
-            placeholderTextColor="#777777"
+            placeholderTextColor="#999999"
             value={search}
             onChangeText={setSearch}
             autoCapitalize="none"
             autoCorrect={false}
-            keyboardType="default"
             returnKeyType="search"
-            accessibilityLabel="운동 종목 검색"
           />
 
-          {/* 검색어 삭제 버튼 */}
           {search.length > 0 && (
-            <Pressable
-              onPress={() => setSearch("")}
-              style={styles.clearButton}
-              accessibilityLabel="검색어 지우기"
-              accessibilityRole="button"
-            >
-              <Ionicons name="close-circle" size={20} color="#777777" />
+            <Pressable onPress={() => setSearch("")}>
+              <Ionicons name="close-circle" size={20} color="#999999" />
             </Pressable>
           )}
         </View>
 
         {/* 운동 종목 목록 */}
-        <View style={styles.sportGrid}>
-          {filteredSports.map((sport) => {
-            const isSelected = selectedSport?.code === sport.code;
+        {loading ? (
+          <ActivityIndicator
+            size="large"
+            color="#171717"
+            style={styles.loader}
+          />
+        ) : (
+          <View style={styles.grid}>
+            {filteredSports.map((sport) => {
+              const isSelected = selectedSport?.code === sport.code;
 
-            return (
-              <Pressable
-                key={sport.code}
-                accessibilityRole="button"
-                accessibilityState={{
-                  selected: isSelected,
-                }}
-                style={[styles.sportChip, isSelected && styles.selectedChip]}
-                onPress={() => setSelectedSport(sport)}
-              >
-                <Text
-                  style={[styles.sportText, isSelected && styles.selectedText]}
+              return (
+                <Pressable
+                  key={sport.code}
+                  style={[styles.sportCard, isSelected && styles.selectedCard]}
+                  onPress={() => handleSportSelect(sport)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
                 >
-                  {sport.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <Image
+                    source={sport.image}
+                    style={styles.sportImage}
+                    resizeMode="contain"
+                  />
 
-        {/* 검색 결과가 없는 경우 */}
-        {filteredSports.length === 0 && (
+                  <Text
+                    style={[
+                      styles.sportName,
+                      isSelected && styles.selectedText,
+                    ]}
+                  >
+                    {sport.name}
+                  </Text>
+
+                  {isSelected && (
+                    <View style={styles.checkIcon}>
+                      <Ionicons name="checkmark" size={15} color="#FFFFFF" />
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
+        {/* 검색 결과 없음 */}
+        {!loading && filteredSports.length === 0 && (
           <Text style={styles.emptyText}>
             {sports.length === 0
-              ? "운동 종목을 불러오는 중이거나 조회에 실패했어요."
+              ? "운동 종목을 불러오지 못했어요."
               : "검색 결과가 없습니다."}
           </Text>
         )}
 
-        {/* 기타 운동 입력 안내 */}
+        {/* 기타 운동 직접 입력 */}
+        {isOther && (
+          <View style={styles.otherInputContainer}>
+            <Text style={styles.otherTitle}>운동 이름</Text>
+
+            <TextInput
+              style={styles.otherInput}
+              placeholder="예: 복싱, 스쿼시, 필라테스"
+              placeholderTextColor="#999999"
+              value={sportOther}
+              onChangeText={setSportOther}
+              maxLength={20}
+              autoCorrect={false}
+            />
+
+            <View style={styles.characterCount}>
+              <Text style={styles.otherGuide}>
+                운동 이름은 2~20자로 입력해 주세요.
+              </Text>
+
+              <Text style={styles.countText}>{sportOther.length}/20자</Text>
+            </View>
+
+            <View style={styles.previewBox}>
+              <Text style={styles.previewGuide}>
+                모임 화면에 이렇게 표시돼요.
+              </Text>
+
+              <Text style={styles.previewText}>
+                운동 종목 · {sportOther.trim() || "운동 이름"}
+              </Text>
+            </View>
+          </View>
+        )}
+
         <Text style={styles.guideText}>
           목록에 없는 운동은 ‘기타’를 선택해 주세요.
         </Text>
-
-        {isOther && (
-          <TextInput
-            style={styles.otherInput}
-            placeholder="운동 이름을 2~20자로 적어 주세요"
-            placeholderTextColor="#777777"
-            value={sportOther}
-            onChangeText={setSportOther}
-            maxLength={20}
-            accessibilityLabel="기타 운동 이름"
-          />
-        )}
       </ScrollView>
 
-      {/* 하단 선택 완료 버튼 */}
+      {/* 하단 버튼 */}
       <View style={styles.footer}>
         <Pressable
-          disabled={!isValid}
-          accessibilityRole="button"
-          accessibilityState={{
-            disabled: !isValid,
-          }}
+          disabled={isDisabled}
           onPress={handleComplete}
-          style={[
-            styles.completeButton,
-            !isValid && styles.disabledButton,
-          ]}
+          style={[styles.completeButton, isDisabled && styles.disabledButton]}
         >
           <Text
-            style={[styles.completeText, !isValid && styles.disabledText]}
+            style={[styles.completeText, isDisabled && styles.disabledText]}
           >
             선택 완료
           </Text>
@@ -231,175 +340,214 @@ export default function SportSelectionScreen() {
   );
 }
 
-// 화면 스타일
+// 스타일
 const styles = StyleSheet.create({
-  // 전체 화면
   container: {
     flex: 1,
     backgroundColor: "#FFFFFF",
   },
 
-  // 뒤로 가기 버튼
   backButton: {
     width: 44,
     height: 44,
-    marginLeft: 16,
+    marginLeft: 10,
     justifyContent: "center",
     alignItems: "center",
   },
 
-  // 화면 내부 여백
   content: {
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    paddingBottom: 24,
+    paddingHorizontal: 23,
+    paddingTop: 20,
+    paddingBottom: 30,
   },
 
-  // 화면 제목
   title: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#222222",
-    marginBottom: 8,
+    fontSize: 29,
+    fontWeight: "800",
+    color: "#171717",
+    marginBottom: 12,
   },
 
-  // 제목 아래 설명
   description: {
-    marginTop: 8,
-    marginBottom: 14,
-    fontSize: 14,
-    lineHeight: 22,
-    color: "#9b9b9b",
+    fontSize: 15,
+    color: "#999999",
+    marginBottom: 32,
   },
 
-  // 검색창
   searchBox: {
+    height: 54,
+    borderWidth: 1,
+    borderColor: "#E5E5E5",
+    borderRadius: 15,
     flexDirection: "row",
     alignItems: "center",
-    height: 48,
-    borderWidth: 1,
-    borderColor: "#DDDDDD",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    marginTop: 24,
-    marginBottom: 32,
-    gap: 8,
+    paddingHorizontal: 15,
+    gap: 12,
+    marginBottom: 25,
   },
 
-  // 검색 입력 영역
   searchInput: {
     flex: 1,
-    fontSize: 14,
-    color: "#222222",
+    fontSize: 15,
+    color: "#171717",
     paddingVertical: 0,
   },
 
-  // 검색어 삭제 버튼
-  clearButton: {
-    width: 44,
-    height: 44,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  // 운동 종목 3열 배치
-  sportGrid: {
+  grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    columnGap: 8,
-    rowGap: 12,
+    justifyContent: "space-between",
+    rowGap: 13,
   },
 
-  // 기본 운동 종목 버튼
-  sportChip: {
-    width: "31.5%",
-    minHeight: 44,
-    borderRadius: 999,
-    backgroundColor: "#F8F8F8",
+  sportCard: {
+    width: "31.8%",
+    aspectRatio: 0.94,
+    borderRadius: 22,
+    backgroundColor: "#F7F7F7",
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    position: "relative",
   },
 
-  // 선택된 운동 종목 버튼
-  selectedChip: {
-    borderColor: "#141619",
-    backgroundColor: "#141619",
+  selectedCard: {
+    backgroundColor: "#F0EEFF",
+    borderColor: "#6158C9",
   },
 
-  // 기본 운동 종목 글자
-  sportText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#333333",
-    textAlign: "center",
+  sportImage: {
+    width: 48,
+    height: 48,
+    marginBottom: 8,
   },
 
-  // 선택된 운동 종목 글자
+  sportName: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#222222",
+    marginBottom: 10,
+  },
+
   selectedText: {
-    color: "#FFFFFF",
-    fontWeight: "600",
+    color: "#6158C9",
   },
 
-  // 검색 결과 없음
+  checkIcon: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#6158C9",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
   emptyText: {
     textAlign: "center",
-    color: "#777777",
-    marginVertical: 32,
+    marginTop: 35,
+    color: "#999999",
     fontSize: 14,
   },
 
-  // 기타 운동 이름 입력
+  loader: {
+    marginTop: 60,
+  },
+
+  otherInputContainer: {
+    marginTop: 25,
+    padding: 18,
+    borderRadius: 18,
+    backgroundColor: "#F7F7F7",
+  },
+
+  otherTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#171717",
+    marginBottom: 12,
+  },
+
   otherInput: {
-    height: 48,
-    borderWidth: 1,
-    borderColor: "#DDDDDD",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    marginTop: 12,
-    fontSize: 14,
-    color: "#222222",
+    height: 50,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    color: "#171717",
   },
 
-  // 기타 운동 입력 안내 문구
+  characterCount: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 10,
+  },
+
+  otherGuide: {
+    fontSize: 12,
+    color: "#999999",
+  },
+
+  countText: {
+    fontSize: 12,
+    color: "#999999",
+  },
+
+  previewBox: {
+    marginTop: 18,
+    padding: 15,
+    borderRadius: 12,
+    backgroundColor: "#FFF0EB",
+  },
+
+  previewGuide: {
+    fontSize: 12,
+    color: "#888888",
+    marginBottom: 10,
+  },
+
+  previewText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#171717",
+  },
+
   guideText: {
-    marginTop: 50,
+    marginTop: 15,
     fontSize: 13,
-    lineHeight: 20,
-    color: "#666666",
+    color: "#888888",
   },
 
-  // 하단 버튼 영역
   footer: {
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 40,
+    paddingHorizontal: 23,
+    paddingTop: 12,
+    paddingBottom: 25,
     backgroundColor: "#FFFFFF",
   },
 
-  // 활성화된 선택 완료 버튼
   completeButton: {
-    minHeight: 48,
-    borderRadius: 16,
+    height: 56,
+    borderRadius: 17,
     backgroundColor: "#111111",
     justifyContent: "center",
     alignItems: "center",
   },
 
-  // 비활성화된 선택 완료 버튼
   disabledButton: {
     backgroundColor: "#EEEEEE",
   },
 
-  // 선택 완료 버튼 글자
   completeText: {
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#FFFFFF",
   },
 
-  // 비활성화된 버튼 글자
   disabledText: {
-    color: "#666666",
+    color: "#888888",
   },
 });
