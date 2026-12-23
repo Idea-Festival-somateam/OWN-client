@@ -51,6 +51,7 @@ function fromPreferredTimes(list: PreferredTime[]) {
 }
 
 type ServerMe = {
+  sportRecords?: UserPublic["sportRecords"];
   userId: number;
   nickname: string;
   profileImageUrl: string | null;
@@ -74,6 +75,7 @@ function toMyProfile(me: ServerMe): MyProfile {
     bio: me.bio ?? "",
     regions: me.regions,
     sports: me.sports,
+    sportRecords: me.sportRecords,
     gender: me.gender,
     ageGroup: age === null ? null : Math.floor(age / 10) * 10,
     ...fromPreferredTimes(me.preferredTimes),

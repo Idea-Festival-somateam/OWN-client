@@ -59,6 +59,13 @@ export type PreferredTime = `${"WEEKDAY" | "WEEKEND"}_${TimeSlot}`;
 
 // 명세 '공통 객체'의 UserPublic. 비공개면 gender, ageGroup은 null (BR-16).
 export type UserPublic = {
+  sportRecords?: {
+    sport: Sport;
+    videoGrade: {
+      level: Level;
+      motions: { motion: string; name: string; level: Level }[];
+    } | null;
+  }[];
   userId: number;
   nickname: string;
   profileImageUrl: string | null;

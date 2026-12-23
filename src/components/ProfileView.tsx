@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { ProfileGrades } from "@/components/video/ProfileGrades";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -100,6 +101,7 @@ export function ProfileView({
         {actions}
         <View style={styles.divider} />
         {sports}
+        <ProfileGrades records={user.sportRecords} mine />
       </View>
     );
   }
@@ -115,6 +117,7 @@ export function ProfileView({
       </View>
       {!!user.bio && <Text style={styles.bio}>{user.bio}</Text>}
       {sports}
+      <ProfileGrades records={user.sportRecords} />
     </View>
   );
 }
