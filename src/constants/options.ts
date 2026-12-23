@@ -46,6 +46,9 @@ export const LEVELS: { code: Level; label: string }[] = [
   { code: "ADVANCED", label: "고급" },
 ];
 
+// 활동 지역은 3개까지 (PRD BR-17). 서버도 넘으면 거절한다.
+export const MAX_REGIONS = 3;
+
 // 가짜 서버(EXPO_PUBLIC_API_URL 없음)에서만 쓰는 지역. 실제 목록은 서버(GET /v1/regions, 지역 3단계 API)가 준다.
 // Region은 시·군·구 행정 코드 5자리다 (예: 광주 북구 12300). 2026년 광주·전남 통합으로 광주의 시·도 코드는 12다.
 export const MOCK_SIDOS: { code: string; name: string }[] = [

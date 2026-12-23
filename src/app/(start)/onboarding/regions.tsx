@@ -15,13 +15,11 @@ import { Button } from "@/components/Button";
 import { PinIcon, SearchIcon } from "@/components/icons";
 import { Screen } from "@/components/Screen";
 import { colors } from "@/constants/theme";
+import { MAX_REGIONS } from "@/constants/options";
 import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
 import type { Region } from "@/types/user";
 
-// 서버가 한 사람에게 받는 지역은 최대 5개다.
-// 활동 지역은 3개까지 (PRD BR-17)
-const MAX_REGIONS = 3;
 // 검색어가 없을 때 보여 줄 개수. 지역이 많아져도 화면이 무거워지지 않게 한다.
 const SHOWN_WITHOUT_QUERY = 30;
 
