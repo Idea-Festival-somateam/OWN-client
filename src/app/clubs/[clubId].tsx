@@ -28,6 +28,7 @@ import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
 import type { ClubDetail, ClubJoinResult } from "@/types/club";
 import { sportLabel } from "@/utils/post";
+import { canEditClub } from "@/utils/clubForm";
 
 type Sheet = "more" | "leave" | "leader" | "cancel";
 
@@ -333,6 +334,19 @@ export default function ClubDetailScreen() {
         {sheet === "more" && (
           <>
             <Text style={styles.sheetTitle}>더보기</Text>
+            {data && canEditClub(data.myRole) && (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.menuRow}
+                onPress={() => {
+                  closeSheet();
+                  router.push(`/clubs/${id}/edit`);
+                }}
+              >
+                <Text style={styles.menuText}>클럽 정보 수정</Text>
+                <Text style={styles.chevron}>›</Text>
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               style={styles.menuRow}

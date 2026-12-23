@@ -8,6 +8,25 @@ export type ClubRole = "LEADER" | "STAFF" | "MEMBER";
 /** INSTANT 바로 가입, APPROVAL 승인 후 가입 */
 export type ClubJoinType = "INSTANT" | "APPROVAL";
 
+export type CreateClubRequest = Pick<
+  ClubSummary,
+  | "name"
+  | "sport"
+  | "sportOther"
+  | "region"
+  | "capacity"
+  | "joinType"
+  | "imageUrl"
+> & { description: string | null };
+
+// PATCH에서 소개와 사진 삭제는 빈 문자열, 미변경은 필드 생략.
+export type UpdateClubRequest = Partial<
+  Pick<ClubSummary, "name" | "region" | "capacity" | "joinType"> & {
+    description: string;
+    imageUrl: string;
+  }
+>;
+
 /** 목록·카드용 클럽. memberCount와 capacity는 클럽장을 포함한다 */
 export interface ClubSummary {
   clubId: number;

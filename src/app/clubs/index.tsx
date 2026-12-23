@@ -235,7 +235,14 @@ export default function ClubsScreen() {
       <StatusBar barStyle="dark-content" />
 
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={styles.title}>클럽 찾아보기</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>클럽 찾아보기</Text>
+          {loggedIn && (
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push("/clubs/create")}>
+              <Text style={styles.create}>+ 클럽 만들기</Text>
+            </Pressable>
+          )}
+        </View>
         <Text style={styles.subtitle}>
           같은 운동을 꾸준히 함께할 클럽을 찾아요.
         </Text>
@@ -494,6 +501,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.white },
   flex: { flex: 1 },
   header: { paddingHorizontal: 28, backgroundColor: colors.white },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" },
+  create: { fontSize: 14, fontWeight: "700", color: colors.text, paddingVertical: 8 },
   title: {
     fontSize: 24,
     fontWeight: "800",
