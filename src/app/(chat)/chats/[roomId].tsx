@@ -4,7 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -25,13 +25,17 @@ import {
   markRead,
   sendMessage,
 } from "@/api/chat";
-import { toApiError, USE_CHAT_MOCK } from "@/api/client";
+import { isRetryableChatError, newClientMessageId } from "@/api/chatSocket";
+import { isNetworkError, toApiError, USE_CHAT_MOCK } from "@/api/client";
 import { getMyProfile } from "@/api/profile";
+import { RetryBar } from "@/components/RetryBar";
 import { colors } from "@/constants/theme";
 import { useChatRoomLive } from "@/hooks/useChatRoomLive";
 import { useSession } from "@/stores/session";
 import type { ChatMessage, SendBlocked } from "@/types/chat";
 import { formatDate, formatTime } from "@/utils/chatTime";
+
+type FailedSend = { content: string; clientMessageId: string };
 
 const BLOCKED: Record<SendBlocked, string> = {
   MEETING_ENDED: "끝난 모임이라 읽기만 할 수 있어요.",
@@ -67,11 +71,16 @@ export default function ChatRoomScreen() {
     enabled: isLoggedIn,
     refetchInterval: USE_CHAT_MOCK ? 3000 : false,
   });
-  const members = useChatRoomLive(id, isLoggedIn);
+  const live = useChatRoomLive(id, isLoggedIn);
+  const members = live.members;
   const [text, setText] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // 보내지 못한 메시지. 다시 보낼 때 같은 clientMessageId를 써서 서버에 한 번만 저장되게 한다.
+  const [failed, setFailed] = useState<FailedSend | null>(null);
+  // 상태가 바뀌기 전에 버튼을 연달아 눌러도 요청이 겹치지 않게 막는다.
+  const sendingRef = useRef(false);
 
   // inverted 목록은 최신 메시지가 앞에 있어야 한다. 겹치는 메시지는 한 번만 쓴다.
   const seen = new Set<number>();
@@ -117,12 +126,40 @@ export default function ChatRoomScreen() {
     }
   };
 
-  const send = async () => {
-    const content = text.trim();
-    if (!content || sending) return;
+  const deliver = async (message: FailedSend) => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
-    if (await run(() => sendMessage(id, content))) setText("");
-    setSending(false);
+    setError("");
+    try {
+      await sendMessage(id, message.content, message.clientMessageId);
+      setFailed(null);
+      // 보내는 사이 새로 입력한 내용은 지우지 않는다.
+      setText((current) => (current.trim() === message.content ? "" : current));
+      await refresh();
+    } catch (e) {
+      // 연결이나 응답 문제로 못 보낸 경우만 다시 보내기를 권한다. 서버가 거절한 경우(차단·끝난 모임 등)는 문구만 보여준다.
+      if (isRetryableChatError(e)) {
+        setFailed(message);
+      } else {
+        setFailed(null);
+        setError(toApiError(e).message);
+      }
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  };
+
+  const send = () => {
+    const content = text.trim();
+    if (!content) return;
+    // 실패한 내용을 그대로 다시 보내면 처음 만든 clientMessageId를 다시 쓴다.
+    deliver(
+      failed?.content === content
+        ? failed
+        : { content, clientMessageId: newClientMessageId() },
+    );
   };
 
   const remove = async (messageId: number) => {
@@ -136,11 +173,19 @@ export default function ChatRoomScreen() {
     if (!messages.hasNextPage || messages.isFetchingNextPage) return;
     messages.fetchNextPage({ cancelRefetch: false });
   };
-  const olderError = messages.isFetchNextPageError
-    ? toApiError(messages.error).message
-    : "";
+  // 연결 문제면 아래의 재시도 안내가 대신 알려주므로 문구를 겹쳐 띄우지 않는다.
+  const olderError =
+    messages.isFetchNextPageError && !isNetworkError(messages.error)
+      ? toApiError(messages.error).message
+      : "";
 
   const info = room.data;
+  // 방 정보를 못 받으면 1:1인지 알 수 없으므로 방 종류와 상관없이 같은 안내를 띄운다.
+  const connectionLost =
+    live.connectionLost ||
+    isNetworkError(room.error) ||
+    isNetworkError(messages.error);
+  const reconnecting = live.reconnecting || room.isFetching || messages.isFetching;
   const headerId = info?.type === "GROUP" ? info.postId : info?.partnerId;
   const openHeader = () => {
     if (!headerId || headerId < 1) return;
@@ -256,7 +301,7 @@ export default function ChatRoomScreen() {
           </Pressable>
         </View>
 
-        {room.isError ? (
+        {room.isError && !isNetworkError(room.error) ? (
           <Text style={styles.notice}>{toApiError(room.error).message}</Text>
         ) : messages.isPending ? (
           <ActivityIndicator style={styles.flex} />
@@ -280,6 +325,23 @@ export default function ChatRoomScreen() {
         )}
 
         {!!shownError && <Text style={styles.error}>{shownError}</Text>}
+        {failed ? (
+          <RetryBar
+            style={styles.retryBar}
+            message="메시지를 보내지 못했어요."
+            retrying={sending}
+            onRetry={() => deliver(failed)}
+          />
+        ) : (
+          connectionLost && (
+            <RetryBar
+              style={styles.retryBar}
+              message="대화 연결이 원활하지 않아요."
+              retrying={reconnecting}
+              onRetry={live.reconnect}
+            />
+          )
+        )}
         {info?.sendBlocked ? (
           <Text style={styles.notice}>{BLOCKED[info.sendBlocked]}</Text>
         ) : (
@@ -396,6 +458,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.text,
   },
+  retryBar: { marginHorizontal: 16, marginTop: 8 },
   send: { fontSize: 14, fontWeight: "700", color: colors.accent },
   sendOff: { color: colors.disabled },
 });

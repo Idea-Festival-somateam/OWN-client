@@ -1,6 +1,6 @@
 import { io, type Socket } from "socket.io-client";
 
-import { ApiError, CHAT_URL, reissueToken } from "@/api/client";
+import { ApiError, CHAT_URL, reissueToken, toApiError } from "@/api/client";
 import { useSession } from "@/stores/session";
 
 // 채팅 서버(Nest)의 Socket.IO. 네임스페이스는 /chat, 연결할 때 auth: { token }.
@@ -20,6 +20,20 @@ const ERROR_TEXT: Record<string, string> = {
   UNAUTHORIZED: "다시 로그인해 주세요.",
   TOKEN_EXPIRED: "다시 로그인해 주세요.",
 };
+
+// 연결이나 일시적인 서버 문제라 다시 하면 될 수 있는 오류. 나머지는 서버가 거절한 것이라(참가자가 아님, 닫힌 방, 차단 등)
+// 다시 해도 결과가 같다.
+const RETRYABLE = new Set([
+  "NETWORK",
+  "CHAT_CONNECT",
+  "CHAT_TIMEOUT",
+  "SERVER",
+  "INTERNAL_ERROR",
+]);
+
+export function isRetryableChatError(error: unknown) {
+  return RETRYABLE.has(toApiError(error).code);
+}
 
 let socket: Socket | null = null;
 let authRetries = 0;
@@ -169,18 +183,23 @@ export function leaveRoom(roomId: number) {
 }
 
 // 같은 메시지를 다시 보내도 서버가 한 번만 저장하도록 앱이 만든 UUID를 붙인다.
-function uuid() {
+// 전송에 실패해 다시 보낼 때는 처음 만든 값을 그대로 넘겨야 중복 저장되지 않는다.
+export function newClientMessageId() {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
     const r = Math.floor(Math.random() * 16);
     return (c === "x" ? r : (r % 4) + 8).toString(16);
   });
 }
 
-export async function socketSend(roomId: number, content: string) {
+export async function socketSend(
+  roomId: number,
+  content: string,
+  clientMessageId: string,
+) {
   await joinRoom(roomId);
   return emitAck<unknown>("message:send", {
     roomId,
-    clientMessageId: uuid(),
+    clientMessageId,
     content,
   });
 }
