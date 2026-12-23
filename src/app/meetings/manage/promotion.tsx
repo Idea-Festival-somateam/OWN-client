@@ -18,7 +18,7 @@ import { usePromotion } from "@/components/promotion/Actions";
 import { Extension, stamp } from "@/components/promotion/Extension";
 import { usePost } from "@/api/usePosts";
 import { usePostRole } from "@/api/postClubs";
-import { toApiError } from "@/api/client";
+import { isNetworkError, toApiError } from "@/api/client";
 import {
   audienceLabels,
   getDraft,
@@ -59,7 +59,7 @@ export default function PromotionScreen() {
           >
             <Text style={s.title}>‹</Text>
           </Pressable>
-          {query.error ? (
+          {query.error && !(post && isNetworkError(query.error)) ? (
             <>
               <Text>{toApiError(query.error).message}</Text>
               <Button label="다시 시도" onPress={() => query.refetch()} />
@@ -171,7 +171,7 @@ function Flow({ initial, post }: { initial?: string; post: PostDetail }) {
         개인 글은 작성자, 클럽 글은 클럽장과 운영진이 홍보할 수 있어요.
       </Text>
     );
-  if (query.error)
+  if (query.error && !(status && isNetworkError(query.error)))
     return (
       <>
         <Text>{toApiError(query.error).message}</Text>

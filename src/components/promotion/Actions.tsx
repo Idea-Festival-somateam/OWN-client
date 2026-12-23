@@ -2,7 +2,7 @@ import { Pressable, Switch, Text, View, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getPromotion, setAuto } from "@/api/promotion";
-import { toApiError } from "@/api/client";
+import { isNetworkError, toApiError } from "@/api/client";
 import { useSession } from "@/stores/session";
 import { canExtend, canPromote } from "@/utils/promotion";
 import type { PostDetail } from "@/types/meeting";
@@ -58,7 +58,7 @@ export function PromotionActions({
       )}
       {promote && (
         <>
-          {query.isError ? (
+          {query.isError && !(status && isNetworkError(query.error)) ? (
             <Pressable onPress={() => query.refetch()} style={s.line}>
               <Text>홍보 상태를 불러오지 못했어요 · 다시 시도</Text>
             </Pressable>
