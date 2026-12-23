@@ -6,6 +6,7 @@ import { ActivityIndicator, Text } from "react-native";
 import { openDirectRoom } from "@/api/chat";
 import { toApiError } from "@/api/client";
 import { getMyProfile, getUser } from "@/api/profile";
+import { MoreButton, MoreSheet } from "@/components/MoreSheet";
 import { Button } from "@/components/Button";
 import { ProfileView } from "@/components/ProfileView";
 import { Screen } from "@/components/Screen";
@@ -22,6 +23,7 @@ export default function MateProfileScreen() {
     enabled: Number.isInteger(id),
   });
   const [notice, setNotice] = useState("");
+  const [moreVisible, setMoreVisible] = useState(false);
 
   if (me.data?.userId === id) return <Redirect href="/profile" />;
 
@@ -44,6 +46,10 @@ export default function MateProfileScreen() {
     <Screen
       back
       title="메이트 프로필"
+      action={
+        isLoggedIn &&
+        user.data && <MoreButton onPress={() => setMoreVisible(true)} />
+      }
       footer={
         user.data && (
           <>
@@ -53,6 +59,14 @@ export default function MateProfileScreen() {
         )
       }
     >
+      {/* 피그마의 프로필 ⋯에는 연결이 없어서 모임 상세와 같은 시트로 차단만 연다 */}
+      {user.data && (
+        <MoreSheet
+          visible={moreVisible}
+          onClose={() => setMoreVisible(false)}
+          target={{ userId: id, nickname: user.data.nickname }}
+        />
+      )}
       {user.isLoading && <ActivityIndicator />}
       {invalid && <Text>찾을 수 없는 사용자예요.</Text>}
       {user.isError && (
