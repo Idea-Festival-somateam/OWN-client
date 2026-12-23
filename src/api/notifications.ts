@@ -15,7 +15,10 @@ export type NotificationType =
   | "CLUB_JOIN_APPROVED"
   | "CLUB_JOIN_REJECTED"
   | "CLUB_KICKED"
-  | "CLUB_ROLE_CHANGED";
+  | "CLUB_ROLE_CHANGED"
+  | "ATTENDANCE_REQUESTED"
+  | "ATTENDANCE_NO_SHOW"
+  | "OWN_LEVEL_CHANGED";
 
 export type AppNotification = {
   notificationId: number;
@@ -154,7 +157,10 @@ export async function markNotificationRead(notificationId: number) {
 }
 
 const meetingHref = (
-  pathname: "/meetings/manage/detail" | "/meetings/manage/my-detail",
+  pathname:
+    | "/meetings/manage/detail"
+    | "/meetings/manage/my-detail"
+    | "/meetings/manage/attendance",
   postId: number,
 ): Href => ({ pathname, params: { postId: String(postId) } });
 
@@ -164,6 +170,7 @@ const meetingHref = (
  * - 일정 변경·모집 취소는 참가자가 받으므로 참가한 모임 상세로 간다.
  * - 메시지 요청은 요청 상세로, 수락 알림은 열린 1:1 방으로 간다.
  * - 가입 신청 알림은 클럽장·운영진이 받으므로 가입 신청 목록으로, 다른 클럽 알림은 클럽 상세로 간다.
+ * - 출석 기록 요청, 노쇼, 대리인 알림은 출석 화면으로, OWN 등급 알림은 내 프로필로 간다.
  */
 export async function notificationHref(
   n: AppNotification,
@@ -190,11 +197,21 @@ export async function notificationHref(
     }
     case "CLUB_JOIN_REQUESTED":
       return n.clubId ? `/clubs/${n.clubId}/join-requests` : null;
-    // 출석 화면이 생기면 대리인 지정(postId가 있는 CLUB_ROLE_CHANGED)은 그쪽으로 보낸다.
+    case "ATTENDANCE_REQUESTED":
+    case "ATTENDANCE_NO_SHOW":
+      return n.postId
+        ? meetingHref("/meetings/manage/attendance", n.postId)
+        : null;
+    case "OWN_LEVEL_CHANGED":
+      return "/profile";
+    case "CLUB_ROLE_CHANGED":
+      // postId가 있으면 출석 기록 대리인으로 지정되거나 해제된 것이다.
+      if (n.postId)
+        return meetingHref("/meetings/manage/attendance", n.postId);
+      return n.clubId ? `/clubs/${n.clubId}` : null;
     case "CLUB_JOIN_APPROVED":
     case "CLUB_JOIN_REJECTED":
     case "CLUB_KICKED":
-    case "CLUB_ROLE_CHANGED":
       return n.clubId ? `/clubs/${n.clubId}` : null;
     default:
       return null;

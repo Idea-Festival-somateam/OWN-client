@@ -29,6 +29,18 @@ export function formatStart(startAt: string, now = Date.now()) {
   return `${start.date} (${start.weekday}) ${start.time}`;
 }
 
+/** 12월 22일 (화) */
+export function formatDay(value: string) {
+  const at = seoul(value);
+  return `${at.date} (${at.weekday})`;
+}
+
+/** 12월 24일 21:00 */
+export function formatDeadline(value: string) {
+  const at = seoul(value);
+  return `${at.date} ${at.time}`;
+}
+
 /**
  * 날짜 필터를 서버가 받는 기간(둘 다 포함)으로 바꾼다. 한 주는 월요일에 시작한다.
  * 이번 주는 오늘부터 일요일까지, 주말은 이번 토·일요일이다 (일요일이면 오늘만).

@@ -1,3 +1,4 @@
+import { MenuRow } from "@/components/BottomSheet";
 import { PostInfo } from "@/components/PostOptions";
 import { canManagePost } from "@/utils/postOptions";
 import { usePostRole } from "@/api/postClubs";
@@ -532,6 +533,17 @@ export default function MeetingDetailScreen() {
 
           <Ionicons name="chevron-forward" size={18} color="#999999" />
         </Pressable>
+        {!!meeting.club && meeting.status !== "CANCELLED" && (manager || isAuthor || isJoined) && (
+          <MenuRow
+            label="출석 기록"
+            onPress={() =>
+              router.push({
+                pathname: "/meetings/manage/attendance",
+                params: { postId: String(meeting.postId) },
+              })
+            }
+          />
+        )}
       </ScrollView>
 
       {/* 하단 액션 버튼 */}

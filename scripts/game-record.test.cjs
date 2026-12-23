@@ -84,3 +84,46 @@ test("지난 시간과 이름 뒤 조사", () => {
   assert.equal(withSubject("상무 러닝크루"), "상무 러닝크루가");
   assert.equal(withSubject("OWN"), "OWN이(가)");
 });
+
+const attendance = load("src/utils/attendance.ts");
+
+test("출석은 모두 골라야 저장할 수 있다", () => {
+  const people = [
+    { userId: 1, status: null },
+    { userId: 2, status: "PRESENT" },
+  ];
+  assert.equal(attendance.recordsToSave(people, {}), null);
+  assert.deepEqual(attendance.recordsToSave(people, { 1: "LATE" }), [
+    { userId: 1, status: "LATE" },
+    { userId: 2, status: "PRESENT" },
+  ]);
+  // 그 사이에 빠진 사람의 값은 보내지 않는다.
+  assert.deepEqual(
+    attendance.recordsToSave([people[1]], { 1: "LATE", 2: "NO_SHOW" }),
+    [{ userId: 2, status: "NO_SHOW" }],
+  );
+});
+
+test("출석 안내는 기한과 권한에 따라 다르다", () => {
+  const base = {
+    recordDeadlineAt: "2026-12-24T12:00:00Z",
+    recordedAt: null,
+    autoRecorded: false,
+    canRecord: true,
+  };
+  const at = Date.parse("2026-12-23T12:00:00Z");
+  const title = (a, ended = true, now = at) =>
+    attendance.attendanceNotice({ ...base, ...a }, ended, now, "D").title;
+  assert.equal(title({}), "D까지 기록할 수 있어요");
+  assert.equal(title({ recordedAt: "x" }), "D까지 고칠 수 있어요");
+  assert.equal(title({ canRecord: false }), "아직 출석을 기록하지 않았어요");
+  assert.equal(title({}, false), "모임이 끝나면 출석을 기록할 수 있어요");
+  assert.equal(
+    title({ autoRecorded: true, recordedAt: "x" }),
+    "기한이 지나 모두 출석으로 처리됐어요",
+  );
+  assert.equal(
+    title({}, true, Date.parse("2026-12-24T12:00:00Z")),
+    "출석 기록 기한이 지났어요",
+  );
+});
