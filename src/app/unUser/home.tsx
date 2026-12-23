@@ -22,6 +22,7 @@ import ChatIcon from "../../../image/Icon chat.svg";
 import UserIcon from "../../../image/Icon user.svg";
 import PinIcon from "../../../image/pin.svg";
 
+import { useSports } from "@/api/usePosts";
 import { ListStatus } from "@/components/ListStatus";
 import { MyLocation } from "@/components/MyLocation";
 import { PostThumbnail } from "@/components/PostThumbnail";
@@ -94,11 +95,15 @@ export default function Home() {
     }
   };
 
+  const [selectedCategory, setSelectedCategory] = useState("전체");
   // 로그인 페이지 이동
   const handleLogin = () => {
     setShowLoginModal(false);
     router.push("/login" as any);
   };
+
+  const sports = useSports().data ?? [];
+  const categories = ["전체", ...sports.map((sport) => sport.name)];
 
   // 글자를 칠 때마다 부르지 않고, 잠깐 멈췄을 때 한 번만 검색한다.
   const [query, setQuery] = useState("");
@@ -106,7 +111,10 @@ export default function Home() {
     const timer = setTimeout(() => setQuery(searchText.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchText]);
-  const meetings = usePosts({ q: query || undefined });
+  const meetings = usePosts({
+    q: query || undefined,
+    sport: sports.find((sport) => sport.name === selectedCategory)?.code,
+  });
 
   // 검색창 외부 터치 시 키보드 닫기
   const dismissKeyboard = () => {
@@ -157,13 +165,36 @@ export default function Home() {
         </View>
 
         {/* 카테고리 */}
-        <View style={styles.categoryRow}>
-          <View style={[styles.categoryButton, styles.categorySelected]}>
-            <Text style={[styles.categoryText, styles.categorySelectedText]}>
-              전체
-            </Text>
-          </View>
-        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={styles.categoryRow}
+        >
+          {categories.map((category) => {
+            const selected = selectedCategory === category;
+
+            return (
+              <Pressable
+                key={category}
+                onPress={() => setSelectedCategory(category)}
+                style={[
+                  styles.categoryButton,
+                  selected && styles.categorySelected,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.categoryText,
+                    selected && styles.categorySelectedText,
+                  ]}
+                >
+                  {category}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {/* 홈 콘텐츠 */}

@@ -1,6 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useClock } from "@/api/useClock";
-import { useRegions } from "@/hooks/useRegions";
 import { toApiError } from "@/api/client";
 import {
   cancelMeeting,
@@ -8,7 +5,10 @@ import {
   getMeetingDetail,
   joinMeeting,
 } from "@/api/meetings";
+import { useClock } from "@/api/useClock";
+import { useRegions } from "@/hooks/useRegions";
 import type { Level, PostDetail, PostStatus } from "@/types/meeting";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -445,7 +445,7 @@ export default function MeetingDetailScreen() {
           <Ionicons name="chevron-back" size={24} color="#141619" />
         </Pressable>
 
-        <Text style={styles.headerTitle}>모임 상세 정보</Text>
+        <Text style={styles.headerTitle}>내 모임 상세</Text>
 
         <Text style={styles.subtitle}>참여 전에 일정과 준비물을 확인해요.</Text>
       </View>

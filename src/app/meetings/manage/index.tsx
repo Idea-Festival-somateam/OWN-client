@@ -323,8 +323,16 @@ export default function MyMeetingsScreen() {
   };
 
   const handleMeetingPress = (meeting: Meeting) => {
+    // 현재 선택한 탭을 기준으로 상세 페이지 결정
+    const isCreated =
+      activeTab === "만든 모임"
+        ? true
+        : activeTab === "참가한 모임"
+          ? false
+          : meeting.isCreated;
+
     router.push({
-      pathname: meeting.isCreated
+      pathname: isCreated
         ? "/meetings/manage/detail"
         : "/meetings/manage/my-detail",
       params: {
