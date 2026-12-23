@@ -24,6 +24,7 @@ import { TextField } from "@/components/TextField";
 import {
   DAYS,
   LEVELS,
+  MAX_REGIONS,
   SPORT_LABELS,
   SPORTS,
   TIME_SLOTS,
@@ -87,6 +88,16 @@ function EditForm({ me }: { me: MyProfile }) {
         : [...form.sports, { sport, level: "ENTRY" }],
     });
 
+  const regionLimitText = `지역은 최대 ${MAX_REGIONS}개까지 고를 수 있어요.`;
+  const toggleRegion = (code: string) => {
+    if (!form.regions.includes(code) && form.regions.length >= MAX_REGIONS) {
+      setError(regionLimitText);
+      return;
+    }
+    setError("");
+    set({ regions: toggle(form.regions, code) });
+  };
+
   // 사진은 고르는 즉시 올린다.
   const pickImage = async () => {
     setError("");
@@ -122,6 +133,11 @@ function EditForm({ me }: { me: MyProfile }) {
 
   const save = async () => {
     if (saving) return;
+    // 예전 한도(5개)로 저장한 지역이 남아 있으면 서버가 거절하니, 일부만 저장되기 전에 알린다.
+    if (form.regions.length > MAX_REGIONS) {
+      setError(regionLimitText);
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -204,10 +220,7 @@ function EditForm({ me }: { me: MyProfile }) {
         </Group>
       ))}
       <Group title="활동 지역">
-        <RegionChips
-          selected={form.regions}
-          onToggle={(code) => set({ regions: toggle(form.regions, code) })}
-        />
+        <RegionChips selected={form.regions} onToggle={toggleRegion} />
       </Group>
       <Group title="선호 요일">
         {DAYS.map((d) => (

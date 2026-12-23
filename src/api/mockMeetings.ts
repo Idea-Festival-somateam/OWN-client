@@ -473,8 +473,8 @@ export const mockMeetings = {
       { code: "12210", name: "광주 동구" },
       { code: "12240", name: "광주 서구" },
       { code: "12270", name: "광주 남구" },
-      { code: "12300", name: "북구" },
-      { code: "12330", name: "광산구" },
+      { code: "12300", name: "광주 북구" },
+      { code: "12330", name: "광주 광산구" },
     ];
   },
 
