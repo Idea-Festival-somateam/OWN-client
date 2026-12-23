@@ -44,6 +44,7 @@ export const mockProfile = {
       preferredTimes: [],
       genderPublic: true,
       agePublic: true,
+      regionPublic: true,
     });
   },
   me: async () => ({ ...current() }),
@@ -68,6 +69,7 @@ export const mockProfile = {
       ...found,
       gender: found.genderPublic ? found.gender : null,
       ageGroup: found.agePublic ? found.ageGroup : null,
+      regions: found.regionPublic ? found.regions : [],
     };
   },
 };

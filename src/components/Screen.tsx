@@ -19,6 +19,8 @@ type Props = {
   step?: string;
   top?: ReactNode;
   title?: string;
+  /** 제목 오른쪽에 놓는 버튼 */
+  action?: ReactNode;
   description?: string;
 };
 
@@ -29,6 +31,7 @@ export function Screen({
   step,
   top,
   title,
+  action,
   description,
 }: Props) {
   return (
@@ -54,7 +57,12 @@ export function Screen({
           keyboardShouldPersistTaps="handled"
         >
           {top}
-          {title && <Text style={styles.title}>{title}</Text>}
+          {title && (
+            <View style={styles.titleRow}>
+              <Text style={styles.title}>{title}</Text>
+              {action}
+            </View>
+          )}
           {description && <Text style={styles.description}>{description}</Text>}
           <View style={styles.body}>{children}</View>
         </ScrollView>
@@ -82,7 +90,12 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     flexGrow: 1,
   },
-  title: { fontSize: 22, fontWeight: "800", color: colors.text },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  title: { flexShrink: 1, fontSize: 22, fontWeight: "800", color: colors.text },
   description: {
     marginTop: 8,
     fontSize: 14,

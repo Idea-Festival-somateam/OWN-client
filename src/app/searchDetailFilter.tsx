@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Svg, Path } from "react-native-svg";
 
 import { LEVELS } from "@/constants/options";
-import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
 
 const COLORS = {
@@ -37,13 +36,11 @@ export default function SearchDetailFilter() {
     status?: string;
     level?: string;
     sort?: string;
-    region?: string;
     search?: string;
   }>();
 
   const [level, setLevel] = useState(params.level || "누구나");
   const [sort, setSort] = useState(params.sort || "최신순");
-  const { labelOf } = useRegions();
 
   const resetFilters = () => {
     setLevel("누구나");
@@ -59,7 +56,6 @@ export default function SearchDetailFilter() {
         status: params.status || "모집 중",
         level,
         sort,
-        region: params.region || "",
         search: params.search || "",
       },
     } as any);
@@ -141,16 +137,7 @@ export default function SearchDetailFilter() {
           </Text>
         </View>
 
-        <View style={styles.regionSection}>
-          <Text style={styles.sectionTitle}>활동 지역</Text>
-
-          <Pressable style={styles.regionButton} onPress={() => router.back()}>
-            <Text style={styles.regionText}>
-              {params.region ? labelOf(params.region) : "전국"}
-            </Text>
-            <Text style={styles.regionArrow}>▾</Text>
-          </Pressable>
-
+        <View style={styles.noticeSection}>
           <View style={styles.notice}>
             <Text style={styles.noticeText}>
               정확한 현재 위치는 다른 회원에게 공개하지 않아요.
@@ -245,25 +232,8 @@ const styles = StyleSheet.create({
     color: COLORS.subText,
     marginTop: 20,
   },
-  regionSection: {
-    marginTop: 68,
-  },
-  regionButton: {
-    height: 55,
-    borderRadius: 16,
-    backgroundColor: COLORS.gray,
-    paddingHorizontal: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  regionText: {
-    fontSize: 14,
-    color: COLORS.black,
-  },
-  regionArrow: {
-    fontSize: 14,
-    color: COLORS.black,
+  noticeSection: {
+    marginTop: 40,
   },
   notice: {
     height: 63,
@@ -271,7 +241,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 38,
     paddingHorizontal: 12,
   },
   noticeText: {

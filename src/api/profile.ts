@@ -10,6 +10,7 @@ import type {
   SportLevel,
   TimeSlot,
   UserPublic,
+  Visibility,
 } from "@/types/user";
 import { getAge } from "@/utils/validation";
 
@@ -17,7 +18,7 @@ import { getAge } from "@/utils/validation";
 //  GET   /v1/me                  내 정보
 //  PATCH /v1/me/profile          닉네임·자기소개
 //  PUT   /v1/me/preferences      지역·종목·선호 시간 (전체를 덮어쓴다)
-//  PATCH /v1/me/visibility       성별·나이대 공개
+//  PATCH /v1/me/visibility       성별·나이대·활동 지역 공개
 //  POST  /v1/me/profile-image    사진 (파일 필드 이름: file)
 
 const WEEKDAYS: DayOfWeek[] = ["MON", "TUE", "WED", "THU", "FRI"];
@@ -56,11 +57,7 @@ type ServerMe = {
   bio: string | null;
   birthDate: string | null;
   gender: Gender | null;
-  visibility: {
-    genderPublic: boolean;
-    agePublic: boolean;
-    regionPublic: boolean;
-  };
+  visibility: Visibility;
   regions: Region[];
   sports: SportLevel[];
   preferredTimes: PreferredTime[];
@@ -82,6 +79,7 @@ function toMyProfile(me: ServerMe): MyProfile {
     ...fromPreferredTimes(me.preferredTimes),
     genderPublic: me.visibility.genderPublic,
     agePublic: me.visibility.agePublic,
+    regionPublic: me.visibility.regionPublic,
     followerCount: me.followerCount,
     followingCount: me.followingCount,
   };
@@ -137,6 +135,12 @@ export async function updateMyProfile(body: Partial<ProfileUpdate>) {
       agePublic: body.agePublic,
     });
   }
+}
+
+/** 공개 설정. 보낸 필드만 바뀐다. */
+export async function updateVisibility(patch: Partial<Visibility>) {
+  if (USE_MOCK) return mockProfile.update(patch);
+  await api.patch("/v1/me/visibility", patch);
 }
 
 export async function uploadProfileImage(file: { uri: string; type: string }) {

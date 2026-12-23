@@ -24,6 +24,7 @@ import ChatIcon from "../../image/Icon chat.svg";
 import UserIcon from "../../image/Icon user.svg";
 import PinIcon from "../../image/pin.svg";
 
+import { MyLocation } from "@/components/MyLocation";
 import { ListStatus } from "@/components/ListStatus";
 import { PostThumbnail } from "@/components/PostThumbnail";
 import { useFollowingPosts, usePosts } from "@/hooks/usePosts";
@@ -178,10 +179,11 @@ export default function Home() {
         </View>
 
         {/* 위치 */}
-        <Pressable style={styles.location}>
-          <PinIcon width={13} height={13} />
-          <Text style={styles.locationText}>전국</Text>
-        </Pressable>
+        <MyLocation
+          style={styles.location}
+          textStyle={styles.locationText}
+          icon={<PinIcon width={13} height={13} />}
+        />
 
         {/* 홈 소개 */}
         <View style={styles.intro}>
