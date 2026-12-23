@@ -1,6 +1,8 @@
+import { mockPostingClub } from "./postClubs";
 import type {
   CancelParticipationResponse,
   CreatePostRequest,
+  JoinPostResponse,
   MyParticipationItem,
   MyParticipationsParams,
   MyPostsParams,
@@ -12,6 +14,9 @@ import type {
   PostSummary,
   RegionOption,
   SportOption,
+  UpdatePostRequest,
+  UpdateScheduleRequest,
+  UpdateScheduleResponse,
 } from "@/types/meeting";
 
 import { ApiError } from "@/api/client";
@@ -262,6 +267,17 @@ function findPost(postId: number): PostDetail {
   return post;
 }
 
+function editablePost(postId: number) {
+  const post = findPost(postId);
+  if (post.author.userId !== me.userId) {
+    throw new ApiError("NOT_POST_AUTHOR", "모임장만 수정할 수 있습니다.");
+  }
+  if (post.status !== "OPEN" && post.status !== "CLOSED") {
+    throw new ApiError("POST_NOT_EDITABLE", "수정할 수 없는 모임입니다.");
+  }
+  return post;
+}
+
 export const mockMeetings = {
   // 모집글 목록·검색
   async getPosts(params: PostListParams = {}) {
@@ -405,6 +421,12 @@ export const mockMeetings = {
       status: "OPEN",
       closedReason: null,
 
+      ...(data.clubId === mockPostingClub.clubId
+        ? {
+            club: { clubId: data.clubId, name: mockPostingClub.name },
+            joinScope: data.joinScope,
+          }
+        : {}),
       conditions: copy(data.conditions),
 
       thumbnailUrl: data.imageUrls?.[0] ?? null,
@@ -490,6 +512,21 @@ export const mockMeetings = {
     return copy(paginate(items, params?.page, params?.size));
   },
 
+  // 그 사람이 주최한 모임 조회 (모집 취소된 글은 뺀다)
+  async getHostedPosts(
+    userId: number,
+    params: Pick<PostListParams, "page" | "size"> = {},
+  ): Promise<PageResponse<PostSummary>> {
+    await delay();
+
+    const items = posts
+      .filter((post) => post.author.userId === userId)
+      .filter((post) => post.status !== "CANCELLED")
+      .map(toSummary);
+
+    return copy(paginate(items, params.page, params.size));
+  },
+
   // 내가 참가한 모임 조회
   async getMyParticipations(
     params?: MyParticipationsParams,
@@ -542,6 +579,51 @@ export const mockMeetings = {
     return copy(findPost(postId));
   },
 
+  async updateMeeting(postId: number, data: UpdatePostRequest): Promise<PostDetail> {
+    await delay();
+    const post = editablePost(postId);
+    if (data.capacity !== undefined && data.capacity < post.confirmedCount) {
+      throw new ApiError("CAPACITY_BELOW_CONFIRMED", "확정 인원보다 정원이 적습니다.");
+    }
+    Object.assign(post, copy(data));
+    if (data.capacity !== undefined) {
+      if (post.capacity === post.confirmedCount) {
+        post.status = "CLOSED";
+        post.closedReason = "CAPACITY";
+      } else if (post.closedReason === "CAPACITY" && Date.parse(post.deadlineAt) > Date.now()) {
+        post.status = "OPEN";
+        post.closedReason = null;
+      }
+    }
+    return copy(post);
+  },
+
+  async updateMeetingSchedule(
+    postId: number,
+    data: UpdateScheduleRequest,
+  ): Promise<UpdateScheduleResponse> {
+    await delay();
+    const post = editablePost(postId);
+    const { reopen, deadlineAt, ...schedule } = data;
+    const deadline = deadlineAt ?? data.startAt;
+    const expired = Date.parse(deadline) <= Date.now();
+    const canReopen =
+      post.closedReason === "DEADLINE" && !expired && post.capacity > post.confirmedCount;
+    if (canReopen && reopen == null) {
+      throw new ApiError("REOPEN_DECISION_REQUIRED", "모집 재개 여부를 선택해 주세요.");
+    }
+    Object.assign(post, schedule, { deadlineAt: deadline, deadlineCustom: deadlineAt !== null });
+    const reopened = canReopen && reopen === true;
+    if (expired) {
+      post.status = "CLOSED";
+      post.closedReason = "DEADLINE";
+    } else if (reopened) {
+      post.status = "OPEN";
+      post.closedReason = null;
+    }
+    return { post: copy(post), reopened };
+  },
+
   // 참가자 목록 조회
   async getMeetingParticipants(postId: number): Promise<Participant[]> {
     await delay();
@@ -592,6 +674,57 @@ export const mockMeetings = {
     };
 
     return copy(post);
+  },
+
+  // 참가 신청. 서버처럼 검증하고 통과하면 바로 확정한다.
+  async joinMeeting(postId: number): Promise<JoinPostResponse> {
+    await delay();
+
+    const post = findPost(postId);
+
+    // 이미 확정된 사람이 다시 요청하면 기존 참가 정보를 준다 (재시도해도 안전)
+    if (post.myParticipation !== "CONFIRMED") {
+      if (post.author.userId === me.userId) {
+        throw new ApiError("OWN_POST", "내가 만든 모임에는 참가할 수 없어요.");
+      }
+      if (post.status !== "OPEN") {
+        throw new ApiError("POST_NOT_OPEN", "모집 중인 모임이 아니에요.");
+      }
+      if (new Date(post.deadlineAt).getTime() <= Date.now()) {
+        throw new ApiError("DEADLINE_PASSED", "모집 마감 시간이 지났어요.");
+      }
+      if (post.confirmedCount >= post.capacity) {
+        throw new ApiError("CAPACITY_FULL", "정원이 다 찼어요.");
+      }
+
+      post.myParticipation = "CONFIRMED";
+      post.confirmedCount += 1;
+      post.participants = [
+        ...post.participants.filter((p) => p.userId !== me.userId),
+        me,
+      ];
+      post.chatRoomId ??= nextChatRoomId++;
+
+      // 이번 참가로 정원이 다 차면 마감한다
+      if (post.confirmedCount >= post.capacity) {
+        post.status = "CLOSED";
+        post.closedReason = "CAPACITY";
+      }
+      post.joinable = { available: false, reason: "ALREADY_JOINED" };
+    }
+
+    return copy({
+      participationId: post.postId,
+      status: "CONFIRMED",
+      post: {
+        postId: post.postId,
+        status: post.status,
+        closedReason: post.closedReason,
+        confirmedCount: post.confirmedCount,
+        capacity: post.capacity,
+      },
+      chatRoomId: post.chatRoomId,
+    });
   },
 
   // 참가 취소

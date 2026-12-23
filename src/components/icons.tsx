@@ -110,6 +110,78 @@ export function SportIcon({
           {...line}
         />
       )}
+      {sport === "FUTSAL" && (
+        <>
+          <Path d="M3 18.5V6.5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12" {...line} />
+          <Circle cx={12} cy={15.5} r={3} {...line} />
+        </>
+      )}
+      {sport === "BASEBALL" && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...line} />
+          <Path
+            d="M6.2 5.2c2.9 3.8 2.9 9.8 0 13.6M17.8 5.2c-2.9 3.8-2.9 9.8 0 13.6"
+            {...line}
+          />
+          <Path
+            d="M7 9.3l2.4-.8M7 14.7l2.4.8M17 9.3l-2.4-.8M17 14.7l-2.4.8"
+            {...line}
+          />
+        </>
+      )}
+      {sport === "VOLLEYBALL" && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...line} />
+          {[0, 120, 240].map((angle) => (
+            <Path
+              key={angle}
+              transform={`rotate(${angle} 12 12)`}
+              d="M12 12c-.3-3.7 1-6.5 4.3-7.9M8.3 13.9C7.2 9.8 8.3 5.9 11.3 3.1"
+              {...line}
+            />
+          ))}
+        </>
+      )}
+      {sport === "TENNIS" && (
+        <>
+          <Circle cx={14.5} cy={8.5} r={5.8} {...line} />
+          <Path d="M14.5 2.7v11.6M8.7 8.5h11.6M10.4 12.6L3.5 19.5" {...line} />
+          <Circle cx={18} cy={19} r={1.8} {...line} />
+        </>
+      )}
+      {sport === "BOWLING" && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...line} />
+          <Circle cx={11} cy={7.5} r={1} {...line} />
+          <Circle cx={15} cy={8.3} r={1} {...line} />
+          <Circle cx={12.3} cy={11.3} r={1} {...line} />
+        </>
+      )}
+      {sport === "SWIMMING" && (
+        <>
+          <Circle cx={18} cy={9.3} r={2.3} fill={color} />
+          <Path
+            d="M5 13l7-3.6-2.9-3.7 4.3-1.6M12 9.4l3 3.6"
+            {...line}
+            strokeWidth={2.6}
+          />
+          <Path
+            d="M3 18c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0"
+            {...line}
+          />
+        </>
+      )}
+      {sport === "CLIMBING" && (
+        <>
+          <Path d="M20 3l-2 5.5 2 4.5-2 8" {...line} />
+          <Circle cx={9.5} cy={5.3} r={2.2} fill={color} />
+          <Path
+            d="M16.5 5.5l-3.9 4.7-3.1.9-4.3 2.4M9.7 11.2l.7 4.2 5.2-.4M10.4 15.4L7.2 20.3"
+            {...line}
+            strokeWidth={2.6}
+          />
+        </>
+      )}
     </Svg>
   );
 }

@@ -19,13 +19,16 @@ import { useSession } from "@/stores/session";
 import type { RoomType } from "@/types/chat";
 import { formatTime } from "@/utils/chatTime";
 
-const TABS: { type: RoomType; label: string }[] = [
+// 클럽 채팅방은 아직 목록에 탭이 없다. 클럽 상세에서 들어간다.
+type ListTab = Exclude<RoomType, "CLUB">;
+
+const TABS: { type: ListTab; label: string }[] = [
   { type: "GROUP", label: "모임 채팅" },
   { type: "DIRECT", label: "1:1 채팅" },
 ];
 
 const SUMMARY: Record<
-  RoomType,
+  ListTab,
   { title: string; description: string; unit: string }
 > = {
   GROUP: {
@@ -50,8 +53,7 @@ const AVATAR_COLORS = [
 
 export default function ChatListScreen() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
-  const [tab, setTab] = useState<RoomType>("GROUP");
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [tab, setTab] = useState<ListTab>("GROUP");
   const rooms = useQuery({
     queryKey: ["rooms"],
     queryFn: getRooms,
@@ -67,8 +69,7 @@ export default function ChatListScreen() {
     );
   }
 
-  const ofTab = rooms.data?.filter((r) => r.type === tab) ?? [];
-  const list = unreadOnly ? ofTab.filter((r) => r.unreadCount > 0) : ofTab;
+  const list = rooms.data?.filter((r) => r.type === tab) ?? [];
   const summary = SUMMARY[tab];
 
   return (
@@ -96,7 +97,7 @@ export default function ChatListScreen() {
       <View style={styles.summary}>
         <View style={styles.summaryBadge}>
           <Text style={styles.summaryBadgeText}>
-            {summary.unit} {ofTab.length}
+            {summary.unit} {list.length}
           </Text>
         </View>
         <View style={styles.summaryText}>
@@ -105,17 +106,7 @@ export default function ChatListScreen() {
         </View>
       </View>
 
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>최근 대화</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="보기 방식 바꾸기"
-          onPress={() => setUnreadOnly((v) => !v)}
-          hitSlop={8}
-        >
-          <Text style={styles.filter}>{unreadOnly ? "안 읽음" : "전체"} ▾</Text>
-        </Pressable>
-      </View>
+      <Text style={styles.sectionTitle}>최근 대화</Text>
 
       <View>
         {rooms.isPending && <ActivityIndicator />}
@@ -126,9 +117,7 @@ export default function ChatListScreen() {
           </>
         )}
         {rooms.data && list.length === 0 && (
-          <Text style={styles.sub}>
-            {unreadOnly ? "안 읽은 대화가 없어요." : "아직 대화가 없어요."}
-          </Text>
+          <Text style={styles.sub}>아직 대화가 없어요.</Text>
         )}
         {list.map((r) => {
           const palette = AVATAR_COLORS[r.roomId % AVATAR_COLORS.length];
@@ -207,13 +196,7 @@ const styles = StyleSheet.create({
   summaryTitle: { fontSize: 14, fontWeight: "800", color: colors.text },
   summaryDescription: { fontSize: 12, color: colors.subText },
 
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
   sectionTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
-  filter: { fontSize: 12, color: colors.subText },
 
   item: {
     flexDirection: "row",

@@ -49,7 +49,10 @@ export interface PageResponse<T> {
 }
 
 // 참가 조건
+export type JoinScope = "MEMBERS_ONLY" | "ANYONE";
 export interface PostConditions {
+  levelBasis?: "SELF" | "OWN_LEVEL";
+  attendanceRateMin?: 50 | 70 | 90 | null;
   levelMin: Level | null;
   levelMax: Level | null;
   gender: Gender | null;
@@ -71,6 +74,8 @@ export interface Participant extends PostAuthor {
 
 // 모집글 목록 및 카드
 export interface PostSummary {
+  club?: { clubId: number; name: string } | null;
+  joinScope?: JoinScope | null;
   postId: number;
   title: string;
   sport: Sport;
@@ -109,6 +114,8 @@ export interface PostDetail extends PostSummary {
 
 // 모집글 생성 요청
 export interface CreatePostRequest {
+  clubId?: number;
+  joinScope?: JoinScope;
   title: string;
   sport: Sport;
   sportOther: string | null;

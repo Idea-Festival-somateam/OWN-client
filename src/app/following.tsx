@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import React from "react";
 import {
   View,
@@ -79,13 +80,14 @@ export default function Following() {
           <Pressable
             key={post.postId}
             style={styles.card}
-            onPress={() => router.push(`/meetings/${post.postId}` as const)}
+            onPress={() => router.push(`/users/${post.author.userId}`)}
           >
             <View style={styles.profile}>
               <Text style={styles.emoji}>{sportIcon(post.sport)}</Text>
             </View>
 
             <View style={styles.info}>
+              <PostInfo post={post} />
               <Text style={styles.name} numberOfLines={1}>
                 {post.author.nickname} 님이 만든 모임
               </Text>

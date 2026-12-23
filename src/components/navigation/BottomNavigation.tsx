@@ -1,6 +1,8 @@
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { useSession } from "@/stores/session";
 import ChatIcon from "../../../image/Icon chat.svg";
 import HomeIcon from "../../../image/Icon home.svg";
 import MapIcon from "../../../image/Icon map.svg";
@@ -11,6 +13,7 @@ type TabName = "home" | "search" | "map" | "chat" | "my";
 
 interface BottomNavigationProps {
   activeTab?: TabName;
+  floating?: boolean;
 }
 
 const TABS: {
@@ -19,41 +22,58 @@ const TABS: {
   label: string;
 }[] = [
   { name: "home", icon: HomeIcon, label: "홈" },
-  { name: "search", icon: SearchTabIcon, label: "검색" },
+  { name: "search", icon: SearchTabIcon, label: "탐색" },
   { name: "map", icon: MapIcon, label: "지도" },
   { name: "chat", icon: ChatIcon, label: "채팅" },
-  { name: "my", icon: UserIcon, label: "마이" },
+  { name: "my", icon: UserIcon, label: "내 프로필" },
 ];
 
 export default function BottomNavigation({
-  activeTab = "my",
+  activeTab,
+  floating = false,
 }: BottomNavigationProps) {
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
+  const loggedIn = useSession((s) => s.isLoggedIn);
 
   const handleTabPress = (tab: TabName) => {
     if (tab === activeTab) return;
 
+    if (!loggedIn && (tab === "chat" || tab === "my")) {
+      router.push({
+        pathname: "/login-required",
+        params: { returnTo: tab === "chat" ? "/chats" : "/profile" },
+      });
+      return;
+    }
+
     switch (tab) {
       case "home":
-        router.replace("/home");
+        router.dismissTo(loggedIn ? "/home" : "/unUser/home");
         break;
       case "search":
-        router.replace("/explore");
+        router.dismissTo(loggedIn ? "/explore" : "/unUser/explore");
         break;
       case "map":
-        router.replace("/map");
+        router.dismissTo("/map");
         break;
       case "chat":
-        router.replace("/chats");
+        router.dismissTo("/chats");
         break;
       case "my":
-        router.replace("/profile");
+        router.dismissTo("/profile");
         break;
     }
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        floating && styles.floating,
+        floating && { bottom: Math.max(bottom, 6) },
+      ]}
+    >
       {TABS.map((tab) => {
         const isActive = activeTab === tab.name;
         const IconComponent = tab.icon;
@@ -87,6 +107,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
+  },
+
+  floating: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    marginBottom: 0,
   },
 
   tab: {

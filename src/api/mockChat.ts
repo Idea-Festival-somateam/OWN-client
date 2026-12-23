@@ -1,4 +1,4 @@
-import { ApiError } from "@/api/client";
+import { ApiError, USE_MOCK } from "@/api/client";
 import { mockProfile } from "@/api/mockProfile";
 import type { ChatMessage, ChatRoom } from "@/types/chat";
 
@@ -21,10 +21,12 @@ const message = (senderId: number, senderName: string, content: string): ChatMes
 const room = (
   info: Pick<ChatRoom, "type" | "title" | "partnerId" | "memberCount" | "sendBlocked">,
   messages: ChatMessage[],
+  meeting?: { roomId: number; postId: number },
 ): Room => ({
   info: {
     ...info,
-    roomId: ++nextId,
+    roomId: meeting?.roomId ?? ++nextId,
+    postId: meeting?.postId ?? null,
     lastMessage: "",
     lastMessageAt: null,
     unreadCount: messages.length,
@@ -45,22 +47,42 @@ const samples = () => [
       message(100, "달리기좋아", "안녕하세요! 수요일 저녁에 가볍게 3km 달려요 😊"),
       message(101, "김러너", "운동화만 챙겨 가면 되죠?"),
     ],
+    USE_MOCK ? { roomId: 1, postId: 1 } : undefined,
   ),
   room(
     {
       type: "GROUP",
-      title: "주말 아침 3대3 농구",
+      title: USE_MOCK ? "함께하는 저녁 러닝" : "주말 아침 3대3 농구",
       partnerId: null,
       memberCount: 6,
       sendBlocked: "MEETING_ENDED",
     },
     [message(101, "김러너", "오늘 즐거웠어요!")],
+    USE_MOCK ? { roomId: 4, postId: 4 } : undefined,
   ),
 ];
 
 const rooms = () => {
   const me = mockProfile.currentId();
-  if (!byUser.has(me)) byUser.set(me, samples());
+  if (!byUser.has(me)) {
+    const initial = samples();
+    if (USE_MOCK) {
+      initial.push(
+        room(
+          {
+            type: "GROUP",
+            title: "초보 배드민턴 한 게임",
+            partnerId: null,
+            memberCount: 2,
+            sendBlocked: null,
+          },
+          [],
+          { roomId: 2, postId: 2 },
+        ),
+      );
+    }
+    byUser.set(me, initial);
+  }
   return byUser.get(me)!;
 };
 

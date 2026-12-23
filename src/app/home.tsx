@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import { useSports } from "@/api/usePosts";
 import React, { useEffect, useState } from "react";
 import {
@@ -17,15 +18,15 @@ import Svg, { Path } from "react-native-svg";
 import Wordmark from "../../image/wordmark.svg";
 import BellIcon from "../../image/Icon bell.svg";
 import SearchIcon from "../../image/search Icon.svg";
-import HomeIcon from "../../image/Icon home.svg";
-import SearchTabIcon from "../../image/Icon search.svg";
-import MapIcon from "../../image/Icon map.svg";
-import ChatIcon from "../../image/Icon chat.svg";
-import UserIcon from "../../image/Icon user.svg";
+import BottomNavigation from "@/components/navigation/BottomNavigation";
 import PinIcon from "../../image/pin.svg";
 
 import { MyLocation } from "@/components/MyLocation";
 import { ListStatus } from "@/components/ListStatus";
+import {
+  NETWORK_ERROR_BAR_SPACE,
+  NetworkErrorBar,
+} from "@/components/NetworkErrorBar";
 import { PostThumbnail } from "@/components/PostThumbnail";
 import { useFollowingPosts, usePosts } from "@/hooks/usePosts";
 import {
@@ -38,7 +39,7 @@ import {
   sportLabel,
 } from "@/utils/post";
 import { useSession } from "@/stores/session";
-import { api } from "@/api/client";
+import { api, isNetworkError } from "@/api/client";
 import { useQuery } from "@tanstack/react-query";
 
 const COLORS = {
@@ -116,6 +117,16 @@ export default function Home() {
   const following = useFollowingPosts(1);
   const followingPost = following.posts[0];
 
+  // 서버에 닿지 못했으면 아래에 연결 오류 안내를 한 번만 띄운다. 재시도는 실패한 목록을
+  // 지금 검색어·종목 그대로 다시 받는다 (조건은 쿼리 키에 들어 있다).
+  const offline =
+    isNetworkError(meetings.error) || isNetworkError(following.error);
+  const retrying = meetings.isFetching || following.isFetching;
+  const retryList = () => {
+    if (meetings.error) meetings.refetch();
+    if (following.error) following.refetch();
+  };
+
   const [followingTitle, followingText] = followingPost
     ? [
         `${followingPost.author.nickname} 님이 만든 모임`,
@@ -147,14 +158,6 @@ export default function Home() {
 
   const handleMeetingPress = (postId: number) => {
     router.push(`/meetings/${postId}` as const);
-  };
-
-  const navigate = (page: string) => {
-    if (page === "home") {
-      router.replace("/home" as any);
-    } else {
-      router.push(`/${page}` as any);
-    }
   };
 
   if (!isLoggedIn) return <Redirect href="/login" />;
@@ -259,6 +262,7 @@ export default function Home() {
             error={meetings.error}
             emptyText="아직 모집 중인 모임이 없어요."
             onRetry={meetings.refetch}
+            networkErrorBar
           />
         )}
 
@@ -274,6 +278,7 @@ export default function Home() {
             <PostThumbnail post={meeting} style={styles.meetingImage} />
 
             <View style={styles.meetingInfo}>
+              <PostInfo post={meeting} />
               <Text style={styles.meetingTitle} numberOfLines={1}>
                 {meeting.title}
               </Text>
@@ -326,7 +331,7 @@ export default function Home() {
             disabled={!followingPost && !following.error}
             onPress={() =>
               followingPost
-                ? handleMeetingPress(followingPost.postId)
+                ? router.push(`/users/${followingPost.author.userId}`)
                 : following.refetch()
             }
           >
@@ -338,7 +343,12 @@ export default function Home() {
 
             <View style={styles.followingInfo}>
               <Text style={styles.followingTitle} numberOfLines={1}>
-                {followingTitle}
+                {followingPost?.club
+                  ? followingPost.club.name +
+                    (followingPost.joinScope === "MEMBERS_ONLY"
+                      ? " · 멤버만"
+                      : "")
+                  : followingTitle}
               </Text>
 
               <Text style={styles.followingDescription} numberOfLines={1}>
@@ -356,7 +366,10 @@ export default function Home() {
             style={[
               styles.floatingButton,
               {
-                bottom: Math.max(insets.bottom, 6) + 72,
+                bottom:
+                  Math.max(insets.bottom, 6) +
+                  72 +
+                  (offline ? NETWORK_ERROR_BAR_SPACE : 0),
               },
             ]}
             onPress={() =>
@@ -369,35 +382,16 @@ export default function Home() {
             <AppIcon name="plus" color={COLORS.white} size={27} />
           </Pressable>
 
+          {offline && (
+            <NetworkErrorBar
+              onRetry={retryList}
+              retrying={retrying}
+              style={{ bottom: Math.max(insets.bottom, 6) + 72 }}
+            />
+          )}
+
           {/* 하단 내비게이션 */}
-          <View
-            style={[
-              styles.bottomNavigation,
-              { bottom: Math.max(insets.bottom, 6) },
-            ]}
-          >
-            {[
-              { name: "home", route: "home", icon: HomeIcon },
-              { name: "search", route: "explore", icon: SearchTabIcon },
-              { name: "map", route: "map", icon: MapIcon },
-              { name: "chat", route: "chats", icon: ChatIcon },
-              { name: "user", route: "profile", icon: UserIcon },
-            ].map((item, index) => {
-              const IconComponent = item.icon;
-
-              return (
-                <Pressable
-                  key={item.name}
-                  style={styles.navItem}
-                  onPress={() => navigate(item.route)}
-                >
-                  <IconComponent width={23} height={23} />
-
-                  {index === 0 && <View style={styles.activeDot} />}
-                </Pressable>
-              );
-            })}
-          </View>
+          <BottomNavigation activeTab="home" floating />
         </>
       )}
     </View>
@@ -671,34 +665,6 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
 
-  bottomNavigation: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    height: 64,
-    backgroundColor: COLORS.black,
-    borderRadius: 35,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: 8,
-  },
-
-  navItem: {
-    flex: 1,
-    height: "100%",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  activeDot: {
-    position: "absolute",
-    bottom: 4,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: COLORS.white,
-  },
 
   bellButton: {
     width: 32,

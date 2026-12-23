@@ -1,7 +1,10 @@
+import { PostIdentity } from "@/components/PostOptions";
+import type { PostingClub } from "@/api/postClubs";
+import { sportLabel } from "@/utils/post";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -10,14 +13,37 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { RegionLevelItem as RegionItem } from "@/api/regions";
+import { colors } from "@/constants/theme";
 import { useRegionLevel } from "@/hooks/useRegions";
 
 type PickerType = "date" | "start" | "end" | null;
 type DropdownType = "city" | "district" | "dong" | null;
+type FieldKey = "title" | "sport" | "region" | "date" | "time";
+
+// 빈 필수 항목 아래에 보여줄 문구 (피그마 G-04)
+const REQUIRED: Record<FieldKey, string> = {
+  title: "모임 제목을 입력해 주세요.",
+  sport: "운동 종목을 선택해 주세요.",
+  region: "활동 지역을 선택해 주세요.",
+  date: "운동 날짜를 선택해 주세요.",
+  time: "운동 시간을 선택해 주세요.",
+};
+
+// 입력칸 아래의 오류 문구
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <View style={styles.errorRow} accessibilityLiveRegion="polite">
+      <Text style={styles.errorMark}>!</Text>
+      <Text style={styles.errorText}>{message}</Text>
+    </View>
+  );
+}
 
 export default function BasicInfoScreen() {
   const router = useRouter();
@@ -29,9 +55,13 @@ export default function BasicInfoScreen() {
     sportOther?: string;
   }>();
 
-  const sport = params.sport ?? "";
-  const sportName = params.sportName ?? sport;
-  const sportOther = params.sportOther ?? "";
+  const [asClub, setAsClub] = useState(false);
+  const [club, setClub] = useState<PostingClub | null>(null);
+  const sport = club?.sport ?? params.sport ?? "";
+  const sportName = club
+    ? sportLabel(club.sport, club.sportOther)
+    : (params.sportName ?? sport);
+  const sportOther = club ? (club.sportOther ?? "") : (params.sportOther ?? "");
 
   // 기본 정보 관리
   const [title, setTitle] = useState("");
@@ -99,10 +129,32 @@ export default function BasicInfoScreen() {
     return `${hours}:${minutes}`;
   };
 
-  // 필수 정보 입력 여부
-  const isValid = Boolean(
-    title.trim() && sport && isRegionSelected && date && startTime && endTime,
-  );
+  // 비어 있는 필수 항목. 공백만 입력한 제목도 빈 것으로 본다.
+  const missing: Record<FieldKey, boolean> = {
+    title: !title.trim(),
+    sport: !sport || (asClub && !club),
+    region: !isRegionSelected,
+    date: !date,
+    time: !startTime || !endTime,
+  };
+  const isValid = !Object.values(missing).some(Boolean);
+
+  // 다음을 한 번 누른 뒤부터 빈 항목을 모두 알려준다. 제목은 입력칸을 벗어나면 바로 알려준다.
+  const [submitted, setSubmitted] = useState(false);
+  const [titleTouched, setTitleTouched] = useState(false);
+  const errorOf = (key: FieldKey) =>
+    missing[key] && (submitted || (key === "title" && titleTouched))
+      ? REQUIRED[key]
+      : undefined;
+
+  // 다음을 눌렀을 때 첫 번째 빈 항목으로 스크롤한다.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // 화면에 그리지 않는 값이라 상태로 바꾸지 않고 한 객체에 담아 둔다.
+  const [fieldY] = useState<Partial<Record<FieldKey, number>>>(() => ({}));
+  const trackY =
+    (key: FieldKey) => (e: { nativeEvent: { layout: { y: number } } }) => {
+      fieldY[key] = e.nativeEvent.layout.y;
+    };
 
   // 시·도 선택
   const handleCitySelect = (item: RegionItem) => {
@@ -234,7 +286,16 @@ export default function BasicInfoScreen() {
 
   // 다음 버튼
   const handleNext = () => {
-    if (!isValid || !date || !startTime || !endTime) return;
+    if (!isValid || !date || !startTime || !endTime) {
+      setSubmitted(true);
+      const first = (Object.keys(missing) as FieldKey[]).find(
+        (key) => missing[key],
+      );
+      const y = first ? fieldY[first] : undefined;
+      if (y !== undefined)
+        scrollRef.current?.scrollTo({ y: Math.max(y - 16, 0), animated: true });
+      return;
+    }
 
     const start = new Date(date);
 
@@ -269,6 +330,7 @@ export default function BasicInfoScreen() {
     router.push({
       pathname: "/meetings/create/detail",
       params: {
+        ...(club ? { clubId: String(club.clubId), clubName: club.name } : {}),
         sport,
         sportName,
         sportOther: sport === "OTHER" ? sportOther : "",
@@ -297,6 +359,7 @@ export default function BasicInfoScreen() {
       </Pressable>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -308,8 +371,17 @@ export default function BasicInfoScreen() {
 
         <Text style={styles.sectionTitle}>기본 정보</Text>
 
+        <PostIdentity
+          club={club}
+          onChange={setClub}
+          show={asClub}
+          setShow={setAsClub}
+        />
         {/* 모임 제목 */}
-        <View style={styles.field}>
+        <View
+          style={[styles.field, errorOf("title") && styles.fieldError]}
+          onLayout={trackY("title")}
+        >
           <Text style={styles.label}>모임 제목</Text>
 
           <TextInput
@@ -319,16 +391,19 @@ export default function BasicInfoScreen() {
             value={title}
             onChangeText={setTitle}
             maxLength={40}
+            onBlur={() => setTitleTouched(true)}
             accessibilityLabel="모임 제목"
           />
+          <FieldError message={errorOf("title")} />
         </View>
 
         {/* 운동 종목 */}
-        <View style={styles.sportSection}>
+        <View style={styles.sportSection} onLayout={trackY("sport")}>
           <Text style={styles.label}>운동 종목</Text>
 
           <Pressable
             style={styles.sportBox}
+            disabled={asClub}
             onPress={() =>
               router.push({
                 pathname: "/meetings/create/sport",
@@ -336,24 +411,40 @@ export default function BasicInfoScreen() {
               })
             }
             accessibilityRole="button"
-            accessibilityLabel="다른 운동 선택"
+            accessibilityLabel={asClub ? "클럽 종목" : "다른 운동 선택"}
           >
             <View>
               <Text style={styles.sportName}>
-                {sport === "OTHER" ? `기타 (${sportOther})` : sportName}
+                {asClub && !club
+                  ? "클럽을 선택해 주세요"
+                  : sport === "OTHER"
+                    ? `기타 (${sportOther})`
+                    : sportName}
               </Text>
             </View>
 
-            <View style={styles.changeSport}>
-              <Text style={styles.changeText}>다른 운동 선택</Text>
+            {!asClub && (
+              <View style={styles.changeSport}>
+                <Text style={styles.changeText}>다른 운동 선택</Text>
 
-              <Ionicons name="chevron-forward" size={14} color="#777777" />
-            </View>
+                <Ionicons name="chevron-forward" size={14} color="#777777" />
+              </View>
+            )}
           </Pressable>
+          <FieldError
+            message={
+              asClub && !club && errorOf("sport")
+                ? "클럽을 선택해 주세요."
+                : errorOf("sport")
+            }
+          />
         </View>
 
         {/* 활동 지역 */}
-        <View style={styles.field}>
+        <View
+          style={[styles.field, errorOf("region") && styles.fieldError]}
+          onLayout={trackY("region")}
+        >
           <Text style={styles.label}>활동 지역</Text>
 
           {/* 시·도 */}
@@ -396,11 +487,13 @@ export default function BasicInfoScreen() {
               </Text>
             </View>
           )}
+          <FieldError message={errorOf("region")} />
         </View>
 
         {/* 운동 날짜 */}
         <Pressable
-          style={styles.field}
+          style={[styles.field, errorOf("date") && styles.fieldError]}
+          onLayout={trackY("date")}
           onPress={() => setPicker("date")}
           accessibilityRole="button"
           accessibilityLabel="운동 날짜 선택"
@@ -410,10 +503,14 @@ export default function BasicInfoScreen() {
           <Text style={[styles.valueText, !date && styles.placeholder]}>
             {date ? formatDate(date) : "날짜를 선택해 주세요"}
           </Text>
+          <FieldError message={errorOf("date")} />
         </Pressable>
 
         {/* 운동 시간 */}
-        <View style={styles.field}>
+        <View
+          style={[styles.field, errorOf("time") && styles.fieldError]}
+          onLayout={trackY("time")}
+        >
           <Text style={styles.label}>운동 시간</Text>
 
           <View style={styles.timeRow}>
@@ -441,6 +538,7 @@ export default function BasicInfoScreen() {
               </Text>
             </Pressable>
           </View>
+          <FieldError message={errorOf("time")} />
         </View>
       </ScrollView>
 
@@ -479,16 +577,13 @@ export default function BasicInfoScreen() {
 
       {/* 하단 다음 버튼 */}
       <View style={styles.footer}>
+        {/* 빈 항목이 있어도 누를 수 있어야 어떤 항목이 빠졌는지 알려줄 수 있다 */}
         <Pressable
-          style={[styles.nextButton, !isValid && styles.disabledButton]}
-          disabled={!isValid}
+          style={styles.nextButton}
           onPress={handleNext}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !isValid }}
         >
-          <Text style={[styles.nextText, !isValid && styles.disabledText]}>
-            다음
-          </Text>
+          <Text style={styles.nextText}>다음</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -546,6 +641,28 @@ const styles = StyleSheet.create({
     borderBottomColor: "#E5E5E5",
     paddingBottom: 22,
     marginBottom: 28,
+  },
+
+  fieldError: {
+    borderBottomColor: colors.danger,
+  },
+
+  errorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 10,
+  },
+
+  errorMark: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.danger,
+  },
+
+  errorText: {
+    fontSize: 13,
+    color: colors.danger,
   },
 
   label: {
@@ -718,13 +835,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
     color: "#FFFFFF",
-  },
-
-  disabledButton: {
-    backgroundColor: "#EEEEEE",
-  },
-
-  disabledText: {
-    color: "#666666",
   },
 });

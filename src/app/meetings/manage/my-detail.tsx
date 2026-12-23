@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import { toApiError } from "@/api/client";
 import { cancelParticipation, getMeetingDetail } from "@/api/meetings";
 import { useClock } from "@/api/useClock";
@@ -16,6 +17,7 @@ import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -320,12 +322,18 @@ export default function MyMeetingDetailScreen() {
     }
 
     if (meeting.chatRoomId && meeting.chatRoomId > 0)
-      router.push(`/chats/${meeting.chatRoomId}` as any);
+      router.push(`/chats/${meeting.chatRoomId}`);
   };
 
   // 모임 장소 확인
-  const handleLocation = () => {
-    Alert.alert("모임 장소", location);
+  const handleLocation = async () => {
+    try {
+      await Linking.openURL(
+        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`,
+      );
+    } catch {
+      Alert.alert("오류", "Google 지도를 열 수 없습니다.");
+    }
   };
 
   // 바텀시트 닫기
@@ -405,6 +413,7 @@ export default function MyMeetingDetailScreen() {
 
         {/* 모임 제목 */}
         <View style={styles.meetingHeader}>
+          <PostInfo post={meeting} detail />
           <Text style={styles.meetingTitle}>{title}</Text>
 
           <Text style={styles.meetingSubtitle}>

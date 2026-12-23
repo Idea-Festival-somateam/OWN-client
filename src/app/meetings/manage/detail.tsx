@@ -1,3 +1,6 @@
+import { PostInfo } from "@/components/PostOptions";
+import { canManagePost } from "@/utils/postOptions";
+import { usePostRole } from "@/api/postClubs";
 import { toApiError } from "@/api/client";
 import {
   cancelMeeting,
@@ -138,6 +141,8 @@ export default function MeetingDetailScreen() {
 
   // 모임 정보
   const [meeting, setMeeting] = useState<PostDetail | null>(null);
+
+  const role = usePostRole(meeting?.club?.clubId);
 
   // 로딩 및 오류
   const [loading, setLoading] = useState(true);
@@ -283,15 +288,14 @@ export default function MeetingDetailScreen() {
   // 사용자 상태
   const isAuthor = meeting.myParticipation === "AUTHOR";
 
+  const manager = canManagePost(meeting, isAuthor, role);
   const isJoined = meeting.myParticipation === "CONFIRMED";
 
   const hasStarted = new Date(meeting.startAt).getTime() <= clock;
 
-  // 모집 취소 및 삭제 가능 여부
-  const canManage =
-    isAuthor &&
-    !hasStarted &&
-    (meeting.status === "OPEN" || meeting.status === "CLOSED");
+  const canEdit =
+    manager && (meeting.status === "OPEN" || meeting.status === "CLOSED");
+  const canManage = canEdit && !hasStarted;
 
   // 모임장 외 참가자가 없다면 삭제
   const isDelete = meeting.confirmedCount <= 1;
@@ -457,6 +461,7 @@ export default function MeetingDetailScreen() {
         {/* 모임 대표 카드 */}
         <View style={styles.meetingBanner}>
           <View style={styles.bannerInfo}>
+            <PostInfo post={meeting} detail />
             <Text style={styles.meetingTitle}>{title}</Text>
 
             <Text style={styles.meetingSubtitle}>
@@ -531,7 +536,7 @@ export default function MeetingDetailScreen() {
 
       {/* 하단 액션 버튼 */}
       {/* 모임 수정 버튼 */}
-      {isAuthor && (
+      {canEdit && (
         <View style={styles.footer}>
           <Pressable
             style={styles.editButton}
@@ -544,11 +549,11 @@ export default function MeetingDetailScreen() {
               })
             }
           >
-            <Text style={styles.editButtonText}>모임 수정하기</Text>
+            <Text style={styles.editButtonText}>모임 정보 수정</Text>
           </Pressable>
         </View>
       )}
-      {(canManage || !isAuthor) && (
+      {(canManage || (!manager && !isAuthor)) && (
         <View style={styles.footer}>
           {canManage ? (
             // 모임장: 모집 취소 또는 삭제

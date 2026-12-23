@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import { useClock } from "@/api/useClock";
 import { useSession } from "@/stores/session";
 import { useSports } from "@/api/usePosts";
@@ -18,16 +19,15 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import SearchIcon from "../../image/search Icon.svg";
-import HomeIcon from "../../image/Icon home.svg";
-import SearchTabIcon from "../../image/Icon search.svg";
-import MapIcon from "../../image/Icon map.svg";
-import ChatIcon from "../../image/Icon chat.svg";
-import UserIcon from "../../image/Icon user.svg";
+import BottomNavigation from "@/components/navigation/BottomNavigation";
 import MateBlue from "../../image/mate blue.svg";
 
 import { MyLocation } from "@/components/MyLocation";
+import { isNetworkError } from "@/api/client";
 import { ListStatus } from "@/components/ListStatus";
+import { NetworkErrorBar } from "@/components/NetworkErrorBar";
 import { PostThumbnail } from "@/components/PostThumbnail";
+import { ExploreTabs } from "@/components/ExploreTabs";
 import { usePosts } from "@/hooks/usePosts";
 import {
   closedLabel,
@@ -138,6 +138,11 @@ export default function Explore() {
     ...dateRange(selectedDate, now),
   });
 
+  // 서버에 닿지 못했으면 아래에 연결 오류 안내를 띄운다. 재시도는 지금 조건 그대로 다시 받는다.
+  const offline = isNetworkError(meetings.error);
+  const retrying = meetings.isFetching;
+  const retryList = () => meetings.refetch();
+
   // 목록이 사라지면 스크롤 위치도 초기화되므로, 접힌 제목을 다시 펼친다.
   const hasPosts = meetings.posts.length > 0;
   useEffect(() => {
@@ -167,20 +172,22 @@ export default function Explore() {
     } as any);
   };
 
+  // 결과가 없을 때 조건과 검색어를 처음 값으로 되돌린다.
+  const resetFilters = () => {
+    Keyboard.dismiss();
+    router.setParams({
+      category: "전체",
+      date: "전체",
+      status: "모집 중",
+      level: "누구나",
+      sort: "최신순",
+      search: "",
+    });
+  };
+
   const handleMeetingPress = (postId: number) => {
     Keyboard.dismiss();
     router.push(`${loggedIn ? "" : "/unUser"}/meetings/${postId}` as const);
-  };
-
-  const navigate = (page: string) => {
-    if (!loggedIn && page === "home") return router.replace("/unUser/home");
-    Keyboard.dismiss();
-
-    if (page === "explore") {
-      router.replace("/explore" as any);
-    } else {
-      router.push(`/${page}` as any);
-    }
   };
 
   return (
@@ -203,6 +210,8 @@ export default function Explore() {
               운동 종류와 일정으로 딱 맞는 모임을 찾아요.
             </Text>
           </Animated.View>
+
+          <ExploreTabs active="meetings" />
 
           <View style={styles.searchBox}>
             <SearchIcon width={19} height={19} />
@@ -268,7 +277,8 @@ export default function Explore() {
           </View>
         </View>
 
-        {!hasPosts && listHeader}
+        {/* 불러오지 못했을 때 '모임 0개'를 보이면 결과가 없는 것처럼 읽힌다 */}
+        {!hasPosts && !meetings.isError && listHeader}
 
         {hasPosts ? (
           <Animated.FlatList
@@ -302,6 +312,7 @@ export default function Explore() {
                 <PostThumbnail post={meeting} style={styles.meetingImage} />
 
                 <View style={styles.meetingInfo}>
+                  <PostInfo post={meeting} />
                   <Text style={styles.meetingTitle} numberOfLines={1}>
                     {meeting.title}
                   </Text>
@@ -348,6 +359,7 @@ export default function Explore() {
             error={meetings.error}
             emptyText=""
             onRetry={meetings.refetch}
+            networkErrorBar
           />
         ) : (
           <View style={styles.emptyState}>
@@ -358,38 +370,23 @@ export default function Explore() {
             <Text style={styles.emptyDescription}>
               필터를 바꾸거나 새로운 모임을 만들어보세요.
             </Text>
+
+            <Pressable style={styles.resetButton} onPress={resetFilters}>
+              <Text style={styles.resetButtonText}>필터 초기화</Text>
+            </Pressable>
           </View>
         )}
 
+        {!keyboardVisible && offline && (
+          <NetworkErrorBar
+            onRetry={retryList}
+            retrying={retrying}
+            style={{ bottom: Math.max(insets.bottom, 6) + 72 }}
+          />
+        )}
+
         {!keyboardVisible && (
-          <View
-            style={[
-              styles.bottomNavigation,
-              { bottom: Math.max(insets.bottom, 6) },
-            ]}
-          >
-            {[
-              { name: "home", route: "home", icon: HomeIcon },
-              { name: "search", route: "explore", icon: SearchTabIcon },
-              { name: "map", route: "map", icon: MapIcon },
-              { name: "chat", route: "chats", icon: ChatIcon },
-              { name: "user", route: "profile", icon: UserIcon },
-            ].map((item, index) => {
-              const IconComponent = item.icon;
-
-              return (
-                <Pressable
-                  key={item.name}
-                  style={styles.navItem}
-                  onPress={() => navigate(item.route)}
-                >
-                  <IconComponent width={23} height={23} />
-
-                  {index === 1 && <View style={styles.activeDot} />}
-                </Pressable>
-              );
-            })}
-          </View>
+          <BottomNavigation activeTab="search" floating />
         )}
       </View>
     </TouchableWithoutFeedback>
@@ -577,30 +574,18 @@ const styles = StyleSheet.create({
     marginTop: 17,
     textAlign: "center",
   },
-  bottomNavigation: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    height: 64,
+  resetButton: {
+    marginTop: 20,
+    paddingHorizontal: 22,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: COLORS.black,
-    borderRadius: 35,
-    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: 8,
-  },
-  navItem: {
-    flex: 1,
-    height: "100%",
     justifyContent: "center",
-    alignItems: "center",
   },
-  activeDot: {
-    position: "absolute",
-    bottom: 4,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: COLORS.white,
+  resetButtonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: "700",
   },
 });

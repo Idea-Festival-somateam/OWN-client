@@ -60,6 +60,20 @@ export const getFollowingPosts = async (
   return response.data;
 };
 
+// 그 사람이 주최한 모임. 로그인 없이 볼 수 있고, 모집 취소된 글은 빠진다.
+export const getHostedPosts = async (
+  userId: number,
+  params?: Pick<PostListParams, "page" | "size">,
+): Promise<PageResponse<PostSummary>> => {
+  if (USE_MOCK) return mockMeetings.getHostedPosts(userId, params);
+
+  const response = await meetingApi.get(`/v1/users/${userId}/hosted-posts`, {
+    params,
+  });
+
+  return response.data;
+};
+
 // 내 모집글 조회
 export const getMyPosts = async (
   params?: MyPostsParams,
@@ -125,9 +139,7 @@ export const updateMeeting = async (
   postId: number,
   data: UpdatePostRequest,
 ): Promise<PostDetail> => {
-  if (USE_MOCK) {
-    throw new Error("모임 수정 Mock API는 아직 구현되지 않았습니다.");
-  }
+  if (USE_MOCK) return mockMeetings.updateMeeting(postId, data);
 
   const response = await meetingApi.patch(`/v1/posts/${postId}`, data);
 
@@ -139,9 +151,7 @@ export const updateMeetingSchedule = async (
   postId: number,
   data: UpdateScheduleRequest,
 ): Promise<UpdateScheduleResponse> => {
-  if (USE_MOCK) {
-    throw new Error("일정 변경 Mock API는 아직 구현되지 않았습니다.");
-  }
+  if (USE_MOCK) return mockMeetings.updateMeetingSchedule(postId, data);
 
   const response = await meetingApi.patch(`/v1/posts/${postId}/schedule`, data);
 
@@ -176,9 +186,7 @@ export async function deleteMeeting(postId: number): Promise<void> {
 export const joinMeeting = async (
   postId: number,
 ): Promise<JoinPostResponse> => {
-  if (USE_MOCK) {
-    throw new Error("참가 신청 Mock API는 아직 구현되지 않았습니다.");
-  }
+  if (USE_MOCK) return mockMeetings.joinMeeting(postId);
 
   const response = await meetingApi.post<JoinPostResponse>(
     `/v1/posts/${postId}/participations`,

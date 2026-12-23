@@ -1,3 +1,4 @@
+import { postOptions } from "@/utils/postOptions";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -29,6 +30,11 @@ export default function LocationScreen() {
 
   // 이전 화면에서 입력한 모임 정보
   const meetingInfo = useLocalSearchParams<{
+    clubId?: string;
+    clubName?: string;
+    joinScope?: string;
+    levelBasis?: string;
+    attendance?: string;
     sport: string;
     sportName: string;
     sportOther: string;
@@ -142,6 +148,7 @@ export default function LocationScreen() {
       const level = levelCodeOf(meetingInfo.level) ?? null;
 
       const created = await createMeeting({
+        ...postOptions(meetingInfo, level),
         title: meetingInfo.title,
         sport: meetingInfo.sport,
         sportOther: meetingInfo.sportOther || null,
@@ -151,13 +158,6 @@ export default function LocationScreen() {
         endAt: meetingInfo.endTime,
         deadlineAt: null,
         capacity: Number(meetingInfo.capacity),
-        conditions: {
-          levelMin: level,
-          levelMax: level,
-          gender: null,
-          ageMin: null,
-          ageMax: null,
-        },
         imageUrls:
           photo && uploadedRef.current ? [uploadedRef.current.imageUrl] : [],
         description: meetingInfo.description,
@@ -293,7 +293,19 @@ export default function LocationScreen() {
               <Text style={styles.summaryLabel}>운동 종목</Text>
 
               <Text style={styles.summaryValue}>
+                {meetingInfo.clubId &&
+                  meetingInfo.clubName +
+                    " · " +
+                    (meetingInfo.joinScope === "ANYONE" ? "누구나" : "멤버만") +
+                    "\n"}
                 {meetingInfo.sportName || "-"}
+                {levelCodeOf(meetingInfo.level) &&
+                meetingInfo.levelBasis === "OWN_LEVEL"
+                  ? " · OWN 등급"
+                  : ""}
+                {meetingInfo.attendance
+                  ? " · 출석률 " + meetingInfo.attendance + "% 이상"
+                  : ""}
                 {meetingInfo.level ? ` · ${meetingInfo.level}` : ""}
               </Text>
             </View>

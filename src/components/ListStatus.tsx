@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
   Pressable,
@@ -6,25 +7,39 @@ import {
   View,
 } from "react-native";
 
-import { toApiError } from "@/api/client";
+import { isNetworkError, toApiError } from "@/api/client";
 import { colors } from "@/constants/theme";
 
-/** 목록 자리에 보여주는 불러오는 중·오류·빈 목록 안내 */
+/**
+ * 목록 자리에 보여주는 불러오는 중·오류·빈 목록 안내.
+ * networkErrorBar를 켜면 연결 오류는 화면 아래 NetworkErrorBar가 알리므로,
+ * 여기서는 같은 문구를 다시 쓰지 않고 연결 끊김 그림만 보여준다.
+ */
 export function ListStatus({
   loading,
   error,
   emptyText,
   onRetry,
+  networkErrorBar = false,
 }: {
   loading: boolean;
   error: unknown;
   emptyText: string;
   onRetry: () => void;
+  networkErrorBar?: boolean;
 }) {
   if (loading) {
     return (
       <View style={styles.box}>
         <ActivityIndicator color={colors.text} />
+      </View>
+    );
+  }
+
+  if (networkErrorBar && isNetworkError(error)) {
+    return (
+      <View style={styles.box} accessibilityLabel="네트워크 연결 끊김">
+        <Ionicons name="cloud-offline-outline" size={40} color={colors.subText} />
       </View>
     );
   }
