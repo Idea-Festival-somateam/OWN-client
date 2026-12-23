@@ -1,3 +1,6 @@
+import { PostInfo } from "@/components/PostOptions";
+import { canManagePost } from "@/utils/postOptions";
+import { usePostRole } from "@/api/postClubs";
 import { Image } from "expo-image";
 import { toApiError } from "@/api/client";
 
@@ -82,6 +85,7 @@ export default function MeetingDetail() {
     retry: false,
   });
 
+  const role = usePostRole(query.data?.club?.clubId);
   if (!meeting) {
     return (
       <View style={styles.notFound}>
@@ -105,12 +109,28 @@ export default function MeetingDetail() {
     (userId != null && authorId != null
       ? userId === authorId
       : meeting.myParticipation === "AUTHOR");
+  const manager =
+    query.data && loggedIn && canManagePost(query.data, isAuthor, role);
   const participating =
     loggedIn && !isAuthor && meeting.myParticipation === "CONFIRMED";
   const joined = confirmed || (fromJoin === "yes" && participating);
   const member = isAuthor || participating;
   const isClosed = meeting.status !== "OPEN";
 
+  const reason = query.data?.joinable?.reason;
+  const restricted =
+    loggedIn &&
+    !member &&
+    !query.data?.joinable?.available &&
+    (reason === "CLUB_MEMBERS_ONLY"
+      ? "클럽 멤버만 참가할 수 있어요."
+      : reason === "CLUB_KICKED"
+        ? "이 클럽 모임에는 참가할 수 없어요."
+        : reason === "CONDITION_NOT_MET" &&
+            (query.data?.conditions.attendanceRateMin ||
+              query.data?.conditions.levelBasis === "OWN_LEVEL")
+          ? "참가 조건을 충족하지 못했어요."
+          : null);
   // 신고하기
   const handleReport = () => {
     router.push({
@@ -125,7 +145,7 @@ export default function MeetingDetail() {
   // 참가 확인 모달 열기
   const handleJoin = () => {
     if (joining || joined) return;
-    if (isAuthor) {
+    if (isAuthor && manager) {
       router.push({
         pathname: "/meetings/manage/detail",
         params: { postId: id },
@@ -152,7 +172,8 @@ export default function MeetingDetail() {
 
   // 실제 참가 신청 API 호출
   const handleConfirmJoin = async () => {
-    if (lock.current || joined || isClosed || member || !loggedIn) return;
+    if (restricted || lock.current || joined || isClosed || member || !loggedIn)
+      return;
     lock.current = true;
 
     try {
@@ -364,6 +385,21 @@ export default function MeetingDetail() {
         </View>
 
         {/* 제목 및 소개 */}
+        <PostInfo post={query.data} detail />
+        {manager && !isAuthor && (
+          <Pressable
+            style={styles.joinButton}
+            onPress={() =>
+              router.push({
+                pathname: "/meetings/manage/detail",
+                params: { postId: id },
+              })
+            }
+          >
+            <Text style={styles.joinButtonText}>클럽 모집글 관리</Text>
+          </Pressable>
+        )}
+        {restricted && <Text style={styles.description}>{restricted}</Text>}
         <Text style={styles.meetingTitle}>{meeting.title}</Text>
 
         <Text style={styles.description}>{meeting.description}</Text>
@@ -478,17 +514,25 @@ export default function MeetingDetail() {
           style={[styles.joinButton, isClosed && styles.closedButton]}
           onPress={handleJoin}
           disabled={
-            (loggedIn && profile.isPending) || (isClosed && !member) || joined
+            !!restricted ||
+            (isAuthor && !manager) ||
+            (loggedIn && profile.isPending) ||
+            (isClosed && !member) ||
+            joined
           }
         >
           <Text style={styles.joinButtonText}>
-            {isAuthor
-              ? "내 모임 관리"
-              : participating
-                ? "참가 내역 보기"
-                : isClosed
-                  ? "모집이 마감되었어요"
-                  : "참가하기"}
+            {restricted
+              ? "참가 불가"
+              : isAuthor
+                ? manager
+                  ? "내 모임 관리"
+                  : "내 모집글"
+                : participating
+                  ? "참가 내역 보기"
+                  : isClosed
+                    ? "모집이 마감되었어요"
+                    : "참가하기"}
           </Text>
         </Pressable>
       </View>

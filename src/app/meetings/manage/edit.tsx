@@ -1,3 +1,5 @@
+import { canManagePost } from "@/utils/postOptions";
+import { getPostRole } from "@/api/postClubs";
 import { useQueryClient } from "@tanstack/react-query";
 import { toApiError } from "@/api/client";
 import {
@@ -79,8 +81,16 @@ export default function MeetingEditScreen() {
 
         if (!active) return;
 
-        if (data.myParticipation !== "AUTHOR") {
-          throw new Error("모임장만 수정할 수 있습니다.");
+        const role = data.club
+          ? await getPostRole(data.club.clubId)
+          : undefined;
+        if (!active) return;
+        if (!canManagePost(data, data.myParticipation === "AUTHOR", role)) {
+          throw new Error(
+            data.joinScope
+              ? "클럽 모집글 수정 권한이 없습니다."
+              : "모임장만 수정할 수 있습니다.",
+          );
         }
 
         setMeeting(data);

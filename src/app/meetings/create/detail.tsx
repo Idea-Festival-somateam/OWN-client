@@ -1,3 +1,4 @@
+import { Choices } from "@/components/PostOptions";
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -24,6 +25,8 @@ export default function DetailInfoScreen() {
 
   // 기본 정보 화면에서 전달받은 데이터
   const basicInfo = useLocalSearchParams<{
+    clubId?: string;
+    clubName?: string;
     sport: string;
     sportName: string;
     sportOther: string;
@@ -34,6 +37,10 @@ export default function DetailInfoScreen() {
     startTime: string;
     endTime: string;
   }>();
+
+  const [scope, setScope] = useState("MEMBERS_ONLY");
+  const [basis, setBasis] = useState("SELF");
+  const [attendance, setAttendance] = useState("");
 
   // 모집 인원
   const [capacity, setCapacity] = useState("");
@@ -76,6 +83,9 @@ export default function DetailInfoScreen() {
       params: {
         ...basicInfo,
         capacity: String(capacity),
+        ...(basicInfo.clubId ? { joinScope: scope } : {}),
+        levelBasis: basis,
+        attendance,
         level: level,
         description: description.trim(),
       },
@@ -135,6 +145,39 @@ export default function DetailInfoScreen() {
           )}
         </View>
 
+        {basicInfo.clubId && (
+          <Choices
+            label={basicInfo.clubName + " · 참가 자격"}
+            value={scope}
+            onChange={setScope}
+            options={[
+              ["MEMBERS_ONLY", "멤버만"],
+              ["ANYONE", "누구나"],
+            ]}
+          />
+        )}
+        <Choices
+          label="출석률"
+          value={attendance}
+          onChange={setAttendance}
+          options={[
+            ["", "조건 없음"],
+            ["50", "50% 이상"],
+            ["70", "70% 이상"],
+            ["90", "90% 이상"],
+          ]}
+        />
+        {basicInfo.sport !== "OTHER" && (
+          <Choices
+            label="수준 기준"
+            value={basis}
+            onChange={setBasis}
+            options={[
+              ["SELF", "본인 수준"],
+              ["OWN_LEVEL", "OWN 등급"],
+            ]}
+          />
+        )}
         {/* 운동 수준 */}
         <View style={styles.levelSection}>
           <Text style={styles.label}>운동 수준 (선택)</Text>

@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import { useClock } from "@/api/useClock";
 import { useSession } from "@/stores/session";
 import { useSports } from "@/api/usePosts";
@@ -323,6 +324,7 @@ export default function Explore() {
                 <PostThumbnail post={meeting} style={styles.meetingImage} />
 
                 <View style={styles.meetingInfo}>
+                  <PostInfo post={meeting} />
                   <Text style={styles.meetingTitle} numberOfLines={1}>
                     {meeting.title}
                   </Text>

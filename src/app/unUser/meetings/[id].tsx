@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import { Image } from "expo-image";
 import { usePost } from "@/api/usePosts";
 import React from "react";
@@ -111,6 +112,7 @@ export default function MeetingDetail() {
         </View>
 
         {/* 제목 및 소개 */}
+        <PostInfo post={query.data} detail />
         <Text style={styles.meetingTitle}>{meeting.title}</Text>
 
         <Text style={styles.description}>{meeting.description}</Text>

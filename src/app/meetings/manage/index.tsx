@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import { toApiError } from "@/api/client";
 import { getMyParticipations, getMyPosts } from "@/api/meetings";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
@@ -23,6 +24,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 type MeetingStatus = "참가한 모임" | "만든 모임" | "종료" | "취소";
 
 interface Meeting {
+  post: PostSummary;
   id: number;
   title: string;
   date: string;
@@ -140,6 +142,7 @@ function toMeeting(
   }
 
   return {
+    post,
     id: post.postId,
     title: post.title,
     date: formatDate(post.startAt),
@@ -439,6 +442,7 @@ export default function MyMeetingsScreen() {
               </View>
 
               <View style={styles.meetingInfo}>
+                <PostInfo post={meeting.post} />
                 <View style={styles.meetingTitleRow}>
                   <Text style={styles.meetingTitle} numberOfLines={1}>
                     {meeting.title}

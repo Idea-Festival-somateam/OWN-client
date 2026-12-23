@@ -1,3 +1,4 @@
+import { mockPostingClub } from "./postClubs";
 import type {
   CancelParticipationResponse,
   CreatePostRequest,
@@ -406,6 +407,12 @@ export const mockMeetings = {
       status: "OPEN",
       closedReason: null,
 
+      ...(data.clubId === mockPostingClub.clubId
+        ? {
+            club: { clubId: data.clubId, name: mockPostingClub.name },
+            joinScope: data.joinScope,
+          }
+        : {}),
       conditions: copy(data.conditions),
 
       thumbnailUrl: data.imageUrls?.[0] ?? null,
