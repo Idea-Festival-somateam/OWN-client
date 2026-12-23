@@ -129,12 +129,6 @@ export async function updateMyProfile(body: Partial<ProfileUpdate>) {
     });
   }
   await savePreferences(body);
-  if (body.genderPublic !== undefined || body.agePublic !== undefined) {
-    await api.patch("/v1/me/visibility", {
-      genderPublic: body.genderPublic,
-      agePublic: body.agePublic,
-    });
-  }
 }
 
 /** 공개 설정. 보낸 필드만 바뀐다. */
