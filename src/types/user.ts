@@ -93,7 +93,10 @@ export type SportRecord = {
   performanceAverage: number | null;
   levelComparison: { higher: number; same: number; lower: number } | null;
   mvpCount: number;
-  videoGrade: { level: Level } | null;
+  videoGrade: {
+    level: Level;
+    motions?: { motion: string; name: string; level: Level }[];
+  } | null;
 };
 
 // 다른 회원에게 보일지 여부 (PATCH /v1/me/visibility)

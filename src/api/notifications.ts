@@ -19,6 +19,7 @@ export type NotificationType =
   | "MESSAGE_REQUEST_ACCEPTED"
   | "CLUB_JOIN_REQUESTED"
   | "CLUB_JOIN_APPROVED"
+  | "VIDEO_ANALYSIS_FINISHED"
   | "CLUB_JOIN_REJECTED"
   | "CLUB_KICKED"
   | "CLUB_ROLE_CHANGED"
@@ -42,6 +43,7 @@ export type AppNotification = {
   aiGenerated?: boolean;
   postId: number | null;
   requestId: number | null;
+  analysisId?: number | null;
   clubId: number | null;
   read: boolean;
   createdAt: string;
@@ -261,6 +263,13 @@ export async function notificationHref(
     case "CLUB_JOIN_REJECTED":
     case "CLUB_KICKED":
       return n.clubId ? `/clubs/${n.clubId}` : null;
+    case "VIDEO_ANALYSIS_FINISHED":
+      return n.analysisId
+        ? {
+            pathname: "/video-grade",
+            params: { analysisId: String(n.analysisId) },
+          }
+        : null;
     default:
       return null;
   }

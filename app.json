@@ -40,7 +40,16 @@
           "locationWhenInUsePermission": "내 동네를 표시하기 위해 현재 위치를 사용해요."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "운동 동작 영상을 촬영하기 위해 카메라를 사용해요.",
+          "microphonePermission": "동영상 촬영 시 소리를 녹음할 수 있어요. 분석에는 사진만 보내요.",
+          "photosPermission": "프로필 사진이나 운동 영상을 선택하기 위해 사진 보관함을 사용해요."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -137,6 +137,11 @@ export default function Notifications() {
                 {notification.aiGenerated ? "AI 작성 · " : ""}{notification.body}
               </Text>
 
+              {notification.type === "VIDEO_ANALYSIS_FINISHED" && (
+                <Text style={styles.notificationDescription}>
+                  AI 분석은 정확하지 않을 수 있어요. 참고만 해 주세요.
+                </Text>
+              )}
               <Text style={styles.notificationTime}>
                 {timeAgo(notification.createdAt)}
               </Text>

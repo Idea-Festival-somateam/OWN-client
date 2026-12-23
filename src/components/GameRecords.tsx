@@ -82,6 +82,13 @@ export function GameRecords({ user }: { user: UserPublic }) {
               />
             )}
           </View>
+          {!!current.record.videoGrade?.motions?.length && (
+            <Text style={styles.sub}>
+              {current.record.videoGrade.motions
+                .map((m) => m.name + " " + levelLabel(m.level, "아직 없음"))
+                .join(" · ")}
+            </Text>
+          )}
           {current.record.videoGrade && (
             <Text style={styles.sub}>
               AI 분석은 정확하지 않을 수 있어요. 참고만 해 주세요.

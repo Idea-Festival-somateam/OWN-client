@@ -104,11 +104,22 @@ export default function MyProfileScreen() {
           }
         />
       )}
+      {me.data && (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.video}
+          onPress={() => router.push("/video-grade")}
+        >
+          <Text style={styles.videoLabel}>AI 영상 등급 · 영상 분석하기　›</Text>
+        </Pressable>
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  video: { paddingVertical: 14 },
+  videoLabel: { fontWeight: "700", color: colors.text },
   more: { fontSize: 24, lineHeight: 28, color: colors.text },
   buttons: { flexDirection: "row", gap: 10 },
 });
