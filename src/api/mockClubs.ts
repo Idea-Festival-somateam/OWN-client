@@ -3,6 +3,8 @@ import type {
   ClubDetail,
   ClubListParams,
   ClubSummary,
+  CreateClubRequest,
+  UpdateClubRequest,
   MyClubItem,
 } from "@/types/club";
 import type { PageResponse } from "@/types/meeting";
@@ -169,7 +171,53 @@ export function findMockClub(clubId: number) {
   return club;
 }
 
+function checkName(name: string, exceptId?: number) {
+  const key = (value: string) => value.replaceAll(" ", "").toLowerCase();
+  if (clubs.some((c) => c.clubId !== exceptId && key(c.name) === key(name))) {
+    throw new ApiError(
+      "CLUB_NAME_DUPLICATED",
+      "이미 있는 이름이에요. 다른 이름을 써 주세요.",
+    );
+  }
+}
+
 export const mockClubs = {
+  async create(input: CreateClubRequest) {
+    await delay();
+    checkName(input.name);
+    const club: ClubDetail = {
+      ...input,
+      clubId: Math.max(0, ...clubs.map((c) => c.clubId)) + 1,
+      memberCount: 1,
+      leader: leader(100, "나"),
+      myRole: "LEADER",
+      myJoinRequest: null,
+      joinable: null,
+      createdAt: daysFromNow(0),
+    };
+    clubs.unshift(club);
+    return copy(club);
+  },
+
+  async update(id: number, changes: UpdateClubRequest) {
+    await delay();
+    const club = findMockClub(id);
+    if (club.myRole !== "LEADER" && club.myRole !== "STAFF") {
+      throw new ApiError("NOT_CLUB_STAFF", "클럽장과 운영진만 바꿀 수 있어요.");
+    }
+    if (changes.name !== undefined) checkName(changes.name, id);
+    if (changes.capacity !== undefined && changes.capacity < club.memberCount) {
+      throw new ApiError(
+        "CLUB_CAPACITY_BELOW_MEMBERS",
+        "현재 멤버 수보다 적게 설정할 수 없어요.",
+      );
+    }
+    Object.assign(club, changes);
+    if (changes.description === "") club.description = null;
+    if (changes.imageUrl === "") club.imageUrl = null;
+    return copy(club);
+  },
+
   async list(params: ClubListParams = {}) {
     await delay();
     const q = params.q?.trim().toLowerCase();

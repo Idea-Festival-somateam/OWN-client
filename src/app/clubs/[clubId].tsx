@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { getClub } from "@/api/clubs";
@@ -11,12 +11,14 @@ import { colors } from "@/constants/theme";
 import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
 import { sportLabel } from "@/utils/post";
+import { canEditClub } from "@/utils/clubForm";
 
-/** 클럽 상세 (피그마 클럽 07~13). 정보만 보여준다 */
+/** 클럽 상세 (피그마 클럽 07~13) */
 export default function ClubDetailScreen() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
   const id = Number(clubId);
   const generation = useSession((s) => s.generation);
+  const loggedIn = useSession((s) => s.isLoggedIn);
   const { labelOf } = useRegions();
   const club = useQuery({
     queryKey: ["club", id, generation],
@@ -27,7 +29,9 @@ export default function ClubDetailScreen() {
   const data = club.data;
 
   return (
-    <Screen back>
+    <Screen back footer={loggedIn && data && canEditClub(data.myRole) ? (
+      <Button label="클럽 정보 수정" onPress={() => router.push(`/clubs/${id}/edit`)} />
+    ) : undefined}>
       {club.isPending && <ActivityIndicator style={styles.loading} />}
       {club.isError && (
         <View style={styles.error}>
