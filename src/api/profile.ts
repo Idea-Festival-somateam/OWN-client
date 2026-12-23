@@ -1,6 +1,7 @@
 import { api, USE_MOCK } from "@/api/client";
 import { mockProfile } from "@/api/mockProfile";
 import type {
+  Attendance,
   DayOfWeek,
   Gender,
   MyProfile,
@@ -8,6 +9,7 @@ import type {
   ProfileUpdate,
   Region,
   SportLevel,
+  SportRecord,
   TimeSlot,
   UserPublic,
   Visibility,
@@ -63,6 +65,8 @@ type ServerMe = {
   preferredTimes: PreferredTime[];
   followerCount?: number;
   followingCount?: number;
+  attendance?: Attendance;
+  sportRecords?: SportRecord[];
 };
 
 function toMyProfile(me: ServerMe): MyProfile {
@@ -82,6 +86,8 @@ function toMyProfile(me: ServerMe): MyProfile {
     regionPublic: me.visibility.regionPublic,
     followerCount: me.followerCount,
     followingCount: me.followingCount,
+    attendance: me.attendance,
+    sportRecords: me.sportRecords,
   };
 }
 

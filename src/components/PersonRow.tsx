@@ -16,11 +16,13 @@ type Person = {
 export function PersonRow({
   person,
   description,
+  descriptionLines,
   onPress,
   children,
 }: {
   person: Person;
   description?: string;
+  descriptionLines?: number;
   /** 없으면 눌리지 않는다 */
   onPress?: () => void;
   children?: ReactNode;
@@ -58,7 +60,11 @@ export function PersonRow({
           <Text style={styles.name} numberOfLines={1}>
             {person.nickname}
           </Text>
-          {description && <Text style={styles.description}>{description}</Text>}
+          {description && (
+            <Text style={styles.description} numberOfLines={descriptionLines}>
+              {description}
+            </Text>
+          )}
         </View>
       </Pressable>
       {children}

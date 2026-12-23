@@ -210,12 +210,3 @@ export async function deleteMessage(roomId: number, messageId: number) {
   if (USE_CHAT_MOCK) return mockChat.remove(roomId, messageId);
   await socketDelete(roomId, messageId);
 }
-
-/** 1:1은 '메시지 요청'을 보내서 시작한다. 요청 화면이 생기기 전까지는 막아 둔다. */
-export async function openDirectRoom(userId: number): Promise<number> {
-  if (USE_CHAT_MOCK) return mockChat.openDirect(userId);
-  throw new ApiError(
-    "CHAT_REQUEST_NOT_READY",
-    "1:1 채팅은 메시지 요청으로 시작해요. 준비 중이에요.",
-  );
-}

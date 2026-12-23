@@ -1,3 +1,5 @@
+import type { Attendance } from "@/types/user";
+
 // 운동 종목
 // 서버의 고정 종목 목록이 아직 확정되지 않아 string으로 정의
 export type Sport = string;
@@ -70,6 +72,8 @@ export interface PostAuthor {
 // 참가자 정보
 export interface Participant extends PostAuthor {
   isAuthor: boolean;
+  /** 모집글 작성자가 볼 때만 있다 */
+  attendance?: Attendance | null;
 }
 
 // 모집글 목록 및 카드

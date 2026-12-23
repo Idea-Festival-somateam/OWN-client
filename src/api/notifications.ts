@@ -1,6 +1,7 @@
 import type { Href } from "expo-router";
 
-import { api, ApiError, chatApi, USE_CHAT_MOCK, USE_MOCK } from "@/api/client";
+import { api, USE_MOCK } from "@/api/client";
+import { getMessageRequest } from "@/api/messageRequests";
 
 export type NotificationType =
   | "PARTICIPATION_CONFIRMED"
@@ -152,16 +153,6 @@ export async function markNotificationRead(notificationId: number) {
   await api.patch(`/v1/notifications/${notificationId}/read`);
 }
 
-/** 메시지 요청 하나. 수락됐을 때만 roomId가 있다. */
-async function getMessageRequestRoomId(requestId: number) {
-  if (USE_CHAT_MOCK)
-    throw new ApiError("REQUEST_NOT_FOUND", "메시지 요청을 찾을 수 없어요.");
-  const response = await chatApi.get<{ roomId: number | null }>(
-    `/v1/chat/message-requests/${requestId}`,
-  );
-  return response.data.roomId;
-}
-
 const meetingHref = (
   pathname: "/meetings/manage/detail" | "/meetings/manage/my-detail",
   postId: number,
@@ -171,7 +162,7 @@ const meetingHref = (
  * 알림을 눌렀을 때 열 화면. 열 화면이 없으면 null이다.
  * - 참가 확정·참가 취소·모집 마감은 작성자가 받으므로 내가 만든 모임 상세로 간다.
  * - 일정 변경·모집 취소는 참가자가 받으므로 참가한 모임 상세로 간다.
- * - 메시지 요청은 요청함이 있는 채팅 탭으로, 수락 알림은 열린 1:1 방으로 간다.
+ * - 메시지 요청은 요청 상세로, 수락 알림은 열린 1:1 방으로 간다.
  * - 가입 신청 알림은 클럽장·운영진이 받으므로 가입 신청 목록으로, 다른 클럽 알림은 클럽 상세로 간다.
  */
 export async function notificationHref(
@@ -188,14 +179,14 @@ export async function notificationHref(
         ? meetingHref("/meetings/manage/my-detail", n.postId)
         : null;
     case "MESSAGE_REQUEST_RECEIVED":
-      return "/chats";
+      return n.requestId
+        ? `/message-requests/${n.requestId}`
+        : "/message-requests";
     case "MESSAGE_REQUEST_ACCEPTED": {
       if (!n.requestId) return "/chats";
       // 방 번호를 못 받으면 채팅 목록에서 찾을 수 있게 한다.
-      const roomId = await getMessageRequestRoomId(n.requestId).catch(
-        () => null,
-      );
-      return roomId ? `/chats/${roomId}` : "/chats";
+      const request = await getMessageRequest(n.requestId).catch(() => null);
+      return request?.roomId ? `/chats/${request.roomId}` : "/chats";
     }
     case "CLUB_JOIN_REQUESTED":
       return n.clubId ? `/clubs/${n.clubId}/join-requests` : null;

@@ -57,10 +57,10 @@ export function useFollowingPosts(size: number) {
 }
 
 /** 그 사람이 주최한 모임. 끝까지 내리면 fetchNextPage로 다음 쪽을 이어 받는다 */
-export function useHostedPosts(userId: number) {
+export function useHostedPosts(userId: number | undefined) {
   const query = useInfiniteQuery({
     queryKey: ["posts", "hosted", userId],
-    queryFn: ({ pageParam }) => getHostedPosts(userId, { page: pageParam }),
+    queryFn: ({ pageParam }) => getHostedPosts(userId!, { page: pageParam }),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
     enabled: Number.isInteger(userId),

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 
 import { getRooms } from "@/api/chat";
+import { getReceivedRequestCount } from "@/api/messageRequests";
 import { toApiError } from "@/api/client";
 import { Button } from "@/components/Button";
 import { ClubRoomNoticeSheet } from "@/components/ClubRoomNoticeSheet";
@@ -68,6 +69,13 @@ export default function ChatListScreen() {
     refetchInterval: 5000,
   });
 
+  const requests = useQuery({
+    queryKey: ["message-requests", "count"],
+    queryFn: getReceivedRequestCount,
+    enabled: isLoggedIn && tab === "DIRECT",
+    refetchInterval: 5000,
+  });
+
   if (!isLoggedIn) {
     return (
       <Redirect
@@ -102,17 +110,36 @@ export default function ChatListScreen() {
         ))}
       </View>
 
-      <View style={styles.summary}>
-        <View style={styles.summaryBadge}>
-          <Text style={styles.summaryBadgeText}>
-            {summary.unit} {list.length}
-          </Text>
+      {tab === "DIRECT" && !!requests.data ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`받은 메시지 요청 ${requests.data}개`}
+          onPress={() => router.push("/message-requests")}
+          style={[styles.summary, styles.requests]}
+        >
+          <View style={[styles.summaryBadge, styles.requestsBadge]}>
+            <Text style={styles.summaryBadgeText}>요청 {requests.data}</Text>
+          </View>
+          <View style={styles.summaryText}>
+            <Text style={styles.summaryTitle}>새로운 메시지 요청이 있어요</Text>
+            <Text style={styles.summaryDescription}>
+              수락하면 1:1 채팅이 시작돼요 ›
+            </Text>
+          </View>
+        </Pressable>
+      ) : (
+        <View style={styles.summary}>
+          <View style={styles.summaryBadge}>
+            <Text style={styles.summaryBadgeText}>
+              {summary.unit} {list.length}
+            </Text>
+          </View>
+          <View style={styles.summaryText}>
+            <Text style={styles.summaryTitle}>{summary.title}</Text>
+            <Text style={styles.summaryDescription}>{summary.description}</Text>
+          </View>
         </View>
-        <View style={styles.summaryText}>
-          <Text style={styles.summaryTitle}>{summary.title}</Text>
-          <Text style={styles.summaryDescription}>{summary.description}</Text>
-        </View>
-      </View>
+      )}
 
       <Text style={styles.sectionTitle}>최근 대화</Text>
 
@@ -193,6 +220,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: colors.surface,
   },
+  requests: { backgroundColor: colors.accentSoft },
+  requestsBadge: { backgroundColor: colors.accent },
   summaryBadge: {
     paddingHorizontal: 12,
     paddingVertical: 6,
