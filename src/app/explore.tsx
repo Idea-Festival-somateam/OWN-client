@@ -1,0 +1,550 @@
+import { useClock } from "@/api/useClock";
+import { useSession } from "@/stores/session";
+import { useSports } from "@/api/usePosts";
+import React, { useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  FlatList,
+  StyleSheet,
+  ScrollView,
+  StatusBar,
+  Keyboard,
+  TouchableWithoutFeedback,
+} from "react-native";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import SearchIcon from "../../image/search Icon.svg";
+import HomeIcon from "../../image/Icon home.svg";
+import SearchTabIcon from "../../image/Icon search.svg";
+import MapIcon from "../../image/Icon map.svg";
+import ChatIcon from "../../image/Icon chat.svg";
+import UserIcon from "../../image/Icon user.svg";
+import MateBlue from "../../image/mate blue.svg";
+
+import { ListStatus } from "@/components/ListStatus";
+import { PostThumbnail } from "@/components/PostThumbnail";
+import { usePosts } from "@/hooks/usePosts";
+import { useRegions } from "@/hooks/useRegions";
+import {
+  closedLabel,
+  dateRange,
+  formatStart,
+  levelCodeOf,
+  membersLabel,
+  sportCodeOf,
+  sportLabel,
+} from "@/utils/post";
+
+const COLORS = {
+  black: "#111111",
+  white: "#FFFFFF",
+  gray: "#F5F6F8",
+  text: "#555B66",
+  subText: "#969DA8",
+  border: "#EAECEF",
+};
+
+const fallbackSports = ["전체", "러닝", "농구", "배드민턴"];
+
+const SORTS = {
+  최신순: "LATEST",
+  "마감 임박순": "DEADLINE_SOON",
+} as const;
+
+export default function Explore() {
+  const options = useSports().data;
+  const categories = options?.length
+    ? ["전체", ...options.map((item) => item.name)]
+    : fallbackSports;
+  const loggedIn = useSession((s) => s.isLoggedIn);
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  const params = useLocalSearchParams<{
+    category?: string;
+    date?: string;
+    status?: string;
+    level?: string;
+    sort?: string;
+    region?: string;
+    search?: string;
+  }>();
+
+  const selectedCategory = params.category || "전체";
+  const selectedDate = params.date || "전체";
+  const selectedStatus = params.status || "모집 중";
+  const selectedLevel = params.level || "누구나";
+  const selectedSort = params.sort || "최신순";
+  const selectedRegion = params.region || "";
+  const { labelOf } = useRegions();
+  const searchText = params.search || "";
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () =>
+      setKeyboardVisible(true),
+    );
+    const hide = Keyboard.addListener("keyboardDidHide", () =>
+      setKeyboardVisible(false),
+    );
+
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  // 글자를 칠 때마다 부르지 않고, 잠깐 멈췄을 때 한 번만 검색한다.
+  const [query, setQuery] = useState(searchText.trim());
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+
+  const now = useClock();
+  const meetings = usePosts({
+    q: query || undefined,
+    sport:
+      options?.find((item) => item.name === selectedCategory)?.code ??
+      sportCodeOf(selectedCategory),
+    region: selectedRegion || undefined,
+    level: levelCodeOf(selectedLevel),
+    status: selectedStatus === "모두" ? "ALL" : "OPEN",
+    sort: SORTS[selectedSort as keyof typeof SORTS] ?? "LATEST",
+    ...dateRange(selectedDate, now),
+  });
+
+  const openConditions = () => {
+    Keyboard.dismiss();
+
+    router.push({
+      pathname: "/searchFilter",
+      params: {
+        category: selectedCategory,
+        date: selectedDate,
+        status: selectedStatus,
+        level: selectedLevel,
+        sort: selectedSort,
+        region: selectedRegion,
+        search: searchText,
+      },
+    } as any);
+  };
+
+  const handleMeetingPress = (postId: number) => {
+    Keyboard.dismiss();
+    router.push(`${loggedIn ? "" : "/unUser"}/meetings/${postId}` as const);
+  };
+
+  const navigate = (page: string) => {
+    if (!loggedIn && page === "home") return router.replace("/unUser/home");
+    Keyboard.dismiss();
+
+    if (page === "explore") {
+      router.replace("/explore" as any);
+    } else {
+      router.push(`/${page}` as any);
+    }
+  };
+
+  return (
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+      <View style={styles.screen}>
+        <StatusBar barStyle="dark-content" />
+
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+          <Text style={styles.title}>모임 찾아보기</Text>
+          <Text style={styles.subtitle}>
+            운동 종류와 일정으로 딱 맞는 모임을 찾아요.
+          </Text>
+
+          <View style={styles.searchBox}>
+            <SearchIcon width={19} height={19} />
+
+            <TextInput
+              style={styles.searchInput}
+              placeholder="운동명, 모임 이름 검색"
+              placeholderTextColor="#A2A8B1"
+              value={searchText}
+              onChangeText={(search) => router.setParams({ search })}
+              keyboardType="default"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              onSubmitEditing={Keyboard.dismiss}
+            />
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryRow}
+          >
+            {categories.map((category) => {
+              const selected = selectedCategory === category;
+
+              return (
+                <Pressable
+                  key={category}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    router.setParams({ category });
+                  }}
+                  style={[
+                    styles.categoryButton,
+                    selected && styles.categorySelected,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      selected && styles.categorySelectedText,
+                    ]}
+                  >
+                    {category}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <View style={styles.filterRow}>
+            <Pressable style={styles.locationButton} onPress={openConditions}>
+              <Text style={styles.locationIcon}>⌖</Text>
+              <Text style={styles.locationText}>
+                광주 {selectedRegion ? labelOf(selectedRegion) : "전체"}
+              </Text>
+              <Text style={styles.locationArrow}>▾</Text>
+            </Pressable>
+
+            <Pressable style={styles.conditionButton} onPress={openConditions}>
+              <Text style={styles.conditionText}>조건 설정</Text>
+              <Text style={styles.conditionArrow}>›</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.listHeader}>
+          <Text style={styles.listTitle}>모임 {meetings.total}개</Text>
+        </View>
+
+        {meetings.posts.length > 0 ? (
+          <FlatList
+            style={styles.scrollArea}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            data={meetings.posts}
+            keyExtractor={(meeting) => String(meeting.postId)}
+            onEndReached={() => {
+              if (meetings.hasNextPage && !meetings.isFetchingNextPage)
+                meetings.fetchNextPage();
+            }}
+            renderItem={({ item: meeting }) => (
+              <Pressable
+                style={styles.meetingCard}
+                onPress={() => handleMeetingPress(meeting.postId)}
+              >
+                <PostThumbnail post={meeting} style={styles.meetingImage} />
+
+                <View style={styles.meetingInfo}>
+                  <Text style={styles.meetingTitle} numberOfLines={1}>
+                    {meeting.title}
+                  </Text>
+
+                  <Text style={styles.meetingDate} numberOfLines={1}>
+                    {formatStart(meeting.startAt)} · {meeting.place}
+                  </Text>
+
+                  <View style={styles.meetingMeta}>
+                    <Text style={styles.meetingMetaText}>
+                      {sportLabel(meeting.sport, meeting.sportOther)}
+                    </Text>
+                    <Text style={styles.metaDot}>·</Text>
+                    <Text style={styles.meetingMetaText}>
+                      {membersLabel(meeting)}
+                    </Text>
+                    {closedLabel(meeting.status) && (
+                      <>
+                        <Text style={styles.metaDot}>·</Text>
+                        <Text style={styles.meetingMetaText}>
+                          {closedLabel(meeting.status)}
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                </View>
+              </Pressable>
+            )}
+            ListFooterComponent={
+              <Text style={styles.guideText}>
+                좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
+              </Text>
+            }
+          />
+        ) : meetings.isPending || meetings.isError ? (
+          <ListStatus
+            loading={meetings.isPending}
+            error={meetings.error}
+            emptyText=""
+            onRetry={meetings.refetch}
+          />
+        ) : (
+          <View style={styles.emptyState}>
+            <MateBlue width={190} height={210} />
+
+            <Text style={styles.emptyTitle}>조건에 맞는 모임이 없어요.</Text>
+
+            <Text style={styles.emptyDescription}>
+              필터를 바꾸거나 새로운 모임을 만들어보세요.
+            </Text>
+          </View>
+        )}
+
+        {!keyboardVisible && (
+          <View
+            style={[
+              styles.bottomNavigation,
+              { bottom: Math.max(insets.bottom, 6) },
+            ]}
+          >
+            {[
+              { name: "home", route: "home", icon: HomeIcon },
+              { name: "search", route: "explore", icon: SearchTabIcon },
+              { name: "map", route: "map", icon: MapIcon },
+              { name: "chat", route: "chats", icon: ChatIcon },
+              { name: "user", route: "profile", icon: UserIcon },
+            ].map((item, index) => {
+              const IconComponent = item.icon;
+
+              return (
+                <Pressable
+                  key={item.name}
+                  style={styles.navItem}
+                  onPress={() => navigate(item.route)}
+                >
+                  <IconComponent width={23} height={23} />
+                  {index === 1 && <View style={styles.activeDot} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </TouchableWithoutFeedback>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+  },
+  header: {
+    paddingHorizontal: 28,
+    backgroundColor: COLORS.white,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: COLORS.black,
+    letterSpacing: -0.7,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: COLORS.subText,
+    marginTop: 9,
+  },
+  searchBox: {
+    height: 60,
+    borderRadius: 17,
+    backgroundColor: COLORS.gray,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 18,
+    marginTop: 31,
+  },
+  searchInput: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 14,
+    color: COLORS.black,
+  },
+  categoryRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 20,
+    marginBottom: 12,
+  },
+  categoryButton: {
+    height: 42,
+    minWidth: 75,
+    paddingHorizontal: 17,
+    borderRadius: 24,
+    backgroundColor: COLORS.gray,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  categorySelected: {
+    backgroundColor: COLORS.black,
+  },
+  categoryText: {
+    fontSize: 13,
+    color: COLORS.text,
+    fontWeight: "500",
+  },
+  categorySelectedText: {
+    color: COLORS.white,
+  },
+  filterRow: {
+    height: 62,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+  },
+  locationButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  locationIcon: {
+    fontSize: 17,
+    color: COLORS.subText,
+  },
+  locationText: {
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  locationArrow: {
+    fontSize: 12,
+    color: COLORS.text,
+  },
+  conditionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  conditionText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.black,
+  },
+  conditionArrow: {
+    fontSize: 25,
+    color: COLORS.subText,
+  },
+  listHeader: {
+    paddingHorizontal: 28,
+    height: 66,
+    justifyContent: "center",
+  },
+  listTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: COLORS.black,
+  },
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 28,
+    paddingBottom: 100,
+  },
+  meetingCard: {
+    minHeight: 141,
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  meetingImage: {
+    width: 98,
+    height: 98,
+    borderRadius: 13,
+    backgroundColor: COLORS.gray,
+  },
+  meetingInfo: {
+    flex: 1,
+    marginLeft: 17,
+  },
+  meetingTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: COLORS.black,
+  },
+  meetingDate: {
+    fontSize: 13,
+    color: COLORS.subText,
+    marginTop: 12,
+  },
+  meetingMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 11,
+  },
+  meetingMetaText: {
+    fontSize: 13,
+    color: COLORS.text,
+  },
+  metaDot: {
+    marginHorizontal: 10,
+    color: COLORS.text,
+  },
+  guideText: {
+    fontSize: 11,
+    color: COLORS.subText,
+    marginTop: 27,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    paddingBottom: 65,
+  },
+  emptyTitle: {
+    fontSize: 21,
+    fontWeight: "800",
+    color: COLORS.black,
+    marginTop: 18,
+  },
+  emptyDescription: {
+    fontSize: 14,
+    color: COLORS.subText,
+    marginTop: 17,
+    textAlign: "center",
+  },
+  bottomNavigation: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    height: 64,
+    backgroundColor: COLORS.black,
+    borderRadius: 35,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    paddingHorizontal: 8,
+  },
+  navItem: {
+    flex: 1,
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  activeDot: {
+    position: "absolute",
+    bottom: 4,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: COLORS.white,
+  },
+});
