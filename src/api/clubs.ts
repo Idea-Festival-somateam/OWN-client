@@ -1,10 +1,14 @@
 import { api, chatApi, USE_CHAT_MOCK, USE_MOCK } from "@/api/client";
 import { mockClubs } from "@/api/mockClubs";
+import { Platform } from "react-native";
+import type { Photo } from "@/utils/pickPhoto";
 import type {
   ClubDetail,
   ClubJoinResult,
   ClubListParams,
   ClubSummary,
+  CreateClubRequest,
+  UpdateClubRequest,
   MyClubItem,
 } from "@/types/club";
 import type { PageResponse } from "@/types/meeting";
@@ -96,4 +100,40 @@ export async function getClubRoomId(clubId: number): Promise<number | null> {
     cursor = page.hasNext ? page.nextCursor : null;
   } while (cursor);
   return null;
+}
+
+export async function createClub(
+  input: CreateClubRequest,
+): Promise<ClubDetail> {
+  if (USE_MOCK) return mockClubs.create(input);
+  return (await api.post<ClubDetail>("/v1/clubs", input)).data;
+}
+
+export async function updateClub(
+  id: number,
+  changes: UpdateClubRequest,
+): Promise<ClubDetail> {
+  if (USE_MOCK) return mockClubs.update(id, changes);
+  return (await api.patch<ClubDetail>(`/v1/clubs/${id}`, changes)).data;
+}
+
+export async function uploadClubImage(photo: Photo) {
+  if (USE_MOCK) return photo.uri;
+  const form = new FormData();
+  const name = photo.type === "image/png" ? "club.png" : "club.jpg";
+  if (Platform.OS === "web") {
+    const response = await fetch(photo.uri);
+    form.append("file", await response.blob(), name);
+  } else {
+    form.append("file", { ...photo, name } as unknown as Blob);
+  }
+  const { data } = await api.post<{ imageUrl: string }>(
+    "/v1/clubs/images",
+    form,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 60_000,
+    },
+  );
+  return data.imageUrl;
 }
