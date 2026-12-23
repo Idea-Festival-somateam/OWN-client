@@ -189,17 +189,17 @@ export default function Explore() {
     Keyboard.dismiss();
 
     if (page === "home") {
-      router.replace("/unUser/home" as any);
+      router.replace("/unUser/home");
       return;
     }
 
     if (page === "explore") {
-      router.replace("/unUser/explore" as any);
+      router.replace("/unUser/explore");
       return;
     }
 
     if (page === "map") {
-      router.push("/map");
+      router.replace("/map");
       return;
     }
 
