@@ -154,9 +154,17 @@ export async function markRead(roomId: number, lastReadMessageId?: number) {
   await socketRead(roomId, lastReadMessageId);
 }
 
-export async function sendMessage(roomId: number, content: string) {
+/**
+ * clientMessageId는 메시지마다 newClientMessageId()로 한 번 만들고,
+ * 실패한 메시지를 다시 보낼 때는 같은 값을 넘긴다. 서버는 같은 값을 한 번만 저장한다.
+ */
+export async function sendMessage(
+  roomId: number,
+  content: string,
+  clientMessageId: string,
+) {
   if (USE_CHAT_MOCK) return mockChat.send(roomId, content);
-  await socketSend(roomId, content);
+  await socketSend(roomId, content, clientMessageId);
 }
 
 export async function deleteMessage(roomId: number, messageId: number) {

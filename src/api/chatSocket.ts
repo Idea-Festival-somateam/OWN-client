@@ -169,18 +169,23 @@ export function leaveRoom(roomId: number) {
 }
 
 // 같은 메시지를 다시 보내도 서버가 한 번만 저장하도록 앱이 만든 UUID를 붙인다.
-function uuid() {
+// 전송에 실패해 다시 보낼 때는 처음 만든 값을 그대로 넘겨야 중복 저장되지 않는다.
+export function newClientMessageId() {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
     const r = Math.floor(Math.random() * 16);
     return (c === "x" ? r : (r % 4) + 8).toString(16);
   });
 }
 
-export async function socketSend(roomId: number, content: string) {
+export async function socketSend(
+  roomId: number,
+  content: string,
+  clientMessageId: string,
+) {
   await joinRoom(roomId);
   return emitAck<unknown>("message:send", {
     roomId,
-    clientMessageId: uuid(),
+    clientMessageId,
     content,
   });
 }
