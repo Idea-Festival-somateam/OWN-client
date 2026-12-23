@@ -1,10 +1,6 @@
 // AI 검사·타임아웃 API 계약: own-docs/contracts/api/11-moderation.md
 
-export type ModerationCategory =
-  | "INSULT"
-  | "HATE"
-  | "SEXUAL"
-  | "PERSONAL_INFO";
+export type ModerationCategory = "INSULT" | "HATE" | "SEXUAL" | "PERSONAL_INFO";
 
 /** AI 검사에 걸린 글. 30일이 지나면 서버가 지운다 */
 export type FlaggedContent = {

@@ -27,13 +27,13 @@ type MessagesPatch = (old: MessagesCache | undefined) => MessagesCache | undefin
  * 방 멤버별 '마지막으로 읽은 메시지'를 돌려준다. (가짜 서버에서는 아무 일도 하지 않는다.)
  * 연결 문제로 방에 들어가지 못했거나 연결이 끊기면 connectionLost가 true가 되고,
  * reconnect로 같은 방에 다시 들어갈 수 있다.
- * timeoutUntil은 타임아웃으로 이 방에 보낼 수 없는 끝 시간, hiddenId는 방을 보는 동안 마지막으로 가려진 메시지다.
+ * timeoutUntil은 타임아웃으로 이 방에 보낼 수 없는 끝 시간, hiddenIds는 방을 보는 동안 가려진 메시지다 (먼저 가려진 순).
  */
 export function useChatRoomLive(roomId: number, enabled: boolean) {
   const queryClient = useQueryClient();
   const [members, setMembers] = useState<RoomMember[]>([]);
   const [timeoutUntil, setTimeoutUntil] = useState<string | null>(null);
-  const [hiddenId, setHiddenId] = useState<number | null>(null);
+  const [hiddenIds, setHiddenIds] = useState<number[]>([]);
   const [connectionLost, setConnectionLost] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   // 바뀔 때마다 효과를 다시 돌려 소켓 연결과 방 입장을 처음부터 한다.
@@ -144,7 +144,7 @@ export function useChatRoomLive(roomId: number, enabled: boolean) {
               })),
             },
         );
-        setHiddenId(p?.messageId ?? null);
+        setHiddenIds((ids) => [...ids, p.messageId]);
         queryClient.invalidateQueries({ queryKey: ["rooms"] });
         queryClient.invalidateQueries({ queryKey: ["moderation"] });
       }),
@@ -200,7 +200,7 @@ export function useChatRoomLive(roomId: number, enabled: boolean) {
   return {
     members,
     timeoutUntil,
-    hiddenId,
+    hiddenIds,
     connectionLost,
     reconnecting,
     reconnect,

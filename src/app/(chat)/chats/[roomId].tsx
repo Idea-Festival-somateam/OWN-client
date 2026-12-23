@@ -27,6 +27,7 @@ import {
 } from "@/api/chat";
 import { isRetryableChatError, newClientMessageId } from "@/api/chatSocket";
 import { isNetworkError, toApiError, USE_CHAT_MOCK } from "@/api/client";
+import { getMeetingDetail } from "@/api/meetings";
 import { getMyProfile } from "@/api/profile";
 import { useClock } from "@/api/useClock";
 import { BottomSheet, SheetBody, SheetTitle } from "@/components/BottomSheet";
@@ -95,7 +96,17 @@ export default function ChatRoomScreen() {
   const members = live.members;
   const now = useClock();
   const moderation = useMyModeration();
-  const [seenHidden, setSeenHidden] = useState<number | null>(null);
+  // 모임방은 어느 클럽의 모집글인지 모른다. 타임아웃 안내에 필요할 때만 모집글에서 찾는다.
+  const postId = room.data?.type === "GROUP" ? room.data.postId : null;
+  const post = useQuery({
+    queryKey: ["post", String(postId), "chat"],
+    queryFn: () => getMeetingDetail(postId!),
+    enabled:
+      isLoggedIn && !!postId && !!(moderation.data?.timeout ?? live.timeoutUntil),
+    retry: false,
+  });
+  // 가려진 메시지 안내를 어디까지 봤는지
+  const [seenHidden, setSeenHidden] = useState(0);
   // 보고 있는 클럽방에서 강퇴되거나 클럽이 해체되면 목록으로 나가서 안내한다.
   const goToClubTab = useCallback(
     () => router.dismissTo({ pathname: "/chats", params: { tab: "CLUB" } }),
@@ -315,20 +326,28 @@ export default function ChatRoomScreen() {
       ? live.timeoutUntil
       : null;
   const timeout = moderation.data?.timeout;
+  // 클럽장은 클럽방과 클럽 모집글의 방만 풀 수 있다.
+  const releasable =
+    info?.type === "CLUB"
+      ? { clubId: info.clubId, name: info.title }
+      : info?.type === "GROUP"
+        ? post.data?.club
+        : null;
   const released =
     !timedOut &&
     !!timeout &&
     Date.parse(timeout.until) > now &&
-    !!info?.clubId &&
-    timeout.releasedClubIds.includes(info.clubId);
+    !!releasable?.clubId &&
+    timeout.releasedClubIds.includes(releasable.clubId);
   // 방을 보는 동안 내 메시지가 가려지면 이유를 알려준다.
+  const newlyHidden = live.hiddenIds.slice(seenHidden);
   const hiddenMine =
-    live.hiddenId !== seenHidden &&
     !moderation.isFetching &&
     newestFirst.some(
       (m) =>
-        m.messageId === live.hiddenId && m.senderId === me.data?.userId,
+        newlyHidden.includes(m.messageId) && m.senderId === me.data?.userId,
     );
+  const closeHidden = () => setSeenHidden(live.hiddenIds.length);
   const reasons = categoryText(moderation.data?.lastFlagged ?? []);
   const warning = timeout
     ? {
@@ -413,7 +432,7 @@ export default function ChatRoomScreen() {
           <View style={styles.timeout}>
             <InfoBox
               title="클럽장이 타임아웃을 풀었어요"
-              body={`${info.title} 안에서만 다시 쓸 수 있어요.\n다른 곳은 ${formatDeadline(timeout.until)}까지 쓸 수 없어요.`}
+              body={`${releasable.name} 안에서만 다시 쓸 수 있어요.\n다른 곳은 ${formatDeadline(timeout.until)}까지 쓸 수 없어요.`}
             />
           </View>
         )}
@@ -425,14 +444,14 @@ export default function ChatRoomScreen() {
               title={`${timeout ? `${timeoutLength(timeout.startedAt, timeout.until)} ` : ""}타임아웃 중이에요 · ${remainingText(timedOut, now)}`}
               body={`${info.type === "DIRECT" ? "1:1 채팅은 클럽장이 풀 수 없어요. " : ""}${formatDeadline(timedOut)}에 풀려요.`}
             />
-            {(info.type === "CLUB" || info.type === "GROUP") && (
+            {!!releasable?.clubId && (
               <Pressable
                 accessibilityRole="link"
                 hitSlop={8}
                 onPress={() =>
                   router.push({
                     pathname: "/moderation",
-                    params: info.clubId ? { clubId: String(info.clubId) } : {},
+                    params: { clubId: String(releasable.clubId) },
                   })
                 }
               >
@@ -476,7 +495,7 @@ export default function ChatRoomScreen() {
       </KeyboardAvoidingView>
       <BottomSheet
         visible={hiddenMine}
-        onClose={() => setSeenHidden(live.hiddenId)}
+        onClose={closeHidden}
       >
         <SheetTitle>메시지가 가려졌어요</SheetTitle>
         <SheetBody>
@@ -486,7 +505,7 @@ export default function ChatRoomScreen() {
         {warning && (
           <InfoBox accent title={warning.title} body={warning.body} />
         )}
-        <Button label="확인" onPress={() => setSeenHidden(live.hiddenId)} />
+        <Button label="확인" onPress={closeHidden} />
       </BottomSheet>
     </SafeAreaView>
   );

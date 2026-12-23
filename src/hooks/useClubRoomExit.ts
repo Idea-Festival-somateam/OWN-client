@@ -4,7 +4,10 @@ import { useCallback } from "react";
 
 import { connectChat, onChat } from "@/api/chatSocket";
 import { USE_CHAT_MOCK } from "@/api/client";
-import { type ClubRoomNotice, useClubRoomNoticeStore } from "@/stores/clubRoomNotice";
+import {
+  type ClubRoomNotice,
+  useClubRoomNoticeStore,
+} from "@/stores/clubRoomNotice";
 import type { ChatRoom } from "@/types/chat";
 
 type Exit = { roomId: number; reason?: string };

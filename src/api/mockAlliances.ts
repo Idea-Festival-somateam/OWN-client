@@ -44,8 +44,7 @@ const page = <T>(content: T[]): PageResponse<T> => ({
   totalPages: 1,
   hasNext: false,
 });
-const clubOf = async (id: number): Promise<ClubSummary> =>
-  mockClubs.detail(id);
+const clubOf = async (id: number): Promise<ClubSummary> => mockClubs.detail(id);
 
 export const mockAlliances = {
   list: async (clubId: number): Promise<PageResponse<Alliance>> =>

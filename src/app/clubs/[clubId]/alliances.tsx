@@ -102,6 +102,9 @@ function Alliances({ club }: { club: ClubDetail }) {
 
   return (
     <Screen back title="연합 클럽" description={club.name}>
+      {action.error && !open && (
+        <Text style={styles.error}>{action.error.message}</Text>
+      )}
       {!ready ? (
         <ListStatus
           loading={!failed}
@@ -118,9 +121,6 @@ function Alliances({ club }: { club: ClubDetail }) {
         />
       ) : (
         <>
-          {action.error && !open && (
-            <Text style={styles.error}>{action.error.message}</Text>
-          )}
           {received.items.length > 0 && (
             <View>
               <Text style={styles.heading}>받은 요청 {received.total}</Text>

@@ -30,11 +30,7 @@ import { colors } from "@/constants/theme";
 import { useMyModeration } from "@/hooks/useMyModeration";
 import { useSession } from "@/stores/session";
 import type { ReleaseStatus } from "@/types/moderation";
-import {
-  remainingText,
-  strikeNotice,
-  timeoutLength,
-} from "@/utils/moderation";
+import { remainingText, strikeNotice, timeoutLength } from "@/utils/moderation";
 import { formatDeadline } from "@/utils/post";
 
 const MAX = 200;

@@ -30,7 +30,12 @@ const base = {
 };
 
 test("출석률은 5번부터 보여준다", () => {
-  const few = { recordCount: 3, attendedCount: null, lateCount: null, rate: null };
+  const few = {
+    recordCount: 3,
+    attendedCount: null,
+    lateCount: null,
+    rate: null,
+  };
   const enough = { recordCount: 15, attendedCount: 12, lateCount: 2, rate: 80 };
   const none = { recordCount: 5, attendedCount: 0, lateCount: 0, rate: 0 };
   assert.equal(record.attendanceText(few), "기록 모으는 중 · 3/5회");

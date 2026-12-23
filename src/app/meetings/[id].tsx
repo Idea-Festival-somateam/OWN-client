@@ -875,6 +875,7 @@ const styles = StyleSheet.create({
   bottomArea: {
     paddingHorizontal: 28,
     paddingTop: 10,
+    gap: 10,
     backgroundColor: COLORS.white,
   },
 

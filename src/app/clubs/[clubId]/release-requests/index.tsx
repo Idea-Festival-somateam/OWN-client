@@ -15,7 +15,9 @@ import { formatDeadline } from "@/utils/post";
 
 /** 타임아웃 해제 요청 목록 (피그마 검사 09) */
 export default function ReleaseRequestsScreen() {
-  return <ClubGate need="leader">{(club) => <Requests club={club} />}</ClubGate>;
+  return (
+    <ClubGate need="leader">{(club) => <Requests club={club} />}</ClubGate>
+  );
 }
 
 function Requests({ club }: { club: ClubDetail }) {
