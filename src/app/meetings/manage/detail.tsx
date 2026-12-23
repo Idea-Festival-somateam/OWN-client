@@ -13,6 +13,7 @@ import {
 import { useClock } from "@/api/useClock";
 import { useRegions } from "@/hooks/useRegions";
 import type { Level, PostDetail, PostStatus } from "@/types/meeting";
+import { showAlert } from "@/utils/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -25,7 +26,6 @@ import {
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Pressable,
@@ -382,7 +382,7 @@ export default function MeetingDetailScreen() {
     } catch (error) {
       const apiError = toApiError(error);
 
-      Alert.alert("참가 신청에 실패했어요.", apiError.message);
+      showAlert("참가 신청에 실패했어요.", apiError.message);
 
       setJoinModalVisible(false);
 
@@ -430,7 +430,7 @@ export default function MeetingDetailScreen() {
     } catch (error) {
       const apiError = toApiError(error);
 
-      Alert.alert("처리하지 못했어요.", apiError.message);
+      showAlert("처리하지 못했어요.", apiError.message);
 
       setCancelModalVisible(false);
 

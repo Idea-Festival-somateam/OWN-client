@@ -6,7 +6,6 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +19,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { RegionLevelItem as RegionItem } from "@/api/regions";
 import { colors } from "@/constants/theme";
 import { useRegionLevel } from "@/hooks/useRegions";
+import { showAlert } from "@/utils/dialog";
 
 type PickerType = "date" | "start" | "end" | null;
 type DropdownType = "city" | "district" | "dong" | null;
@@ -306,7 +306,7 @@ export default function BasicInfoScreen() {
     end.setHours(endTime.getHours(), endTime.getMinutes(), 0, 0);
 
     if (start <= new Date()) {
-      Alert.alert(
+      showAlert(
         "운동 시간 확인",
         "현재 시간 이후로 운동 시간을 설정해 주세요.",
       );
@@ -316,14 +316,14 @@ export default function BasicInfoScreen() {
     // 서버에는 시·군·구 코드(Region)를 보낸다. 읍·면·동은 화면에만 쓴다.
     const region = selectedDistrict!.code;
     if (start.getTime() > Date.now() + 30 * 24 * 60 * 60 * 1000) {
-      Alert.alert(
+      showAlert(
         "운동 시간 확인",
         "운동 시간은 지금부터 30일 안으로 설정해 주세요.",
       );
       return;
     }
     if (end <= start) {
-      Alert.alert("운동 시간 확인", "종료 시간은 시작 시간보다 늦어야 해요.");
+      showAlert("운동 시간 확인", "종료 시간은 시작 시간보다 늦어야 해요.");
       return;
     }
 

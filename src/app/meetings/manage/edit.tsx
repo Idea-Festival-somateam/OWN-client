@@ -10,6 +10,7 @@ import {
 
 import { useRegions } from "@/hooks/useRegions";
 import type { PostDetail, Region, UpdatePostRequest } from "@/types/meeting";
+import { askChoice, showAlert } from "@/utils/dialog";
 
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -19,7 +20,6 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -114,15 +114,10 @@ export default function MeetingEditScreen() {
         setEndTime(end);
       } catch (error) {
         if (active) {
-          Alert.alert(
+          showAlert(
             "모임 정보를 불러오지 못했어요.",
             toApiError(error).message,
-            [
-              {
-                text: "확인",
-                onPress: () => router.back(),
-              },
-            ],
+            () => router.back(),
           );
         }
       } finally {
@@ -198,22 +193,22 @@ export default function MeetingEditScreen() {
     if (!meeting || savingRef.current) return;
 
     if (!title.trim()) {
-      Alert.alert("확인", "모임 제목을 입력해 주세요.");
+      showAlert("확인", "모임 제목을 입력해 주세요.");
       return;
     }
 
     if (title.trim().length > 40) {
-      Alert.alert("확인", "모임 제목은 40자 이하로 입력해 주세요.");
+      showAlert("확인", "모임 제목은 40자 이하로 입력해 주세요.");
       return;
     }
 
     if (!description.trim()) {
-      Alert.alert("확인", "모임 소개를 입력해 주세요.");
+      showAlert("확인", "모임 소개를 입력해 주세요.");
       return;
     }
 
     if (description.length > 1000) {
-      Alert.alert("확인", "모임 소개는 1000자 이하로 입력해 주세요.");
+      showAlert("확인", "모임 소개는 1000자 이하로 입력해 주세요.");
       return;
     }
 
@@ -224,17 +219,17 @@ export default function MeetingEditScreen() {
       parsedCapacity < 2 ||
       parsedCapacity > 50
     ) {
-      Alert.alert("확인", "모집 인원은 2명 이상 50명 이하로 입력해 주세요.");
+      showAlert("확인", "모집 인원은 2명 이상 50명 이하로 입력해 주세요.");
       return;
     }
 
     if (!place.trim()) {
-      Alert.alert("확인", "만남 장소를 입력해 주세요.");
+      showAlert("확인", "만남 장소를 입력해 주세요.");
       return;
     }
 
     if (!startDate || !startTime || !endTime) {
-      Alert.alert("확인", "운동 날짜와 시간을 선택해 주세요.");
+      showAlert("확인", "운동 날짜와 시간을 선택해 주세요.");
       return;
     }
 
@@ -251,17 +246,17 @@ export default function MeetingEditScreen() {
     const endChanged = end.getTime() !== originalEnd.getTime();
 
     if (startChanged && start <= new Date()) {
-      Alert.alert("확인", "운동 시작 시간은 현재 시간 이후로 설정해 주세요.");
+      showAlert("확인", "운동 시작 시간은 현재 시간 이후로 설정해 주세요.");
       return;
     }
 
     if (end <= start) {
-      Alert.alert("확인", "종료 시간은 시작 시간보다 늦어야 합니다.");
+      showAlert("확인", "종료 시간은 시작 시간보다 늦어야 합니다.");
       return;
     }
 
     if (parsedCapacity < meeting.confirmedCount) {
-      Alert.alert(
+      showAlert(
         "확인",
         `현재 참가 인원인 ${meeting.confirmedCount}명보다 적게 설정할 수 없습니다.`,
       );
@@ -318,16 +313,11 @@ export default function MeetingEditScreen() {
           await updateMeetingSchedule(meeting.postId, schedule);
         } catch (e) {
           if (toApiError(e).code !== "REOPEN_DECISION_REQUIRED") throw e;
-          const reopen = await new Promise<boolean>((resolve) =>
-            Alert.alert(
-              "모집을 다시 열까요?",
-              "변경한 일정으로 모집을 재개할 수 있어요.",
-              [
-                { text: "마감 유지", onPress: () => resolve(false) },
-                { text: "다시 모집", onPress: () => resolve(true) },
-              ],
-              { cancelable: false },
-            ),
+          const reopen = await askChoice(
+            "모집을 다시 열까요?",
+            "변경한 일정으로 모집을 재개할 수 있어요.",
+            "다시 모집",
+            "마감 유지",
           );
           await updateMeetingSchedule(meeting.postId, { ...schedule, reopen });
         }
@@ -338,7 +328,7 @@ export default function MeetingEditScreen() {
         params: { tab: "만든 모임" },
       });
     } catch (error) {
-      Alert.alert(
+      showAlert(
         infoSaved ? "기본 정보는 저장됐지만 일정 변경에 실패했어요." : "수정 실패",
         toApiError(error).message,
       );

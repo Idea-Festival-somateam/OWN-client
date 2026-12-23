@@ -5,6 +5,7 @@ import { cancelParticipation, getMeetingDetail } from "@/api/meetings";
 import { useClock } from "@/api/useClock";
 import { useRegions } from "@/hooks/useRegions";
 import type { Level, PostDetail } from "@/types/meeting";
+import { showAlert } from "@/utils/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -17,7 +18,6 @@ import {
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Modal,
   Pressable,
@@ -333,7 +333,7 @@ export default function MyMeetingDetailScreen() {
         `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`,
       );
     } catch {
-      Alert.alert("오류", "Google 지도를 열 수 없습니다.");
+      showAlert("오류", "Google 지도를 열 수 없습니다.");
     }
   };
 
@@ -374,7 +374,7 @@ export default function MyMeetingDetailScreen() {
     } catch (error) {
       setCancelModalVisible(false);
 
-      Alert.alert("참가 취소 결과를 확인해 주세요.", toApiError(error).message);
+      showAlert("참가 취소 결과를 확인해 주세요.", toApiError(error).message);
 
       reload();
     } finally {
