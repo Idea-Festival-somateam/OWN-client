@@ -1,4 +1,4 @@
-export type RoomType = "GROUP" | "CLUB" | "DIRECT";
+export type RoomType = "GROUP" | "CLUB" | "ALLIANCE" | "DIRECT";
 
 /**
  * 보낼 수 없는 이유.
@@ -10,10 +10,12 @@ export type SendBlocked = "MEETING_ENDED" | "DIRECT_BLOCKED" | "DIRECT_CLOSED";
 export type ChatRoom = {
   roomId: number;
   type: RoomType;
-  /** 단체방은 모임 제목, 클럽방은 클럽 이름, 1:1은 상대 닉네임 */
+  /** 단체방은 모임 제목, 클럽방은 클럽 이름, 연합방은 두 클럽 이름, 1:1은 상대 닉네임 */
   title: string;
   /** 모임 상세로 이동할 때 쓰는 모집글 번호. 1:1은 null */
   postId: number | null;
+  /** 클럽 상세로 이동할 때 쓰는 클럽 번호. 클럽방만 있다 */
+  clubId: number | null;
   /** 1:1 상대. 단체방은 null */
   partnerId: number | null;
   /** 참가자 수. 목록 응답에는 없어서 모르면 0 (방에 들어갈 때 받는다) */
@@ -34,6 +36,8 @@ export type ChatMessage = {
   senderName: string;
   content: string;
   deleted: boolean;
+  /** AI 검사에 걸려 모두에게 가려진 메시지 */
+  hidden?: boolean;
   sentAt: string;
   /** 이 메시지를 아직 안 읽은 사람 수 */
   unreadCount: number;

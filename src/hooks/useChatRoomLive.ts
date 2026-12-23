@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
-import { type MessagePage, toMessage } from "@/api/chat";
+import { HIDDEN_TEXT, type MessagePage, toMessage } from "@/api/chat";
 import {
   isRetryableChatError,
   joinRoom,
@@ -27,10 +27,13 @@ type MessagesPatch = (old: MessagesCache | undefined) => MessagesCache | undefin
  * 방 멤버별 '마지막으로 읽은 메시지'를 돌려준다. (가짜 서버에서는 아무 일도 하지 않는다.)
  * 연결 문제로 방에 들어가지 못했거나 연결이 끊기면 connectionLost가 true가 되고,
  * reconnect로 같은 방에 다시 들어갈 수 있다.
+ * timeoutUntil은 타임아웃으로 이 방에 보낼 수 없는 끝 시간, hiddenIds는 방을 보는 동안 가려진 메시지다 (먼저 가려진 순).
  */
 export function useChatRoomLive(roomId: number, enabled: boolean) {
   const queryClient = useQueryClient();
   const [members, setMembers] = useState<RoomMember[]>([]);
+  const [timeoutUntil, setTimeoutUntil] = useState<string | null>(null);
+  const [hiddenIds, setHiddenIds] = useState<number[]>([]);
   const [connectionLost, setConnectionLost] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   // 바뀔 때마다 효과를 다시 돌려 소켓 연결과 방 입장을 처음부터 한다.
@@ -45,6 +48,7 @@ export function useChatRoomLive(roomId: number, enabled: boolean) {
         .then((r) => {
           if (!active) return;
           setMembers(r.members);
+          setTimeoutUntil(r.timeoutUntil ?? null);
           setConnectionLost(false);
         })
         .catch((error) => {
@@ -124,6 +128,31 @@ export function useChatRoomLive(roomId: number, enabled: boolean) {
           };
         });
       }),
+      onChat<any>("message:hidden", (p) => {
+        if (!sameRoom(p)) return;
+        patchMessages(
+          (old) =>
+            old && {
+              ...old,
+              pages: old.pages.map((page) => ({
+                ...page,
+                messages: page.messages.map((m) =>
+                  m.messageId === p?.messageId
+                    ? { ...m, hidden: true, content: HIDDEN_TEXT }
+                    : m,
+                ),
+              })),
+            },
+        );
+        setHiddenIds((ids) => [...ids, p.messageId]);
+        queryClient.invalidateQueries({ queryKey: ["rooms"] });
+        queryClient.invalidateQueries({ queryKey: ["moderation"] });
+      }),
+      // 타임아웃을 받거나 클럽장이 풀어 주면 이 방에 보낼 수 있는지 다시 묻는다.
+      onChat<any>("timeout:changed", () => {
+        syncJoin(true);
+        queryClient.invalidateQueries({ queryKey: ["moderation"] });
+      }),
       onChat<any>("room:read", (p) => {
         if (!sameRoom(p)) return;
         setMembers((prev) =>
@@ -148,6 +177,7 @@ export function useChatRoomLive(roomId: number, enabled: boolean) {
       }),
       onReconnect(() => {
         syncJoin(true);
+        queryClient.invalidateQueries({ queryKey: ["moderation"] });
         queryClient.invalidateQueries({ queryKey: messagesKey });
         refreshRoom();
       }),
@@ -167,5 +197,12 @@ export function useChatRoomLive(roomId: number, enabled: boolean) {
     queryClient.invalidateQueries({ queryKey: ["room", roomId] });
   }, [queryClient, roomId]);
 
-  return { members, connectionLost, reconnecting, reconnect };
+  return {
+    members,
+    timeoutUntil,
+    hiddenIds,
+    connectionLost,
+    reconnecting,
+    reconnect,
+  };
 }

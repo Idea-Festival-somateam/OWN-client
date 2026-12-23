@@ -1,8 +1,7 @@
 import { api, USE_MOCK } from "@/api/client";
+import { mockProfile } from "@/api/mockProfile";
 
-// 팔로우 목록 API.
-//  GET /v1/users/{userId}/followers    나를 팔로우한 사람 (커서)
-//  GET /v1/users/{userId}/followings   내가 팔로우한 사람 (커서)
+// 팔로우 API (own-docs contracts/api/02-profile.md).
 
 export type FollowType = "followers" | "followings";
 
@@ -19,16 +18,35 @@ export type FollowUserPage = {
   hasNext: boolean;
 };
 
+export type FollowResult = { following: boolean; followerCount: number };
+
 export async function getFollows(
   userId: number,
   type: FollowType,
   cursor: string | null,
 ): Promise<FollowUserPage> {
-  // 가짜 서버에는 팔로우 기능이 없어 항상 비어 있다.
-  if (USE_MOCK) return { content: [], nextCursor: null, hasNext: false };
+  if (USE_MOCK)
+    return {
+      content: await mockProfile.follows(userId, type),
+      nextCursor: null,
+      hasNext: false,
+    };
   const { data } = await api.get<FollowUserPage>(
     `/v1/users/${userId}/${type}`,
     { params: { cursor: cursor ?? undefined } },
   );
+  return data;
+}
+
+/** 승인 없이 바로 팔로우된다. 이미 그 상태여도 같은 결과가 온다 */
+export async function setFollow(
+  userId: number,
+  following: boolean,
+): Promise<FollowResult> {
+  if (USE_MOCK) return mockProfile.setFollow(userId, following);
+  const url = `/v1/users/${userId}/follow`;
+  const { data } = await (following
+    ? api.post<FollowResult>(url)
+    : api.delete<FollowResult>(url));
   return data;
 }

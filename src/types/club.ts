@@ -80,6 +80,31 @@ export interface MyClubItem {
   joinRequest: ClubJoinRequest | null;
 }
 
+/** 멤버 목록 한 줄. 클럽 멤버만 본다 */
+export interface ClubMember {
+  userId: number;
+  nickname: string;
+  profileImageUrl: string | null;
+  role: ClubRole;
+  joinedAt: string;
+}
+
+/** 대기 중인 가입 신청. 클럽장과 운영진만 본다 */
+export interface ClubApplicant {
+  requestId: number;
+  user: { userId: number; nickname: string; profileImageUrl: string | null };
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** 강퇴 목록 한 줄. 풀어 줄 때까지 다시 가입할 수 없다 */
+export interface KickedMember {
+  userId: number;
+  nickname: string;
+  profileImageUrl: string | null;
+  kickedAt: string;
+}
+
 /** POST /v1/clubs/{clubId}/members 응답. 화면은 joinType이 아니라 result를 보고 다음 상태를 정한다 */
 export interface ClubJoinResult {
   clubId: number;
