@@ -34,7 +34,7 @@ export default function Report() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const { meetingId, hostName } = useLocalSearchParams<{
+  const { hostName } = useLocalSearchParams<{
     meetingId: string;
     hostName?: string;
   }>();
@@ -49,9 +49,8 @@ export default function Report() {
     }
 
     Alert.alert(
-      "신고 접수",
-      "신고가 접수되었습니다. 검토 후 조치할 예정입니다.",
-      [{ text: "확인", onPress: () => router.back() }],
+      "신고 기능 준비 중",
+      "현재 신고를 전송할 수 없어요. 신고가 접수되지 않았어요.",
     );
   };
 

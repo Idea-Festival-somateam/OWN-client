@@ -1,3 +1,5 @@
+import { useSession } from "@/stores/session";
+import { useSports } from "@/api/usePosts";
 import React, { useState } from "react";
 import { useRouter } from "expo-router";
 
@@ -27,7 +29,6 @@ import type { PostSummary } from "@/types/meeting";
 import {
   formatStart,
   membersLabel,
-  postDetailHref,
   sportCodeOf,
   sportLabel,
 } from "@/utils/post";
@@ -40,9 +41,14 @@ const PINS = [
   { top: 62, left: 14, color: "#B6A0E5" },
 ];
 
-const categories = ["전체", "러닝", "농구", "배드민턴"];
+const fallbackSports = ["전체", "러닝", "농구", "배드민턴"];
 
 export default function MapScreen() {
+  const options = useSports().data;
+  const categories = options?.length
+    ? ["전체", ...options.map((item) => item.name)]
+    : fallbackSports;
+  const loggedIn = useSession((s) => s.isLoggedIn);
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -52,11 +58,15 @@ export default function MapScreen() {
   );
   const { labelOf } = useRegions();
 
+  const [page, setOffset] = useState(0);
   const meetings = usePosts({
-    sport: sportCodeOf(selectedCategory),
+    sport:
+      options?.find((item) => item.name === selectedCategory)?.code ??
+      sportCodeOf(selectedCategory),
     size: PINS.length,
   });
 
+  const offset = meetings.posts.length > page ? page : 0;
   const handleGoogleMaps = async (address: string) => {
     const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
       address,
@@ -70,10 +80,11 @@ export default function MapScreen() {
   };
 
   const handleDetail = (postId: number) => {
-    router.push(postDetailHref(postId));
+    router.push(`${loggedIn ? "" : "/unUser"}/meetings/${postId}` as const);
   };
 
   const navigate = (page: string) => {
+    if (!loggedIn && page === "home") return router.replace("/unUser/home");
     if (page === "home") {
       router.replace("/home" as any);
     } else {
@@ -118,6 +129,7 @@ export default function MapScreen() {
               ]}
               onPress={() => {
                 setSelectedCategory(category);
+                setOffset(0);
                 setSelectedMeeting(null);
               }}
             >
@@ -171,44 +183,71 @@ export default function MapScreen() {
         </View>
 
         {/* 모임 핀 */}
-        {meetings.posts.slice(0, PINS.length).map((meeting, index) => (
-          <Pressable
-            key={meeting.postId}
-            style={[
-              styles.pin,
-              {
-                top: `${PINS[index].top}%`,
-                left: `${PINS[index].left}%`,
-              },
-            ]}
-            onPress={() => setSelectedMeeting(meeting)}
-          >
-            <View
+        {meetings.posts
+          .slice(offset, offset + PINS.length)
+          .map((meeting, index) => (
+            <Pressable
+              key={meeting.postId}
               style={[
-                styles.pinHead,
-                { backgroundColor: PINS[index].color },
-                selectedMeeting?.postId === meeting.postId &&
-                  styles.selectedPin,
+                styles.pin,
+                {
+                  top: `${PINS[index].top}%`,
+                  left: `${PINS[index].left}%`,
+                },
               ]}
+              onPress={() => setSelectedMeeting(meeting)}
             >
-              <View style={styles.pinInner} />
-            </View>
+              <View
+                style={[
+                  styles.pinHead,
+                  { backgroundColor: PINS[index].color },
+                  selectedMeeting?.postId === meeting.postId &&
+                    styles.selectedPin,
+                ]}
+              >
+                <View style={styles.pinInner} />
+              </View>
 
-            <View style={styles.pinLabel}>
-              <Text style={styles.pinLabelText}>
-                {sportLabel(meeting.sport, meeting.sportOther)}
-              </Text>
-            </View>
-          </Pressable>
-        ))}
+              <View style={styles.pinLabel}>
+                <Text style={styles.pinLabelText}>
+                  {sportLabel(meeting.sport, meeting.sportOther)}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
 
         {/* 안내 문구 */}
         {!selectedMeeting && (
           <View style={styles.guide}>
             {meetings.posts.length > 0 ? (
-              <Text style={styles.guideText}>
-                핀을 눌러 장소를 확인하세요. 핀 위치는 실제와 달라요.
-              </Text>
+              <>
+                <Text style={styles.guideText}>
+                  핀을 눌러 장소를 확인하세요. 핀 위치는 실제와 달라요.
+                </Text>
+                {offset > 0 && (
+                  <Text onPress={() => setOffset(offset - PINS.length)}>
+                    이전 모임
+                  </Text>
+                )}
+                {(meetings.hasNextPage ||
+                  meetings.posts.length > offset + PINS.length) && (
+                  <Text
+                    disabled={meetings.isFetching}
+                    onPress={async () => {
+                      const next = offset + PINS.length;
+                      if (
+                        meetings.posts.length > next ||
+                        ((await meetings.fetchNextPage()).data?.pages.flatMap(
+                          (p) => p.content,
+                        ).length ?? 0) > next
+                      )
+                        setOffset(next);
+                    }}
+                  >
+                    다음 모임
+                  </Text>
+                )}
+              </>
             ) : (
               <ListStatus
                 loading={meetings.isPending}

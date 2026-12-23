@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useClock } from "@/api/useClock";
 import { toApiError } from "@/api/client";
 import { cancelParticipation, getMeetingDetail } from "@/api/meetings";
 import type { Level, PostDetail, Region } from "@/types/meeting";
@@ -23,15 +25,21 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const SPORT_NAMES: Record<string, string> = {
-  RUNNING: "러닝",
-  BASKETBALL: "농구",
-  BADMINTON: "배드민턴",
-  CYCLING: "사이클",
-  SOCCER: "축구",
-  HIKING: "등산",
-  FITNESS: "헬스",
-  TENNIS: "테니스",
-  OTHER: "기타",
+  러닝: "러닝",
+  농구: "농구",
+  배드민턴: "배드민턴",
+  축구: "축구",
+  풋살: "풋살",
+  테니스: "테니스",
+  탁구: "탁구",
+  자전거: "자전거",
+  등산: "등산",
+  수영: "수영",
+  헬스: "헬스",
+  요가: "요가",
+  배구: "배구",
+  클라이밍: "클라이밍",
+  기타: "기타",
 };
 
 const REGION_NAMES: Record<Region, string> = {
@@ -108,6 +116,8 @@ function formatLevel(min: Level | null, max: Level | null) {
 }
 
 export default function MyMeetingDetailScreen() {
+  const clock = useClock();
+  const cache = useQueryClient();
   const router = useRouter();
 
   const params = useLocalSearchParams<{
@@ -123,6 +133,11 @@ export default function MyMeetingDetailScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [reloadKey, setReloadKey] = useState(0);
+  const revision = useRef(0);
+  const reload = () => {
+    revision.current += 1;
+    setReloadKey(revision.current);
+  };
 
   const [cancelModalVisible, setCancelModalVisible] = useState(false);
 
@@ -134,6 +149,7 @@ export default function MyMeetingDetailScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      const isCurrent = () => active && revision.current === reloadKey;
 
       const loadMeeting = async () => {
         setLoading(true);
@@ -142,7 +158,7 @@ export default function MyMeetingDetailScreen() {
 
         try {
           if (!Number.isSafeInteger(postId) || postId <= 0) {
-            if (active) {
+            if (isCurrent()) {
               setError("올바르지 않은 모임 정보입니다.");
             }
 
@@ -151,15 +167,15 @@ export default function MyMeetingDetailScreen() {
 
           const data = await getMeetingDetail(postId);
 
-          if (active) {
+          if (isCurrent()) {
             setMeeting(data);
           }
         } catch (error) {
-          if (active) {
+          if (isCurrent()) {
             setError(toApiError(error).message);
           }
         } finally {
-          if (active) {
+          if (isCurrent()) {
             setLoading(false);
           }
         }
@@ -219,10 +235,7 @@ export default function MyMeetingDetailScreen() {
             {error || "모임을 찾을 수 없습니다."}
           </Text>
 
-          <Pressable
-            style={styles.retryButton}
-            onPress={() => setReloadKey((prev) => prev + 1)}
-          >
+          <Pressable style={styles.retryButton} onPress={() => reload()}>
             <Text style={styles.confirmCancelText}>다시 시도하기</Text>
           </Pressable>
         </View>
@@ -266,7 +279,7 @@ export default function MyMeetingDetailScreen() {
 
   const isConfirmed = meeting.myParticipation === "CONFIRMED";
 
-  const deadlinePassed = new Date(meeting.deadlineAt).getTime() <= Date.now();
+  const deadlinePassed = new Date(meeting.deadlineAt).getTime() <= clock;
 
   const canCancel =
     isConfirmed &&
@@ -311,10 +324,8 @@ export default function MyMeetingDetailScreen() {
       return;
     }
 
-    Alert.alert(
-      "채팅방",
-      `채팅방 ID: ${meeting.chatRoomId}\n채팅방 화면은 추후 연결할 예정이에요.`,
-    );
+    if (meeting.chatRoomId && meeting.chatRoomId > 0)
+      router.push(`/chats/${meeting.chatRoomId}` as any);
   };
 
   // 모임 장소 확인
@@ -340,6 +351,8 @@ export default function MyMeetingDetailScreen() {
 
     try {
       const result = await cancelParticipation(postId);
+      void cache.invalidateQueries({ queryKey: ["posts"] });
+      void cache.invalidateQueries({ queryKey: ["post", String(postId)] });
 
       setCancelModalVisible(false);
 
@@ -359,7 +372,7 @@ export default function MyMeetingDetailScreen() {
 
       Alert.alert("참가 취소 결과를 확인해 주세요.", toApiError(error).message);
 
-      setReloadKey((prev) => prev + 1);
+      reload();
     } finally {
       submittingRef.current = false;
       setSubmitting(false);

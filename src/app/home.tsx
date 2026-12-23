@@ -1,3 +1,4 @@
+import { useSports } from "@/api/usePosts";
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -5,10 +6,11 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
+  ScrollView,
   StatusBar,
   Keyboard,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
@@ -29,14 +31,14 @@ import {
   formatStart,
   isClosingSoon,
   membersLabel,
-  postDetailHref,
   seatsLeft,
   sportCodeOf,
   sportIcon,
   sportLabel,
 } from "@/utils/post";
 import { useSession } from "@/stores/session";
-import { useNotificationStore } from "../store/notificationStore";
+import { api } from "@/api/client";
+import { useQuery } from "@tanstack/react-query";
 
 const COLORS = {
   black: "#111111",
@@ -49,7 +51,7 @@ const COLORS = {
   border: "#EAECEF",
 };
 
-const categories = ["전체", "러닝", "농구", "배드민턴"];
+const fallbackSports = ["전체", "러닝", "농구", "배드민턴"];
 
 function AppIcon({
   name,
@@ -76,21 +78,42 @@ function AppIcon({
 }
 
 export default function Home() {
+  const options = useSports().data;
+  const categories = options?.length
+    ? ["전체", ...options.map((item) => item.name)]
+    : fallbackSports;
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const hasUnread = useNotificationStore((state) =>
-    state.notifications.some((notification) => !notification.isRead),
-  );
+  const isLoggedIn = useSession((s) => s.isLoggedIn);
+  const hasUnread =
+    (useQuery({
+      queryKey: ["unread"],
+      enabled: isLoggedIn,
+      queryFn: async () =>
+        (await api.get<{ count: number }>("/v1/notifications/unread-count"))
+          .data.count,
+      retry: false,
+    }).data ?? 0) > 0;
 
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [searchText, setSearchText] = useState("");
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
-  const meetings = usePosts({ sport: sportCodeOf(selectedCategory), size: 2 });
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+  const meetings = usePosts({
+    sport:
+      options?.find((item) => item.name === selectedCategory)?.code ??
+      sportCodeOf(selectedCategory),
+    q: query || undefined,
+    size: 2,
+  });
   const following = useFollowingPosts(1);
   const followingPost = following.posts[0];
-  const isLoggedIn = useSession((s) => s.isLoggedIn);
 
   const [followingTitle, followingText] = followingPost
     ? [
@@ -122,7 +145,7 @@ export default function Home() {
   }, []);
 
   const handleMeetingPress = (postId: number) => {
-    router.push(postDetailHref(postId));
+    router.push(`/meetings/${postId}` as const);
   };
 
   const navigate = (page: string) => {
@@ -133,6 +156,7 @@ export default function Home() {
     }
   };
 
+  if (!isLoggedIn) return <Redirect href="/login" />;
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
@@ -183,7 +207,11 @@ export default function Home() {
         </View>
 
         {/* 카테고리 */}
-        <View style={styles.categoryRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryRow}
+        >
           {categories.map((category) => {
             const selected = selectedCategory === category;
 
@@ -207,11 +235,11 @@ export default function Home() {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
 
       {/* 홈 콘텐츠 */}
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleRow}>
             <View style={styles.orangeBar} />
@@ -274,6 +302,14 @@ export default function Home() {
           </Pressable>
         ))}
 
+        {meetings.hasNextPage && (
+          <Text
+            disabled={meetings.isFetching}
+            onPress={() => meetings.fetchNextPage()}
+          >
+            모임 더 보기
+          </Text>
+        )}
         {/* 팔로잉 메이트 */}
         <View style={styles.followingSection}>
           <View style={styles.sectionHeader}>
@@ -310,7 +346,7 @@ export default function Home() {
             </View>
           </Pressable>
         </View>
-      </View>
+      </ScrollView>
 
       {/* 키보드가 보일 때 버튼과 내비게이션 숨기기 */}
       {!keyboardVisible && (
@@ -469,7 +505,7 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    flex: 1,
+    paddingBottom: 150,
     paddingHorizontal: 28,
     paddingTop: 5,
   },

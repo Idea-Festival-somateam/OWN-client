@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React from "react";
 import {
   View,
   Text,
@@ -7,11 +7,16 @@ import {
   StatusBar,
   ScrollView,
 } from "react-native";
-import { useRouter, useFocusEffect } from "expo-router";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { useNotificationStore } from "../store/notificationStore";
+import { api, toApiError } from "@/api/client";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 const COLORS = {
   black: "#111111",
@@ -26,20 +31,40 @@ export default function Notifications() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const notifications = useNotificationStore((state) => state.notifications);
+  type Page = {
+    content: {
+      notificationId: number;
+      title: string;
+      body: string;
+      read: boolean;
+      createdAt: string;
+    }[];
+    nextCursor: string | null;
+  };
+  const cache = useQueryClient();
+  const query = useInfiniteQuery({
+    queryKey: ["notifications"],
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) =>
+      (
+        await api.get<Page>("/v1/notifications", {
+          params: { cursor: pageParam },
+        })
+      ).data,
+    getNextPageParam: (p) => p.nextCursor,
+  });
+  const notifications = query.data?.pages.flatMap((p) => p.content) ?? [];
+  const mark = useMutation({
+    mutationFn: (id: number) => api.patch("/v1/notifications/" + id + "/read"),
+    onSuccess: async () => {
+      await Promise.all(
+        ["notifications", "unread"].map((key) =>
+          cache.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+    },
+  });
 
-  const markAllAsRead = useNotificationStore((state) => state.markAllAsRead);
-
-  // 알림 페이지를 벗어나면 모두 읽음 처리
-  useFocusEffect(
-    useCallback(() => {
-      return () => {
-        markAllAsRead();
-      };
-    }, [markAllAsRead]),
-  );
-
-  // 뒤로가기
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -82,10 +107,15 @@ export default function Notifications() {
         contentContainerStyle={styles.listContent}
       >
         {notifications.map((notification) => (
-          <View key={notification.id} style={styles.notificationItem}>
+          <Pressable
+            disabled={mark.isPending || notification.read}
+            onPress={() => mark.mutate(notification.notificationId)}
+            key={notification.notificationId}
+            style={styles.notificationItem}
+          >
             <View style={styles.notificationContent}>
               <View style={styles.titleRow}>
-                {!notification.isRead && <View style={styles.unreadDot} />}
+                {!notification.read && <View style={styles.unreadDot} />}
 
                 <Text style={styles.notificationTitle}>
                   {notification.title}
@@ -93,15 +123,32 @@ export default function Notifications() {
               </View>
 
               <Text style={styles.notificationDescription}>
-                {notification.description}
+                {notification.body}
               </Text>
 
-              <Text style={styles.notificationTime}>{notification.time}</Text>
+              <Text style={styles.notificationTime}>
+                {new Date(notification.createdAt).toLocaleString()}
+              </Text>
             </View>
-          </View>
+          </Pressable>
         ))}
+        {query.isFetching && <Text>불러오는 중이에요.</Text>}
+        {query.error && (
+          <Text onPress={() => query.refetch()}>
+            {toApiError(query.error).message} 다시 시도
+          </Text>
+        )}
+        {mark.error && <Text>{toApiError(mark.error).message}</Text>}
+        {query.hasNextPage && (
+          <Text
+            disabled={query.isFetching}
+            onPress={() => query.fetchNextPage()}
+          >
+            더 보기
+          </Text>
+        )}
 
-        {notifications.length === 0 && (
+        {query.isSuccess && notifications.length === 0 && (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>아직 도착한 알림이 없어요.</Text>
           </View>

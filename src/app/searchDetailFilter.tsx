@@ -142,10 +142,7 @@ export default function SearchDetailFilter() {
         <View style={styles.regionSection}>
           <Text style={styles.sectionTitle}>활동 지역</Text>
 
-          <Pressable
-            style={styles.regionButton}
-            onPress={() => router.back()}
-          >
+          <Pressable style={styles.regionButton} onPress={() => router.back()}>
             <Text style={styles.regionText}>
               광주 {params.region ? labelOf(params.region) : "전체"}
             </Text>

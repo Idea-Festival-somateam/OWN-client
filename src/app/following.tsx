@@ -7,23 +7,47 @@ import {
   StyleSheet,
   StatusBar,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ListStatus } from "@/components/ListStatus";
-import { useFollowingPosts } from "@/hooks/usePosts";
-import {
-  formatStart,
-  postDetailHref,
-  seatsLeft,
-  sportIcon,
-  sportLabel,
-} from "@/utils/post";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { getFollowingPosts } from "@/api/meetings";
+import { useSession } from "@/stores/session";
+import { formatStart, seatsLeft, sportIcon, sportLabel } from "@/utils/post";
 
 export default function Following() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { posts, isLoading, error, refetch } = useFollowingPosts(50);
+  const signedIn = useSession((s) => s.isLoggedIn);
+  const {
+    data,
+    isLoading,
+    error,
+    refetch,
+    hasNextPage,
+    isFetching,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["posts", "following", "pages"],
+    enabled: signedIn,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      getFollowingPosts({ page: pageParam, size: 50 }),
+    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+  });
+  useFocusEffect(
+    React.useCallback(() => {
+      if (signedIn) void refetch();
+    }, [signedIn, refetch]),
+  );
+  const posts = [
+    ...new Map(
+      data?.pages.flatMap((p) =>
+        p.content.map((post) => [post.postId, post] as const),
+      ),
+    ).values(),
+  ];
 
   return (
     <View style={styles.screen}>
@@ -55,7 +79,7 @@ export default function Following() {
           <Pressable
             key={post.postId}
             style={styles.card}
-            onPress={() => router.push(postDetailHref(post.postId))}
+            onPress={() => router.push(`/meetings/${post.postId}` as const)}
           >
             <View style={styles.profile}>
               <Text style={styles.emoji}>{sportIcon(post.sport)}</Text>
@@ -73,6 +97,11 @@ export default function Following() {
             </View>
           </Pressable>
         ))}
+        {hasNextPage && (
+          <Text disabled={isFetching} onPress={() => fetchNextPage()}>
+            더 보기
+          </Text>
+        )}
       </ScrollView>
     </View>
   );

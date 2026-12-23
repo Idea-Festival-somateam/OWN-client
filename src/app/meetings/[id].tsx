@@ -1,20 +1,31 @@
-import React from "react";
+import { Image } from "expo-image";
+import { toApiError } from "@/api/client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { usePost } from "@/api/usePosts";
+import { useRef, useState } from "react";
 import {
-  View,
-  Text,
+  ActivityIndicator,
+  Alert,
+  Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   StatusBar,
-  Alert,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
+
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import RepresentCommon from "../../../image/representCommon.svg";
+import { joinMeeting } from "@/api/meetings";
+
 import CalendarIcon from "../../../image/calendar.svg";
 import ClockIcon from "../../../image/clock.svg";
+import MateYellow from "../../../image/mate Yellow.svg";
 import PinIcon from "../../../image/pin.svg";
+import RepresentCommon from "../../../image/representCommon.svg";
 import UsersIcon from "../../../image/users.svg";
 
 const COLORS = {
@@ -28,186 +39,33 @@ const COLORS = {
   border: "#EAECEF",
 };
 
-const meetingData = [
-  {
-    id: "1",
-    title: "퇴근 후 가볍게 3km",
-    description: "처음 오시는 분도 편하게 함께 달려요.",
-    category: "러닝",
-    host: "달리기 좋아하는 민지",
-    hostedCount: "모임 8회 진행",
-    date: "12월 10일 (목)",
-    time: "19:30 – 20:30",
-    location: "상무공원 서쪽 입구",
-    members: "3 / 6명",
-    remaining: "3자리 남음",
-  },
-  {
-    id: "2",
-    title: "주말 아침 3대3 농구",
-    description: "주말 아침 가볍게 농구 한 게임 함께해요.",
-    category: "농구",
-    host: "농구 좋아하는 준호",
-    hostedCount: "모임 5회 진행",
-    date: "12월 12일 (토)",
-    time: "09:00 – 10:30",
-    location: "상무공원 농구장",
-    members: "4 / 6명",
-    remaining: "2자리 남음",
-  },
-  {
-    id: "3",
-    title: "초보끼리 배드민턴",
-    description: "배드민턴을 처음 시작하는 분들도 환영해요.",
-    category: "배드민턴",
-    host: "배드민턴 메이트 수아",
-    hostedCount: "모임 3회 진행",
-    date: "12월 13일 (일)",
-    time: "10:00 – 11:30",
-    location: "치평동 실내 체육관",
-    members: "2 / 4명",
-    remaining: "2자리 남음",
-  },
-  {
-    id: "4",
-    title: "저녁 한강 러닝 모임",
-    description: "저녁 공기를 마시며 함께 달려요.",
-    category: "러닝",
-    host: "러닝 메이트 현우",
-    hostedCount: "모임 6회 진행",
-    date: "12월 10일 (목)",
-    time: "20:00 – 21:00",
-    location: "운천저수지 입구",
-    members: "5 / 8명",
-    remaining: "3자리 남음",
-  },
-  {
-    id: "5",
-    title: "농구 자유롭게 같이 해요",
-    description: "실력 상관없이 편하게 농구 즐기실 분!",
-    category: "농구",
-    host: "농구하는 태민",
-    hostedCount: "모임 4회 진행",
-    date: "12월 12일 (토)",
-    time: "14:00 – 15:30",
-    location: "상무시민공원 농구장",
-    members: "3 / 6명",
-    remaining: "3자리 남음",
-  },
-  {
-    id: "6",
-    title: "배드민턴 초보 환영!",
-    description: "서로 알려주면서 즐겁게 운동해요.",
-    category: "배드민턴",
-    host: "콕콕 메이트 지우",
-    hostedCount: "모임 2회 진행",
-    date: "12월 12일 (토)",
-    time: "16:00 – 17:00",
-    location: "치평동 실내 체육관",
-    members: "3 / 4명",
-    remaining: "1자리 남음",
-  },
-  {
-    id: "7",
-    title: "아침 상쾌하게 5km 러닝",
-    description: "천천히 페이스를 맞춰 5km 달려봐요.",
-    category: "러닝",
-    host: "아침 러너 서연",
-    hostedCount: "모임 9회 진행",
-    date: "12월 13일 (일)",
-    time: "07:30 – 08:30",
-    location: "풍암호수공원 입구",
-    members: "4 / 8명",
-    remaining: "4자리 남음",
-  },
-  {
-    id: "8",
-    title: "퇴근 후 농구 한 게임",
-    description: "퇴근하고 가볍게 농구하고 가요.",
-    category: "농구",
-    host: "농구 메이트 도윤",
-    hostedCount: "모임 7회 진행",
-    date: "12월 10일 (목)",
-    time: "19:00 – 20:00",
-    location: "상무공원 농구장",
-    members: "5 / 10명",
-    remaining: "5자리 남음",
-  },
-  {
-    id: "9",
-    title: "주말 배드민턴 메이트 구해요",
-    description: "주말에 함께 운동할 메이트를 찾고 있어요.",
-    category: "배드민턴",
-    host: "셔틀콕 민서",
-    hostedCount: "모임 3회 진행",
-    date: "12월 13일 (일)",
-    time: "13:00 – 14:30",
-    location: "치평동 실내 체육관",
-    members: "2 / 6명",
-    remaining: "4자리 남음",
-  },
-  {
-    id: "10",
-    title: "함께 달리는 저녁 러닝",
-    description: "혼자 달리기 지루하다면 같이 달려요!",
-    category: "러닝",
-    host: "러닝 메이트 유진",
-    hostedCount: "모임 10회 진행",
-    date: "12월 11일 (금)",
-    time: "20:30 – 21:30",
-    location: "운천저수지 산책로",
-    members: "6 / 8명",
-    remaining: "2자리 남음",
-  },
-  {
-    id: "11",
-    title: "초보 농구 연습 모임",
-    description: "기본기부터 차근차근 연습해 봐요.",
-    category: "농구",
-    host: "농구 초보 탈출 민석",
-    hostedCount: "모임 2회 진행",
-    date: "12월 13일 (일)",
-    time: "15:00 – 16:30",
-    location: "상무공원 농구장",
-    members: "2 / 5명",
-    remaining: "3자리 남음",
-  },
-  {
-    id: "12",
-    title: "가볍게 즐기는 배드민턴",
-    description: "부담 없이 즐겁게 운동할 분들을 기다려요.",
-    category: "배드민턴",
-    host: "배드민턴 메이트 하은",
-    hostedCount: "모임 5회 진행",
-    date: "12월 12일 (토)",
-    time: "11:00 – 12:00",
-    location: "치평동 실내 체육관",
-    members: "3 / 6명",
-    remaining: "3자리 남음",
-  },
-];
-
-// 현재 인원과 모집 정원을 비교해 모집 완료 여부 확인
-const isRecruitmentClosed = (members: string) => {
-  const [current, total] = members
-    .replace("명", "")
-    .split("/")
-    .map((value) => Number(value.trim()));
-
-  return current >= total;
-};
-
 export default function MeetingDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
 
-  const meeting = meetingData.find((item) => item.id === String(id));
+  const { id, joined: fromJoin } = useLocalSearchParams<{
+    id: string;
+    joined?: string;
+  }>();
+
+  const [joinSheetVisible, setJoinSheetVisible] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const lock = useRef(false);
+  const cache = useQueryClient();
+  const [confirmed, setConfirmed] = useState(false);
+  const [chatRoomId, setChatRoomId] = useState<number | null>(null);
+
+  const { meeting, query } = usePost(id);
 
   if (!meeting) {
     return (
       <View style={styles.notFound}>
-        <Text style={styles.notFoundText}>모임 정보를 찾을 수 없어요.</Text>
+        <Text style={styles.notFoundText}>
+          {query.isFetching
+            ? "모임을 불러오는 중이에요."
+            : "모임 정보를 찾을 수 없어요."}
+        </Text>
+
         <Pressable onPress={() => router.back()}>
           <Text style={styles.backText}>뒤로 가기</Text>
         </Pressable>
@@ -215,8 +73,15 @@ export default function MeetingDetail() {
     );
   }
 
-  const isClosed = isRecruitmentClosed(meeting.members);
+  const joined =
+    confirmed ||
+    (fromJoin === "yes" && meeting.myParticipation === "CONFIRMED");
+  const member =
+    meeting.myParticipation === "AUTHOR" ||
+    meeting.myParticipation === "CONFIRMED";
+  const isClosed = meeting.status !== "OPEN";
 
+  // 신고하기
   const handleReport = () => {
     router.push({
       pathname: "/report",
@@ -227,22 +92,133 @@ export default function MeetingDetail() {
     } as any);
   };
 
+  // 참가 확인 모달 열기
   const handleJoin = () => {
-    if (isClosed) return;
+    if (joining || joined) return;
+    if (meeting.myParticipation === null) {
+      router.push({
+        pathname: "/login",
+        params: { returnTo: "/meetings/" + id },
+      });
+      return;
+    }
+    if (meeting.myParticipation === "CONFIRMED") {
+      router.push({
+        pathname: "/meetings/manage/my-detail",
+        params: { postId: id },
+      });
+      return;
+    }
+    if (meeting.myParticipation === "AUTHOR") {
+      router.push({
+        pathname: "/meetings/manage/detail",
+        params: { postId: id },
+      });
+      return;
+    }
 
-    Alert.alert("모임 참여", `${meeting.title} 모임에 참여 신청할까요?`, [
-      {
-        text: "취소",
-        style: "cancel",
-      },
-      {
-        text: "신청하기",
-        onPress: () => {
-          Alert.alert("참여 신청 완료", "모임 참여 신청이 완료되었어요!");
-        },
-      },
-    ]);
+    if (!isClosed) setJoinSheetVisible(true);
   };
+
+  // 실제 참가 신청 API 호출
+  const handleConfirmJoin = async () => {
+    if (lock.current || joined || isClosed) return;
+    lock.current = true;
+
+    try {
+      setJoining(true);
+
+      const result = await joinMeeting(Number(id));
+
+      // 서버에서 반환한 채팅방 ID 저장
+      setChatRoomId(result.chatRoomId);
+
+      setJoinSheetVisible(false);
+      setConfirmed(true);
+      void cache.invalidateQueries({ queryKey: ["posts"] });
+      void query.refetch();
+    } catch (error) {
+      setJoinSheetVisible(false);
+      Alert.alert("참가 신청 실패", toApiError(error).message);
+    } finally {
+      lock.current = false;
+      setJoining(false);
+    }
+  };
+
+  // =================================
+  // 참가 확정 화면
+  // =================================
+
+  const room = chatRoomId ?? meeting.chatRoomId;
+  if (joined) {
+    return (
+      <View
+        style={[
+          styles.successScreen,
+          {
+            paddingTop: insets.top + 24,
+            paddingBottom: Math.max(insets.bottom, 16),
+          },
+        ]}
+      >
+        <StatusBar barStyle="dark-content" />
+
+        <View style={styles.successContent}>
+          {/* 마스코트 이미지 */}
+          <View style={styles.successImageArea}>
+            <MateYellow width={158} height={158} />
+          </View>
+
+          <Text style={styles.successTitle}>참가가 확정되었어요!</Text>
+
+          <Text style={styles.successDescription}>
+            {room
+              ? "이제 함께 운동할 메이트와 이야기해 보세요."
+              : "내 모임에서 참가 내역을 확인할 수 있어요."}
+          </Text>
+
+          {/* 모임 정보 */}
+          <View style={styles.successMeeting}>
+            <Text style={styles.successMeetingTitle}>{meeting.title}</Text>
+
+            <Text style={styles.successMeetingInfo}>
+              {meeting.date} · {meeting.time}
+            </Text>
+
+            <Text style={styles.successMeetingInfo}>{meeting.location}</Text>
+          </View>
+        </View>
+
+        {/* 하단 버튼 */}
+        <View style={styles.successActions}>
+          <Pressable
+            style={styles.successButton}
+            onPress={() => {
+              if (room && Number.isSafeInteger(room) && room > 0)
+                router.push(`/chats/${room}` as any);
+              else router.replace("/meetings/manage");
+            }}
+          >
+            <Text style={styles.successButtonText}>
+              {room ? "채팅방으로 이동" : "내 모임 보기"}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.successHomeButton}
+            onPress={() => router.replace("/home" as any)}
+          >
+            <Text style={styles.successHomeText}>다른 모임 더 보기</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  // =================================
+  // 기존 모임 상세 화면
+  // =================================
 
   return (
     <View style={styles.screen}>
@@ -294,6 +270,18 @@ export default function MeetingDetail() {
         <Text style={styles.meetingTitle}>{meeting.title}</Text>
 
         <Text style={styles.description}>{meeting.description}</Text>
+        {meeting.imageUrls.map((uri) => (
+          <Image
+            key={uri}
+            source={{ uri }}
+            style={{
+              width: "100%",
+              height: 200,
+              borderRadius: 14,
+              marginVertical: 8,
+            }}
+          />
+        ))}
 
         <View style={styles.divider} />
 
@@ -305,9 +293,8 @@ export default function MeetingDetail() {
 
           <View style={styles.hostInfo}>
             <Text style={styles.hostName}>{meeting.host}</Text>
-            <Text style={styles.hostSubText}>
-              호스트 · {meeting.hostedCount}
-            </Text>
+
+            <Text style={styles.hostSubText}>호스트</Text>
           </View>
 
           <Text style={styles.hostArrow}>›</Text>
@@ -320,7 +307,9 @@ export default function MeetingDetail() {
           <View style={styles.infoIcon}>
             <CalendarIcon width={20} height={20} />
           </View>
+
           <Text style={styles.infoLabel}>날짜</Text>
+
           <Text style={styles.infoValue}>{meeting.date}</Text>
         </View>
 
@@ -328,7 +317,9 @@ export default function MeetingDetail() {
           <View style={styles.infoIcon}>
             <ClockIcon width={20} height={20} />
           </View>
+
           <Text style={styles.infoLabel}>시간</Text>
+
           <Text style={styles.infoValue}>{meeting.time}</Text>
         </View>
 
@@ -336,7 +327,9 @@ export default function MeetingDetail() {
           <View style={styles.infoIcon}>
             <PinIcon width={20} height={20} />
           </View>
+
           <Text style={styles.infoLabel}>장소</Text>
+
           <Text style={styles.infoValue}>{meeting.location}</Text>
         </View>
 
@@ -344,9 +337,12 @@ export default function MeetingDetail() {
           <View style={styles.infoIcon}>
             <UsersIcon width={20} height={20} />
           </View>
+
           <Text style={styles.infoLabel}>인원</Text>
+
           <View style={styles.memberValue}>
             <Text style={styles.infoValue}>{meeting.members}</Text>
+
             {!isClosed && (
               <Text style={styles.remainingText}>· {meeting.remaining}</Text>
             )}
@@ -359,7 +355,9 @@ export default function MeetingDetail() {
           onPress={() => router.push("/map" as any)}
         >
           <Text style={styles.mapPin}>📍</Text>
+
           <Text style={styles.mapText}>모임 장소를 지도로 확인하기</Text>
+
           <Text style={styles.mapArrow}>↗</Text>
         </Pressable>
 
@@ -370,22 +368,114 @@ export default function MeetingDetail() {
       <View
         style={[
           styles.bottomArea,
-          { paddingBottom: Math.max(insets.bottom, 12) },
+          {
+            paddingBottom: Math.max(insets.bottom, 12),
+          },
         ]}
       >
         <Pressable
           style={[styles.joinButton, isClosed && styles.closedButton]}
           onPress={handleJoin}
-          disabled={isClosed}
+          disabled={(isClosed && !member) || joined}
         >
           <Text style={styles.joinButtonText}>
-            {isClosed ? "모집이 마감되었어요" : "모임 참여하기"}
+            {member
+              ? "내 모임 관리"
+              : isClosed
+                ? "모집이 마감되었어요"
+                : "모임 참여하기"}
           </Text>
         </Pressable>
       </View>
+
+      {/* 참가 신청 하단 모달 */}
+      <Modal
+        visible={joinSheetVisible}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => {
+          if (!joining) {
+            setJoinSheetVisible(false);
+          }
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          {/* 배경 클릭 시 닫기 */}
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              if (!joining) {
+                setJoinSheetVisible(false);
+              }
+            }}
+          />
+
+          {/* 하단에서 올라오는 확인창 */}
+          <View
+            style={[
+              styles.joinSheet,
+              {
+                paddingBottom: Math.max(insets.bottom, 24),
+              },
+            ]}
+          >
+            <View style={styles.sheetHandle} />
+
+            <Text style={styles.sheetTitle}>이 모임에 참가할까요?</Text>
+
+            <Text style={styles.sheetDescription}>
+              신청하면 선착순으로 바로 참가가 확정돼요.
+            </Text>
+
+            {/* 모임 정보 */}
+            <View style={styles.sheetMeeting}>
+              <Text style={styles.sheetMeetingTitle}>{meeting.title}</Text>
+
+              <Text style={styles.sheetMeetingInfo}>
+                {meeting.date} · {meeting.time} · {meeting.location}
+              </Text>
+            </View>
+
+            <Text style={styles.sheetNotice}>
+              연결 문제로 참가 결과를 확인할 수 없다면 내 참가 모임에서 결과를
+              확인해 주세요.
+            </Text>
+
+            {/* 참가 신청 */}
+            <Pressable
+              style={[
+                styles.sheetConfirmButton,
+                joining && styles.disabledButton,
+              ]}
+              onPress={handleConfirmJoin}
+              disabled={joining}
+            >
+              {joining ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.sheetConfirmText}>참가 신청하기</Text>
+              )}
+            </Pressable>
+
+            {/* 취소 */}
+            <Pressable
+              style={styles.sheetCancelButton}
+              onPress={() => setJoinSheetVisible(false)}
+              disabled={joining}
+            >
+              <Text style={styles.sheetCancelText}>아니요, 돌아갈래요</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
+
+// =================================
+// 스타일
+// =================================
 
 const styles = StyleSheet.create({
   screen: {
@@ -652,5 +742,190 @@ const styles = StyleSheet.create({
   backText: {
     color: COLORS.orange,
     fontWeight: "700",
+  },
+
+  // =================================
+  // 참가 신청 하단 모달
+  // =================================
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.28)",
+    justifyContent: "flex-end",
+  },
+
+  joinSheet: {
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 28,
+    paddingTop: 12,
+  },
+
+  sheetHandle: {
+    width: 44,
+    height: 5,
+    borderRadius: 5,
+    backgroundColor: "#DDDDDD",
+    alignSelf: "center",
+    marginBottom: 38,
+  },
+
+  sheetTitle: {
+    fontSize: 21,
+    fontWeight: "800",
+    color: COLORS.black,
+  },
+
+  sheetDescription: {
+    fontSize: 13,
+    color: "#999999",
+    marginTop: 12,
+  },
+
+  sheetMeeting: {
+    backgroundColor: COLORS.gray,
+    borderRadius: 16,
+    padding: 17,
+    marginTop: 48,
+  },
+
+  sheetMeetingTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: COLORS.black,
+  },
+
+  sheetMeetingInfo: {
+    fontSize: 12,
+    color: COLORS.subText,
+    marginTop: 12,
+  },
+
+  sheetNotice: {
+    fontSize: 11,
+    color: "#999999",
+    textAlign: "center",
+    marginTop: 18,
+    marginBottom: 20,
+  },
+
+  sheetConfirmButton: {
+    height: 54,
+    borderRadius: 15,
+    backgroundColor: COLORS.black,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  sheetConfirmText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: COLORS.white,
+  },
+
+  sheetCancelButton: {
+    height: 55,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  sheetCancelText: {
+    fontSize: 13,
+    color: "#777777",
+  },
+
+  disabledButton: {
+    opacity: 0.6,
+  },
+
+  // =================================
+  // 참가 확정 화면
+  // =================================
+
+  successScreen: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 24,
+    justifyContent: "space-between",
+  },
+
+  successContent: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  successImageArea: {
+    width: 190,
+    height: 190,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 20,
+  },
+
+  successTitle: {
+    fontSize: 23,
+    fontWeight: "800",
+    color: COLORS.black,
+    textAlign: "center",
+  },
+
+  successDescription: {
+    fontSize: 13,
+    color: "#999999",
+    marginTop: 20,
+    marginBottom: 68,
+    textAlign: "center",
+  },
+
+  successMeeting: {
+    width: "100%",
+    padding: 18,
+    backgroundColor: COLORS.gray,
+    borderRadius: 16,
+  },
+
+  successMeetingTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: COLORS.black,
+  },
+
+  successMeetingInfo: {
+    fontSize: 12,
+    color: COLORS.subText,
+    marginTop: 12,
+  },
+
+  successActions: {
+    width: "100%",
+    gap: 10,
+  },
+
+  successButton: {
+    width: "100%",
+    height: 54,
+    borderRadius: 15,
+    backgroundColor: COLORS.black,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  successButtonText: {
+    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+
+  successHomeButton: {
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  successHomeText: {
+    fontSize: 13,
+    color: "#777777",
   },
 });

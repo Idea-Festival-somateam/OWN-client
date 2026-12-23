@@ -14,18 +14,18 @@ import { goAfterLogin } from "@/utils/returnTo";
 export default function Login() {
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const signIn = useSession((s) => s.signIn);
-  const [email, setEmail] = useState("");
+  const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const canSubmit = !!email.trim() && !!password;
+  const canSubmit = !!nickname.trim() && !!password;
 
   const submit = async () => {
     if (!canSubmit || loading) return;
     setLoading(true);
     setError("");
     try {
-      const result = await login(email.trim().toLowerCase(), password);
+      const result = await login(nickname.trim(), password);
       await signIn(result);
       // 관심 종목·활동 지역을 아직 안 정했으면 설정 화면으로 보낸다.
       if (result.user.onboardingCompleted) {
@@ -67,10 +67,10 @@ export default function Login() {
       <TextField
         label="닉네임"
         placeholder="닉네임을 입력해 주세요"
-        keyboardType="email-address"
-        textContentType="emailAddress"
-        value={email}
-        onChangeText={setEmail}
+        autoCapitalize="none"
+        textContentType="username"
+        value={nickname}
+        onChangeText={setNickname}
       />
       <TextField
         label="비밀번호"

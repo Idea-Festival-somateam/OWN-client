@@ -3,16 +3,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    BackHandler,
-    Image,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -100,6 +100,24 @@ export default function LocationScreen() {
   const handleSubmit = async () => {
     if (!isValid || submittingRef.current) return;
 
+    const start = Date.parse(meetingInfo.startTime),
+      end = Date.parse(meetingInfo.endTime);
+    const capacity = Number(meetingInfo.capacity);
+    if (
+      !meetingInfo.sport ||
+      (meetingInfo.sport === "OTHER" && !meetingInfo.sportOther?.trim()) ||
+      !meetingInfo.region ||
+      !Number.isInteger(capacity) ||
+      capacity < 2 ||
+      capacity > 50 ||
+      !(start > Date.now() && end > start)
+    ) {
+      Alert.alert(
+        "입력 확인",
+        "종목, 지역, 모집 인원과 운동 시간을 다시 확인해 주세요.",
+      );
+      return;
+    }
     submittingRef.current = true;
     setSubmitting(true);
 
@@ -123,7 +141,7 @@ export default function LocationScreen() {
     try {
       const level = levelCodeOf(meetingInfo.level) ?? null;
 
-      await createMeeting({
+      const created = await createMeeting({
         title: meetingInfo.title,
         sport: meetingInfo.sport,
         sportOther: meetingInfo.sportOther || null,
@@ -152,11 +170,11 @@ export default function LocationScreen() {
       router.push({
         pathname: "/meetings/create/complete",
         params: {
-          title: meetingInfo.title,
+          title: created.title,
           sportName: meetingInfo.sportName,
           regionName: meetingInfo.regionName,
-          capacity: meetingInfo.capacity,
-          startTime: meetingInfo.startTime,
+          capacity: String(created.capacity),
+          startTime: created.startAt,
         },
       });
     } catch (error) {
@@ -226,7 +244,10 @@ export default function LocationScreen() {
             {photo ? (
               <View style={styles.photoWrapper}>
                 <Pressable onPress={handlePickImage}>
-                  <Image source={{ uri: photo.uri }} style={styles.photoPreview} />
+                  <Image
+                    source={{ uri: photo.uri }}
+                    style={styles.photoPreview}
+                  />
                 </Pressable>
 
                 <Pressable
