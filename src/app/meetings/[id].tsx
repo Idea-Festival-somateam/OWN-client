@@ -23,6 +23,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { joinMeeting } from "@/api/meetings";
+import { MoreButton, MoreSheet } from "@/components/MoreSheet";
 
 import CalendarIcon from "../../../image/calendar.svg";
 import ClockIcon from "../../../image/clock.svg";
@@ -62,6 +63,7 @@ export default function MeetingDetail() {
   }>();
 
   const [joinSheetVisible, setJoinSheetVisible] = useState(false);
+  const [moreVisible, setMoreVisible] = useState(false);
   const [joining, setJoining] = useState(false);
   const lock = useRef(false);
   const cache = useQueryClient();
@@ -329,9 +331,9 @@ export default function MeetingDetail() {
 
         <Text style={styles.topTitle}>모임 정보</Text>
 
-        <Pressable style={styles.topButton} onPress={handleReport}>
-          <Text style={styles.moreIcon}>•••</Text>
-        </Pressable>
+        <View style={styles.topButton}>
+          <MoreButton onPress={() => setMoreVisible(true)} />
+        </View>
       </View>
 
       <ScrollView
@@ -492,6 +494,18 @@ export default function MeetingDetail() {
           </Text>
         </Pressable>
       </View>
+
+      {/* 더보기: 모임 신고, 작성자 차단 (내 모임이거나 비회원이면 차단은 빠진다) */}
+      <MoreSheet
+        visible={moreVisible}
+        onClose={() => setMoreVisible(false)}
+        onReport={handleReport}
+        target={
+          loggedIn && !isAuthor && authorId != null
+            ? { userId: authorId, nickname: meeting.host, role: "모임장" }
+            : null
+        }
+      />
 
       {/* 참가 신청 하단 모달 */}
       <Modal
