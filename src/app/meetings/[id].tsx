@@ -1,7 +1,9 @@
 import { Image } from "expo-image";
 import { toApiError } from "@/api/client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getMyProfile } from "@/api/profile";
+import { useSession } from "@/stores/session";
 import { usePost } from "@/api/usePosts";
 import { useRef, useState } from "react";
 import {
@@ -56,6 +58,14 @@ export default function MeetingDetail() {
   const [chatRoomId, setChatRoomId] = useState<number | null>(null);
 
   const { meeting, query } = usePost(id);
+  const loggedIn = useSession((s) => s.isLoggedIn);
+  const generation = useSession((s) => s.generation);
+  const profile = useQuery({
+    queryKey: ["me", generation],
+    queryFn: getMyProfile,
+    enabled: loggedIn,
+    retry: false,
+  });
 
   if (!meeting) {
     return (
@@ -73,12 +83,17 @@ export default function MeetingDetail() {
     );
   }
 
-  const joined =
-    confirmed ||
-    (fromJoin === "yes" && meeting.myParticipation === "CONFIRMED");
-  const member =
-    meeting.myParticipation === "AUTHOR" ||
-    meeting.myParticipation === "CONFIRMED";
+  const userId = profile.data?.userId;
+  const authorId = query.data?.author.userId;
+  const isAuthor =
+    loggedIn &&
+    (userId != null && authorId != null
+      ? userId === authorId
+      : meeting.myParticipation === "AUTHOR");
+  const participating =
+    loggedIn && !isAuthor && meeting.myParticipation === "CONFIRMED";
+  const joined = confirmed || (fromJoin === "yes" && participating);
+  const member = isAuthor || participating;
   const isClosed = meeting.status !== "OPEN";
 
   // 신고하기
@@ -95,23 +110,23 @@ export default function MeetingDetail() {
   // 참가 확인 모달 열기
   const handleJoin = () => {
     if (joining || joined) return;
-    if (meeting.myParticipation === null) {
+    if (isAuthor) {
+      router.push({
+        pathname: "/meetings/manage/detail",
+        params: { postId: id },
+      });
+      return;
+    }
+    if (!loggedIn || meeting.myParticipation === null) {
       router.push({
         pathname: "/login",
         params: { returnTo: "/meetings/" + id },
       });
       return;
     }
-    if (meeting.myParticipation === "CONFIRMED") {
+    if (participating) {
       router.push({
         pathname: "/meetings/manage/my-detail",
-        params: { postId: id },
-      });
-      return;
-    }
-    if (meeting.myParticipation === "AUTHOR") {
-      router.push({
-        pathname: "/meetings/manage/detail",
         params: { postId: id },
       });
       return;
@@ -122,7 +137,7 @@ export default function MeetingDetail() {
 
   // 실제 참가 신청 API 호출
   const handleConfirmJoin = async () => {
-    if (lock.current || joined || isClosed) return;
+    if (lock.current || joined || isClosed || member || !loggedIn) return;
     lock.current = true;
 
     try {
@@ -376,14 +391,18 @@ export default function MeetingDetail() {
         <Pressable
           style={[styles.joinButton, isClosed && styles.closedButton]}
           onPress={handleJoin}
-          disabled={(isClosed && !member) || joined}
+          disabled={
+            (loggedIn && profile.isPending) || (isClosed && !member) || joined
+          }
         >
           <Text style={styles.joinButtonText}>
-            {member
+            {isAuthor
               ? "내 모임 관리"
-              : isClosed
-                ? "모집이 마감되었어요"
-                : "모임 참여하기"}
+              : participating
+                ? "참가 내역 보기"
+                : isClosed
+                  ? "모집이 마감되었어요"
+                  : "참가하기"}
           </Text>
         </Pressable>
       </View>
