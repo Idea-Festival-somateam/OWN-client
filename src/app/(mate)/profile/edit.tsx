@@ -16,6 +16,7 @@ import {
   updateMyProfile,
   uploadProfileImage,
 } from "@/api/profile";
+import { useSportOptions } from "@/api/usePosts";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { Avatar } from "@/components/ProfileView";
@@ -26,7 +27,6 @@ import {
   LEVELS,
   MAX_REGIONS,
   SPORT_LABELS,
-  SPORTS,
   TIME_SLOTS,
 } from "@/constants/options";
 import { colors } from "@/constants/theme";
@@ -65,6 +65,7 @@ export default function EditProfileScreen() {
 
 function EditForm({ me }: { me: MyProfile }) {
   const queryClient = useQueryClient();
+  const { options: sportOptions, isPending, isError } = useSportOptions();
   const [form, setForm] = useState<ProfileUpdate>({
     nickname: me.nickname,
     bio: me.bio,
@@ -87,6 +88,10 @@ function EditForm({ me }: { me: MyProfile }) {
         ? form.sports.filter((s) => s.sport !== sport)
         : [...form.sports, { sport, level: "ENTRY" }],
     });
+
+  // 서버가 준 이름을 우선 쓰고, 없으면 앱에 있는 이름을 쓴다.
+  const sportLabel = (sport: Sport) =>
+    sportOptions.find((o) => o.code === sport)?.label ?? SPORT_LABELS[sport];
 
   const regionLimitText = `지역은 최대 ${MAX_REGIONS}개까지 고를 수 있어요.`;
   const toggleRegion = (code: string) => {
@@ -192,7 +197,9 @@ function EditForm({ me }: { me: MyProfile }) {
         hint={`${form.bio.length}/150`}
       />
       <Group title="관심 운동">
-        {SPORTS.map((s) => (
+        {isPending && <ActivityIndicator />}
+        {isError && <Text>운동 종목 조회에 실패했어요.</Text>}
+        {sportOptions.map((s) => (
           <Chip
             key={s.code}
             label={s.label}
@@ -202,7 +209,7 @@ function EditForm({ me }: { me: MyProfile }) {
         ))}
       </Group>
       {form.sports.map(({ sport, level }) => (
-        <Group key={sport} title={`${SPORT_LABELS[sport]} 수준`}>
+        <Group key={sport} title={`${sportLabel(sport)} 수준`}>
           {LEVELS.map((l) => (
             <Chip
               key={l.code}
