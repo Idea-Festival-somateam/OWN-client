@@ -1,6 +1,7 @@
 import { useMeetingPhoto } from "@/stores/meetingPhoto";
 import { getSports } from "@/api/meetings";
 import type { SportOption } from "@/types/meeting";
+import { showAlert } from "@/utils/dialog";
 
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useRouter, useLocalSearchParams } from "expo-router";
@@ -8,7 +9,6 @@ import { useEffect, useState } from "react";
 
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -100,7 +100,7 @@ export default function SportSelectionScreen() {
         console.error("운동 종목 조회 실패:", error);
 
         if (mounted) {
-          Alert.alert(
+          showAlert(
             "조회 실패",
             "운동 종목을 불러오지 못했어요. 다시 시도해 주세요.",
           );
@@ -149,7 +149,7 @@ export default function SportSelectionScreen() {
   // 선택 완료
   const handleComplete = () => {
     if (!selectedSport) {
-      Alert.alert("운동 종목 선택", "운동 종목을 선택해 주세요.");
+      showAlert("운동 종목 선택", "운동 종목을 선택해 주세요.");
       return;
     }
 
@@ -157,7 +157,7 @@ export default function SportSelectionScreen() {
       isOther &&
       (sportOther.trim().length < 2 || sportOther.trim().length > 20)
     ) {
-      Alert.alert("운동 이름 확인", "운동 이름을 2~20자로 입력해 주세요.");
+      showAlert("운동 이름 확인", "운동 이름을 2~20자로 입력해 주세요.");
       return;
     }
 

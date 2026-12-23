@@ -6,11 +6,11 @@ import {
   TextInput,
   StyleSheet,
   StatusBar,
-  Alert,
   ScrollView,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { showAlert } from "@/utils/dialog";
 
 const COLORS = {
   black: "#111111",
@@ -44,11 +44,11 @@ export default function Report() {
 
   const handleSubmit = () => {
     if (!selectedReason) {
-      Alert.alert("신고 사유", "신고 사유를 선택해 주세요.");
+      showAlert("신고 사유", "신고 사유를 선택해 주세요.");
       return;
     }
 
-    Alert.alert(
+    showAlert(
       "신고 기능 준비 중",
       "현재 신고를 전송할 수 없어요. 신고가 접수되지 않았어요.",
     );

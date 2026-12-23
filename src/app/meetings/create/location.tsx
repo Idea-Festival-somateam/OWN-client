@@ -5,7 +5,6 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   BackHandler,
   Image,
   Pressable,
@@ -23,6 +22,7 @@ import { useMeetingPhoto } from "@/stores/meetingPhoto";
 import type { Region } from "@/types/meeting";
 import { pickPhoto } from "@/utils/pickPhoto";
 import { levelCodeOf } from "@/utils/post";
+import { showAlert } from "@/utils/dialog";
 
 export default function LocationScreen() {
   const router = useRouter();
@@ -118,7 +118,7 @@ export default function LocationScreen() {
       capacity > 50 ||
       !(start > Date.now() && end > start)
     ) {
-      Alert.alert(
+      showAlert(
         "입력 확인",
         "종목, 지역, 모집 인원과 운동 시간을 다시 확인해 주세요.",
       );
@@ -138,7 +138,7 @@ export default function LocationScreen() {
         uploadedRef.current = { uri: photo.uri, imageUrl };
       }
     } catch (error) {
-      Alert.alert("사진을 올리지 못했어요", toApiError(error).message);
+      showAlert("사진을 올리지 못했어요", toApiError(error).message);
       submittingRef.current = false;
       setSubmitting(false);
       return;
@@ -180,7 +180,7 @@ export default function LocationScreen() {
     } catch (error) {
       const { code, message } = toApiError(error);
 
-      Alert.alert(
+      showAlert(
         "모임을 등록하지 못했어요",
         code === "NETWORK"
           ? `${message}\n이미 등록됐을 수도 있으니 내 모임을 먼저 확인해 주세요.`

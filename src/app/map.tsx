@@ -10,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   Linking,
-  Alert,
   Modal,
 } from "react-native";
 
@@ -30,6 +29,7 @@ import {
   sportCodeOf,
   sportLabel,
 } from "@/utils/post";
+import { showAlert } from "@/utils/dialog";
 
 // 서버는 좌표를 주지 않는다. 그림 지도 위의 정해진 자리에 모임을 차례로 놓는다.
 const PINS = [
@@ -102,7 +102,7 @@ export default function MapScreen() {
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert("오류", "Google 지도를 열 수 없습니다.");
+      showAlert("오류", "Google 지도를 열 수 없습니다.");
     }
   };
 

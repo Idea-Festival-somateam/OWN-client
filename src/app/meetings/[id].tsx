@@ -14,7 +14,6 @@ import { useRefetchOnFocus } from "@/hooks/usePosts";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -29,6 +28,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { joinMeeting } from "@/api/meetings";
 import { MoreButton, MoreSheet } from "@/components/MoreSheet";
+import { showAlert } from "@/utils/dialog";
 
 import CalendarIcon from "../../../image/calendar.svg";
 import ClockIcon from "../../../image/clock.svg";
@@ -204,7 +204,7 @@ export default function MeetingDetail() {
         void query.refetch();
         setClosedNoticeId(id);
       } else {
-        Alert.alert("참가 신청 실패", apiError.message);
+        showAlert("참가 신청 실패", apiError.message);
       }
     } finally {
       lock.current = false;
