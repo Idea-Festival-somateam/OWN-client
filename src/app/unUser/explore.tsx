@@ -159,6 +159,19 @@ export default function Explore() {
     } as any);
   };
 
+  // 결과가 없을 때 조건과 검색어를 처음 값으로 되돌린다.
+  const resetFilters = () => {
+    Keyboard.dismiss();
+    router.setParams({
+      category: "전체",
+      date: "전체",
+      status: "모집 중",
+      level: "누구나",
+      sort: "최신순",
+      search: "",
+    });
+  };
+
   const handleMeetingPress = (postId: number) => {
     Keyboard.dismiss();
     router.push(`/unUser/meetings/${postId}` as const);
@@ -339,6 +352,10 @@ export default function Explore() {
             <Text style={styles.emptyDescription}>
               필터를 바꾸거나 새로운 모임을 만들어보세요.
             </Text>
+
+            <Pressable style={styles.resetButton} onPress={resetFilters}>
+              <Text style={styles.resetButtonText}>필터 초기화</Text>
+            </Pressable>
           </View>
         )}
 
@@ -558,6 +575,20 @@ const styles = StyleSheet.create({
     color: COLORS.subText,
     marginTop: 17,
     textAlign: "center",
+  },
+  resetButton: {
+    marginTop: 20,
+    paddingHorizontal: 22,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.black,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resetButtonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: "700",
   },
   bottomNavigation: {
     position: "absolute",

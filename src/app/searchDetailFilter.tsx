@@ -48,7 +48,9 @@ export default function SearchDetailFilter() {
   };
 
   const applyFilters = () => {
-    router.replace({
+    // 들어올 때 있던 탐색 화면까지 닫으며 조건을 넘긴다. replace로 새 탐색을 쌓으면
+    // 뒤로 갈 때 필터 화면이 다시 나온다. 탐색이 스택에 없으면 지금 화면을 바꾼다.
+    router.dismissTo({
       pathname: loggedIn ? "/explore" : "/unUser/explore",
       params: {
         category: params.category || "전체",
