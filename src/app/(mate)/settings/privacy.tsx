@@ -34,8 +34,6 @@ export default function PrivacySettingsScreen() {
   const [bioPublic, setBioPublic] = useState(true);
   const [sportsPublic, setSportsPublic] = useState(true);
   const [regionChange, setRegionChange] = useState<boolean>();
-  const [genderChange, setGenderChange] = useState<boolean>();
-  const [ageChange, setAgeChange] = useState<boolean>();
   const save = useMutation({
     mutationFn: updateVisibility,
     onSuccess: () => {
@@ -45,8 +43,6 @@ export default function PrivacySettingsScreen() {
   });
 
   const regionPublic = regionChange ?? me.data?.regionPublic;
-  const genderPublic = genderChange ?? me.data?.genderPublic;
-  const agePublic = ageChange ?? me.data?.agePublic;
 
   return (
     <SettingsScreen
@@ -62,9 +58,7 @@ export default function PrivacySettingsScreen() {
             <SettingsButton
               label="공개 설정 저장"
               loading={save.isPending}
-              onPress={() =>
-                save.mutate({ regionPublic, genderPublic, agePublic })
-              }
+              onPress={() => save.mutate({ regionPublic })}
             />
           </>
         )
@@ -96,18 +90,6 @@ export default function PrivacySettingsScreen() {
               value={regionPublic}
               options={REGION_OPTIONS}
               onChange={setRegionChange}
-            />
-            <VisibilityRow
-              label="성별"
-              value={genderPublic}
-              options={PUBLIC_OPTIONS}
-              onChange={setGenderChange}
-            />
-            <VisibilityRow
-              label="나이대"
-              value={agePublic}
-              options={PUBLIC_OPTIONS}
-              onChange={setAgeChange}
             />
           </View>
           <Text style={styles.sub}>
