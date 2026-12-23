@@ -1,6 +1,6 @@
 import { useClock } from "@/api/useClock";
 import { useSports } from "@/api/usePosts";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -24,10 +24,10 @@ import ChatIcon from "../../../image/Icon chat.svg";
 import UserIcon from "../../../image/Icon user.svg";
 import MateBlue from "../../../image/mate blue.svg";
 
+import { MyLocation } from "@/components/MyLocation";
 import { ListStatus } from "@/components/ListStatus";
 import { PostThumbnail } from "@/components/PostThumbnail";
 import { usePosts } from "@/hooks/usePosts";
-import { useRegions } from "@/hooks/useRegions";
 import {
   closedLabel,
   dateRange,
@@ -47,6 +47,9 @@ const COLORS = {
   border: "#EAECEF",
 };
 
+// 제목과 그 아래 여백. 목록을 내리면 이만큼 접혀서 검색창과 필터가 위로 올라간다.
+const TITLE_HEIGHT = 74;
+
 const SORTS = {
   최신순: "LATEST",
   "마감 임박순": "DEADLINE_SOON",
@@ -60,8 +63,8 @@ export default function Explore() {
   const [scrollY] = useState(() => new Animated.Value(0));
 
   const titleHeight = scrollY.interpolate({
-    inputRange: [0, 68],
-    outputRange: [68, 0],
+    inputRange: [0, TITLE_HEIGHT],
+    outputRange: [TITLE_HEIGHT, 0],
     extrapolate: "clamp",
   });
 
@@ -83,7 +86,6 @@ export default function Explore() {
     status?: string;
     level?: string;
     sort?: string;
-    region?: string;
     search?: string;
   }>();
 
@@ -92,8 +94,6 @@ export default function Explore() {
   const selectedStatus = params.status || "모집 중";
   const selectedLevel = params.level || "누구나";
   const selectedSort = params.sort || "최신순";
-  const selectedRegion = params.region || "";
-  const { labelOf } = useRegions();
   const searchText = params.search || "";
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [loginModalVisible, setLoginModalVisible] = useState(false);
@@ -126,7 +126,6 @@ export default function Explore() {
     sport:
       options?.find((item) => item.name === selectedCategory)?.code ??
       sportCodeOf(selectedCategory),
-    region: selectedRegion || undefined,
     level: levelCodeOf(selectedLevel),
     status: selectedStatus === "모두" ? "ALL" : "OPEN",
     sort: SORTS[selectedSort as keyof typeof SORTS] ?? "LATEST",
@@ -139,6 +138,13 @@ export default function Explore() {
     if (!hasPosts) scrollY.setValue(0);
   }, [hasPosts, scrollY]);
 
+  // 목록과 함께 스크롤된다.
+  const listHeader = (
+    <View style={[styles.listHeader, !hasPosts && styles.listHeaderAlone]}>
+      <Text style={styles.listTitle}>모임 {meetings.total}개</Text>
+    </View>
+  );
+
   const openConditions = () => {
     Keyboard.dismiss();
 
@@ -150,7 +156,6 @@ export default function Explore() {
         status: selectedStatus,
         level: selectedLevel,
         sort: selectedSort,
-        region: selectedRegion,
         search: searchText,
       },
     } as any);
@@ -229,12 +234,11 @@ export default function Explore() {
           </View>
 
           <View style={styles.filterRow}>
-            <Pressable style={styles.locationButton} onPress={openConditions}>
-              <Text style={styles.locationIcon}>⌖</Text>
-              <Text style={styles.locationText}>
-                광주 {selectedRegion ? labelOf(selectedRegion) : "전체"}
-              </Text>
-            </Pressable>
+            <MyLocation
+              style={styles.locationButton}
+              textStyle={styles.locationText}
+              icon={<Text style={styles.locationIcon}>⌖</Text>}
+            />
 
             <Pressable style={styles.conditionButton} onPress={openConditions}>
               <Text style={styles.conditionText}>조건 설정</Text>
@@ -243,11 +247,9 @@ export default function Explore() {
           </View>
         </View>
 
-        <View style={styles.listHeader}>
-          <Text style={styles.listTitle}>모임 {meetings.total}개</Text>
-        </View>
+        {!hasPosts && listHeader}
 
-        {meetings.posts.length > 0 ? (
+        {hasPosts ? (
           <Animated.FlatList
             style={styles.scrollArea}
             contentContainerStyle={styles.scrollContent}
@@ -265,6 +267,7 @@ export default function Explore() {
             )}
             scrollEventThrottle={16}
             data={meetings.posts}
+            ListHeaderComponent={listHeader}
             keyExtractor={(meeting) => String(meeting.postId)}
             onEndReached={() => {
               if (meetings.hasNextPage && !meetings.isFetchingNextPage)
@@ -422,13 +425,12 @@ const styles = StyleSheet.create({
     marginTop: 9,
   },
   searchBox: {
-    height: 60,
-    borderRadius: 17,
+    height: 48,
+    borderRadius: 15,
     backgroundColor: COLORS.gray,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 18,
-    marginTop: 31,
   },
   searchInput: {
     flex: 1,
@@ -439,13 +441,13 @@ const styles = StyleSheet.create({
   categoryRow: {
     flexDirection: "row",
     gap: 8,
-    marginTop: 20,
-    marginBottom: 12,
+    marginTop: 12,
+    marginBottom: 10,
   },
   categoryButton: {
-    height: 42,
-    minWidth: 75,
-    paddingHorizontal: 17,
+    height: 34,
+    minWidth: 64,
+    paddingHorizontal: 15,
     borderRadius: 24,
     backgroundColor: COLORS.gray,
     alignItems: "center",
@@ -463,7 +465,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   filterRow: {
-    height: 62,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -472,6 +474,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   locationButton: {
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
@@ -481,6 +484,7 @@ const styles = StyleSheet.create({
     color: COLORS.subText,
   },
   locationText: {
+    flexShrink: 1,
     fontSize: 13,
     color: COLORS.text,
   },
@@ -499,12 +503,14 @@ const styles = StyleSheet.create({
     color: COLORS.subText,
   },
   listHeader: {
-    paddingHorizontal: 28,
-    height: 66,
+    height: 40,
     justifyContent: "center",
   },
+  listHeaderAlone: {
+    paddingHorizontal: 28,
+  },
   listTitle: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "800",
     color: COLORS.black,
   },
@@ -516,39 +522,39 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   meetingCard: {
-    minHeight: 141,
+    minHeight: 96,
     flexDirection: "row",
     alignItems: "center",
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
   meetingImage: {
-    width: 98,
-    height: 98,
-    borderRadius: 13,
+    width: 69,
+    height: 69,
+    borderRadius: 11,
     backgroundColor: COLORS.gray,
   },
   meetingInfo: {
     flex: 1,
-    marginLeft: 17,
+    marginLeft: 14,
   },
   meetingTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "800",
     color: COLORS.black,
   },
   meetingDate: {
-    fontSize: 13,
+    fontSize: 12,
     color: COLORS.subText,
-    marginTop: 12,
+    marginTop: 7,
   },
   meetingMeta: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 11,
+    marginTop: 6,
   },
   meetingMetaText: {
-    fontSize: 13,
+    fontSize: 12,
     color: COLORS.text,
   },
   metaDot: {

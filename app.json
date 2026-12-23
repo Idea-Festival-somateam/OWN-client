@@ -34,6 +34,12 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "내 동네를 표시하기 위해 현재 위치를 사용해요."
+        }
+      ],
       "@react-native-community/datetimepicker"
     ],
     "experiments": {
