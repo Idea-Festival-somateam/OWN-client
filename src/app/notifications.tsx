@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -11,7 +11,13 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { api, toApiError } from "@/api/client";
+import { toApiError } from "@/api/client";
+import {
+  getNotifications,
+  markNotificationRead,
+  notificationHref,
+  type AppNotification,
+} from "@/api/notifications";
 import {
   useInfiniteQuery,
   useMutation,
@@ -31,31 +37,16 @@ export default function Notifications() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  type Page = {
-    content: {
-      notificationId: number;
-      title: string;
-      body: string;
-      read: boolean;
-      createdAt: string;
-    }[];
-    nextCursor: string | null;
-  };
   const cache = useQueryClient();
   const query = useInfiniteQuery({
     queryKey: ["notifications"],
     initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }) =>
-      (
-        await api.get<Page>("/v1/notifications", {
-          params: { cursor: pageParam },
-        })
-      ).data,
+    queryFn: ({ pageParam }) => getNotifications(pageParam),
     getNextPageParam: (p) => p.nextCursor,
   });
   const notifications = query.data?.pages.flatMap((p) => p.content) ?? [];
   const mark = useMutation({
-    mutationFn: (id: number) => api.patch("/v1/notifications/" + id + "/read"),
+    mutationFn: markNotificationRead,
     onSuccess: async () => {
       await Promise.all(
         ["notifications", "unread"].map((key) =>
@@ -64,6 +55,24 @@ export default function Notifications() {
       );
     },
   });
+
+  // 이동할 화면을 찾는 중인 알림. 연달아 눌러 화면이 두 번 열리지 않게 한다.
+  const [opening, setOpening] = useState<number | null>(null);
+  const openingRef = useRef(false);
+  const handlePress = async (notification: AppNotification) => {
+    if (openingRef.current) return;
+    openingRef.current = true;
+    // 읽음 처리가 실패해도 화면은 연다.
+    if (!notification.read) mark.mutate(notification.notificationId);
+    setOpening(notification.notificationId);
+    try {
+      const href = await notificationHref(notification);
+      if (href) router.push(href);
+    } finally {
+      openingRef.current = false;
+      setOpening(null);
+    }
+  };
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -108,10 +117,11 @@ export default function Notifications() {
       >
         {notifications.map((notification) => (
           <Pressable
-            disabled={mark.isPending || notification.read}
-            onPress={() => mark.mutate(notification.notificationId)}
+            disabled={opening !== null}
+            onPress={() => handlePress(notification)}
             key={notification.notificationId}
             style={styles.notificationItem}
+            accessibilityRole="button"
           >
             <View style={styles.notificationContent}>
               <View style={styles.titleRow}>
