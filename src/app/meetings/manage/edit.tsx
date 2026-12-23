@@ -286,13 +286,13 @@ export default function MeetingEditScreen() {
         place.trim() !== meeting.place;
 
       if (scheduleChanged) {
-        // 기존 마감 시간이 새로운 시작 시간 이후라면
-        // 새로운 일정에 맞춰 마감 시간을 조정해야 함.
+        // 지난 마감은 시작 시각을 바꿀 때만 새 시작 시각으로 옮겨 재모집 여부를 묻는다.
         const oldDeadline = new Date(meeting.deadlineAt);
 
         const deadlineAt =
           !meeting.deadlineCustom ||
           Number.isNaN(oldDeadline.getTime()) ||
+          (startChanged && oldDeadline <= new Date()) ||
           oldDeadline > start
             ? null
             : meeting.deadlineAt;
