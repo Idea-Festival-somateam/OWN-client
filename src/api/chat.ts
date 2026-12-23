@@ -125,15 +125,63 @@ export async function getRoom(roomId: number): Promise<ChatRoom> {
   return found;
 }
 
-/** 오래된 것부터 순서대로. 가장 최근 50개만 받는다. (이전 대화 더 보기는 나중에) */
-export async function getMessages(roomId: number): Promise<ChatMessage[]> {
-  if (USE_CHAT_MOCK) return mockChat.messages(roomId);
+export type MessagePage = {
+  /** 오래된 것부터 순서대로 */
+  messages: ChatMessage[];
+  nextCursor: string | null;
+  hasNext: boolean;
+};
+
+// 처음 받은 50개의 다음 위치. 이전 대화를 이어 받을 때 시작점으로 쓴다.
+const firstPages = new Map<
+  number,
+  { nextCursor: string | null; hasNext: boolean }
+>();
+
+async function fetchMessagePage(
+  roomId: number,
+  cursor: string | null,
+): Promise<MessagePage> {
   const { data } = await chatApi.get<CursorPage<ServerMessage>>(
     `/v1/chat/rooms/${roomId}/messages`,
-    { params: { size: 50 } },
+    { params: { size: 50, cursor: cursor ?? undefined } },
   );
-  // 서버는 최신순으로 준다.
-  return data.content.map(toMessage).reverse();
+  return {
+    // 서버는 최신순으로 준다.
+    messages: data.content.map(toMessage).reverse(),
+    nextCursor: data.nextCursor,
+    hasNext: data.hasNext,
+  };
+}
+
+/** 오래된 것부터 순서대로. 가장 최근 50개를 받는다. 이전 대화는 getOlderMessages로 받는다. */
+export async function getMessages(roomId: number): Promise<ChatMessage[]> {
+  if (USE_CHAT_MOCK) return mockChat.messages(roomId);
+  const page = await fetchMessagePage(roomId, null);
+  firstPages.set(roomId, {
+    nextCursor: page.nextCursor,
+    hasNext: page.hasNext,
+  });
+  return page.messages;
+}
+
+/**
+ * 더 오래된 메시지 50개. 처음에는 cursor에 null을 넘기고, 이후에는 받은 nextCursor를 넘긴다.
+ */
+export async function getOlderMessages(
+  roomId: number,
+  cursor: string | null,
+): Promise<MessagePage> {
+  const empty: MessagePage = { messages: [], nextCursor: null, hasNext: false };
+  if (USE_CHAT_MOCK) return empty;
+
+  let start = cursor;
+  if (start === null) {
+    const first = firstPages.get(roomId);
+    if (!first || !first.hasNext || !first.nextCursor) return empty;
+    start = first.nextCursor;
+  }
+  return fetchMessagePage(roomId, start);
 }
 
 /** 채팅 탭에 보여줄 전체 안 읽은 메시지 수 */

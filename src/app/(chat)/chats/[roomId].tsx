@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   deleteMessage,
   getMessages,
+  getOlderMessages,
   getRoom,
   markRead,
   sendMessage,
@@ -63,6 +64,11 @@ export default function ChatRoomScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // 위로 스크롤해서 불러온 이전 메시지(오래된 것부터). 최근 50개는 messages 캐시에 있다.
+  const [older, setOlder] = useState<ChatMessage[]>([]);
+  const [olderCursor, setOlderCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
   const lastId = messages.data?.at(-1)?.messageId;
   useEffect(() => {
@@ -110,6 +116,22 @@ export default function ChatRoomScreen() {
     await run(() => deleteMessage(id, messageId));
   };
 
+  // 목록 맨 위(가장 오래된 메시지)까지 올리면 더 이전 메시지를 받아 앞에 붙인다.
+  const loadOlder = async () => {
+    if (loadingOlder || !hasMore || messages.isPending) return;
+    setLoadingOlder(true);
+    try {
+      const page = await getOlderMessages(id, olderCursor);
+      setOlder((prev) => [...page.messages, ...prev]);
+      setOlderCursor(page.nextCursor);
+      setHasMore(page.hasNext);
+    } catch (e) {
+      setError(toApiError(e).message);
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
   const info = room.data;
   // 목록 응답에는 참가자 수가 없어서, 방에 들어가 받은 멤버 수를 쓴다.
   const memberCount = info?.memberCount || members.length;
@@ -121,8 +143,12 @@ export default function ChatRoomScreen() {
           (x) =>
             x.userId !== m.senderId && (x.lastReadMessageId ?? 0) < m.messageId,
         ).length;
+  // 이전 메시지와 최근 메시지를 합친다. 같은 메시지가 겹치면 최근 쪽을 쓴다.
+  const recent = messages.data ?? [];
+  const recentIds = new Set(recent.map((m) => m.messageId));
+  const all = [...older.filter((m) => !recentIds.has(m.messageId)), ...recent];
   // inverted 목록은 최신 메시지가 앞에 있어야 한다.
-  const newestFirst = [...(messages.data ?? [])].reverse();
+  const newestFirst = [...all].reverse();
 
   const renderItem = ({
     item,
@@ -132,9 +158,10 @@ export default function ChatRoomScreen() {
     index: number;
   }) => {
     const mine = item.senderId === me.data?.userId;
-    const older = newestFirst[index + 1];
+    const olderMessage = newestFirst[index + 1];
     const newDay =
-      !older || formatDate(older.sentAt) !== formatDate(item.sentAt);
+      !olderMessage ||
+      formatDate(olderMessage.sentAt) !== formatDate(item.sentAt);
     const unread = item.deleted ? 0 : unreadOf(item);
     const meta = (
       <View style={mine ? styles.metaMine : styles.metaOther}>
@@ -220,6 +247,13 @@ export default function ChatRoomScreen() {
             extraData={[selected, members]}
             keyExtractor={(m) => String(m.messageId)}
             renderItem={renderItem}
+            onEndReached={loadOlder}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={
+              loadingOlder ? (
+                <ActivityIndicator style={styles.older} />
+              ) : undefined
+            }
           />
         )}
 
@@ -279,6 +313,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: "800", color: colors.text },
   list: { flex: 1, backgroundColor: colors.surface },
   listContent: { padding: 16, gap: 10 },
+  older: { paddingVertical: 12 },
   day: {
     textAlign: "center",
     fontSize: 12,
