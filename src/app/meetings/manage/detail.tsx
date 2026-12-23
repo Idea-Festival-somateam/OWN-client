@@ -1,4 +1,5 @@
 import { PostInfo } from "@/components/PostOptions";
+import { PromotionActions } from "@/components/promotion/Actions";
 import { canManagePost } from "@/utils/postOptions";
 import { usePostRole } from "@/api/postClubs";
 import { toApiError } from "@/api/client";
@@ -517,6 +518,7 @@ export default function MeetingDetailScreen() {
           </Text>
         </View>
 
+        <PromotionActions post={meeting} manager={manager} role={role} />
         {/* 참가자 현황 */}
         <Pressable
           style={styles.participantsButton}

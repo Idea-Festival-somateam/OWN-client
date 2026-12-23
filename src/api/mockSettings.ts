@@ -11,6 +11,10 @@ let notifications: NotificationSettings = {
   postClosed: true,
   messageRequest: true,
   chatBanner: true,
+  promotedPost: true,
+  clubPromotion: true,
+  postShortage: true,
+  autoPromotionSent: true,
 };
 
 let blocked: BlockedUser[] = [

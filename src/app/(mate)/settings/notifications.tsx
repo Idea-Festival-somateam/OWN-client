@@ -42,6 +42,26 @@ const ITEMS: {
     title: "모집 마감 알림",
     description: "내가 만든 모임이 마감될 때",
   },
+  {
+    key: "promotedPost",
+    title: "추천 모임",
+    description: "나에게 맞는 모임을 홍보할 때",
+  },
+  {
+    key: "clubPromotion",
+    title: "클럽 홍보",
+    description: "다른 클럽이 모임을 알려 올 때",
+  },
+  {
+    key: "postShortage",
+    title: "인원 부족",
+    description: "마감 24시간 전 인원이 절반보다 적을 때",
+  },
+  {
+    key: "autoPromotionSent",
+    title: "자동 홍보 보냄",
+    description: "내 모집글의 홍보가 자동으로 발송됐을 때",
+  },
   { title: "운영 안내", description: "신고 처리 및 공지" },
 ];
 

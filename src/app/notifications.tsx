@@ -133,7 +133,7 @@ export default function Notifications() {
               </View>
 
               <Text style={styles.notificationDescription}>
-                {notification.body}
+                {notification.aiGenerated ? "AI 작성 · " : ""}{notification.body}
               </Text>
 
               <Text style={styles.notificationTime}>
