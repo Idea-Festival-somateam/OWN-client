@@ -1,6 +1,8 @@
 import { ApiError } from "@/api/client";
+import { useSession } from "@/stores/session";
 import type {
   ClubDetail,
+  ClubJoinResult,
   ClubListParams,
   ClubSummary,
   MyClubItem,
@@ -128,7 +130,40 @@ const clubs: ClubDetail[] = [
     joinable: { available: true, reason: null },
     createdAt: daysFromNow(-5),
   },
+  {
+    clubId: 7,
+    name: "용봉 테니스 클럽",
+    sport: "TENNIS",
+    sportOther: null,
+    region: "12300",
+    imageUrl: null,
+    memberCount: 18,
+    capacity: 40,
+    joinType: "INSTANT",
+    description: "용봉동 시립 코트에서 평일 저녁에 쳐요.",
+    leader: leader(306, "서브에이스"),
+    myRole: "NONE",
+    myJoinRequest: null,
+    joinable: { available: false, reason: "CLUB_KICKED" },
+    createdAt: daysFromNow(-3),
+  },
 ];
+
+// 강퇴된 클럽. 다시 가입할 수 없다.
+const kicked = new Set([7]);
+
+/** 지금 가입하거나 신청할 수 있는지 (계약의 joinable 규칙) */
+function joinableOf(club: ClubDetail): ClubDetail["joinable"] {
+  if (club.myRole !== "NONE" && club.myRole !== null) return null;
+  if (club.myJoinRequest?.status === "PENDING") return null;
+  if (kicked.has(club.clubId))
+    return { available: false, reason: "CLUB_KICKED" };
+  if (club.joinType === "INSTANT" && club.memberCount >= club.capacity)
+    return { available: false, reason: "CLUB_FULL" };
+  return { available: true, reason: null };
+}
+
+let nextRequestId = 100;
 
 // 목업 프로필의 관심 종목과 활동 지역 (맞춤 추천용)
 const MY_SPORTS = ["RUNNING", "BASKETBALL"];
@@ -216,8 +251,72 @@ export const mockClubs = {
     return copy(paginate(items, page, size));
   },
 
-  async detail(clubId: number) {
+  async detail(clubId: number): Promise<ClubDetail> {
     await delay();
-    return copy(findMockClub(clubId));
+    const club = findMockClub(clubId);
+    // 로그인하지 않았으면 내 상태는 모두 null이다.
+    if (!useSession.getState().isLoggedIn)
+      return copy({
+        ...club,
+        myRole: null,
+        myJoinRequest: null,
+        joinable: null,
+      });
+    return copy({ ...club, joinable: joinableOf(club) });
+  },
+
+  async join(clubId: number): Promise<ClubJoinResult> {
+    await delay();
+    const club = findMockClub(clubId);
+    const result = (): ClubJoinResult => ({
+      clubId,
+      result: club.myRole === "NONE" ? "REQUESTED" : "JOINED",
+      myRole: club.myRole ?? "NONE",
+      joinRequest: copy(club.myJoinRequest),
+    });
+    // 이미 멤버거나 신청 중이면 지금 상태를 그대로 준다. 다시 눌러도 안전하다.
+    if (club.myRole !== "NONE" && club.myRole !== null) return result();
+    if (club.myJoinRequest?.status === "PENDING") return result();
+    if (kicked.has(clubId))
+      throw new ApiError("CLUB_KICKED", "이 클럽에 가입할 수 없어요.");
+    if (club.joinType === "INSTANT") {
+      if (club.memberCount >= club.capacity)
+        throw new ApiError("CLUB_FULL", "정원이 다 찼어요.");
+      club.memberCount += 1;
+      club.myRole = "MEMBER";
+    } else {
+      club.myJoinRequest = {
+        requestId: nextRequestId++,
+        status: "PENDING",
+        createdAt: new Date().toISOString(),
+        expiresAt: daysFromNow(7),
+      };
+    }
+    return result();
+  },
+
+  async leave(clubId: number) {
+    await delay();
+    const club = findMockClub(clubId);
+    if (club.myRole === "LEADER")
+      throw new ApiError(
+        "CLUB_LEADER_CANNOT_LEAVE",
+        "클럽장은 바로 나갈 수 없어요.",
+      );
+    if (club.myRole === "NONE" || club.myRole === null)
+      throw new ApiError("NOT_CLUB_MEMBER", "클럽 멤버가 아니에요.");
+    club.memberCount -= 1;
+    club.myRole = "NONE";
+  },
+
+  async cancelJoinRequest(clubId: number) {
+    await delay();
+    const club = findMockClub(clubId);
+    if (club.myJoinRequest?.status !== "PENDING")
+      throw new ApiError(
+        "CLUB_JOIN_REQUEST_NOT_FOUND",
+        "기다리는 가입 신청이 없어요.",
+      );
+    club.myJoinRequest = null;
   },
 };
