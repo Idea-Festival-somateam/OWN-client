@@ -1,7 +1,6 @@
 import { api, chatApi, USE_CHAT_MOCK, USE_MOCK } from "@/api/client";
 import { mockChat } from "@/api/mockChat";
 import { mockClubs } from "@/api/mockClubs";
-import { Platform } from "react-native";
 import type { Photo } from "@/utils/pickPhoto";
 import type {
   ClubApplicant,
@@ -16,6 +15,7 @@ import type {
   MyClubItem,
 } from "@/types/club";
 import type { PageResponse } from "@/types/meeting";
+import { photoForm } from "@/utils/photoForm";
 
 // 클럽 API (own-docs/contracts/api/09-club.md). 클럽 화면들이 같이 쓴다.
 
@@ -126,14 +126,8 @@ export async function updateClub(
 
 export async function uploadClubImage(photo: Photo) {
   if (USE_MOCK) return photo.uri;
-  const form = new FormData();
   const name = photo.type === "image/png" ? "club.png" : "club.jpg";
-  if (Platform.OS === "web") {
-    const response = await fetch(photo.uri);
-    form.append("file", await response.blob(), name);
-  } else {
-    form.append("file", { ...photo, name } as unknown as Blob);
-  }
+  const form = await photoForm({ ...photo, name });
   const { data } = await api.post<{ imageUrl: string }>(
     "/v1/clubs/images",
     form,
