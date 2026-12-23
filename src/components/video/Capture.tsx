@@ -10,6 +10,7 @@ import type { Sport } from "@/types/user";
 import { s, Sheet } from "./ui";
 import { sportName } from "./ProfileGrades";
 import { uploadFrames } from "./frames";
+import { analysisDuration } from "@/utils/videoFrames";
 
 type Props = {
   catalog: Catalog;
@@ -20,7 +21,9 @@ type Props = {
 };
 export function Capture(props: Props) {
   const { sport, motion, catalog } = props;
-  const [uri, setUri] = useState("");
+  const [clip, setClip] = useState<{ uri: string; camera: boolean } | null>(
+    null,
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const max = Math.min(catalog.maxDurationSeconds, 15);
@@ -42,7 +45,11 @@ export function Capture(props: Props) {
         : await Picker.launchImageLibraryAsync(options);
       if (picked.canceled) return;
       const video = picked.assets[0];
-      if (video.duration != null && video.duration > max * 1000) {
+      if (
+        video.duration != null &&
+        video.duration > 0 &&
+        !analysisDuration(video.duration / 1000, catalog, camera)
+      ) {
         setError(max + "초 이하 영상만 분석할 수 있어요.");
         return;
       }
@@ -50,14 +57,14 @@ export function Capture(props: Props) {
         setError("기기에 저장된 영상을 골라 주세요.");
         return;
       }
-      setUri(video.uri);
+      setClip({ uri: video.uri, camera });
     } catch {
       setError("영상을 열 수 없어요. 카메라와 사진 접근 권한을 확인해 주세요.");
     } finally {
       setBusy(false);
     }
   }
-  if (uri) return <Preview {...props} uri={uri} again={() => setUri("")} />;
+  if (clip) return <Preview {...props} {...clip} again={() => setClip(null)} />;
   const tips = [
     [
       motion.angle + "에서 찍어 주세요",
@@ -122,19 +129,21 @@ export function Capture(props: Props) {
 }
 function Preview({
   uri,
+  camera,
   catalog,
   motion,
   sport,
   consented,
   submitted,
   again,
-}: Props & { uri: string; again: () => void }) {
+}: Props & { uri: string; camera: boolean; again: () => void }) {
   const player = useVideoPlayer(uri);
   const { status } = useEvent(player, "statusChange", {
     status: player.status,
   });
   const source = useEvent(player, "sourceLoad");
   const duration = source?.duration || player.duration;
+  const usable = analysisDuration(duration, catalog, camera);
   const [asking, setAsking] = useState(false);
   const [requiresConsent, setRequiresConsent] = useState(!consented);
   const [busy, setBusy] = useState(false);
@@ -158,6 +167,7 @@ function Preview({
         motion.code,
         consent,
         controller.signal,
+        camera,
       );
       if (!controller.signal.aborted) submitted(analysisId);
     } catch (e) {
@@ -205,7 +215,7 @@ function Preview({
         <Text style={s.error}>
           영상을 읽을 수 없어요. 다른 영상을 골라 주세요.
         </Text>
-      ) : duration > limit ? (
+      ) : duration > limit && !usable ? (
         <Text style={s.error}>{limit}초 이하 영상을 골라 주세요.</Text>
       ) : null}
       {!!error && <Text style={s.error}>{error}</Text>}
@@ -222,9 +232,7 @@ function Preview({
           <View style={s.fill}>
             <Button
               label="분석하기"
-              disabled={
-                status !== "readyToPlay" || !(duration > 0 && duration <= limit)
-              }
+              disabled={status !== "readyToPlay" || !usable}
               onPress={() =>
                 requiresConsent ? setAsking(true) : submit(false)
               }

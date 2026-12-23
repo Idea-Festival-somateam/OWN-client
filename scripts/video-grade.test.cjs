@@ -134,6 +134,27 @@ test("15초 제한과 서버가 정한 장수 및 균등 간격을 적용한다"
   );
 });
 
+test("촬영 종료 오차는 0.5초까지 허용하되 제한 시간 안의 사진만 추출한다", async () => {
+  const { utils, player, uploadFrames, times } = setup();
+  player.duration = 15.03;
+  await uploadFrames(
+    player,
+    config,
+    "SOCCER",
+    "SOCCER_DRIBBLE",
+    true,
+    new AbortController().signal,
+    true,
+  );
+  assert.deepEqual(times, utils.frameTimes(15, config));
+  assert.equal(utils.analysisDuration(15.5, config, true), 15);
+  assert.throws(() => utils.frameTimes(15.501, config, true));
+  assert.throws(() => utils.frameTimes(15.03, config, false));
+  const shorter = { ...config, maxDurationSeconds: 10 };
+  assert.equal(utils.analysisDuration(10.03, shorter, true), 10);
+  assert.throws(() => utils.frameTimes(10.51, shorter, true));
+});
+
 test("원본 영상 없이 JPEG 사진만 순서대로 전송하고 임시 사진을 제거한다", async () => {
   const { requests, deleted, times, player, uploadFrames } = setup();
   const result = await uploadFrames(

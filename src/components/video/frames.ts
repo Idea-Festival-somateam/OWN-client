@@ -63,8 +63,9 @@ export async function uploadFrames(
   motion: string,
   consent: boolean,
   signal: AbortSignal,
+  camera = false,
 ) {
-  const times = frameTimes(player.duration, config);
+  const times = frameTimes(player.duration, config, camera);
   const side = config.frame.maxLongSide;
   const photos: Photo[] = [];
   try {

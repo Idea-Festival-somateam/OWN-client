@@ -16,7 +16,7 @@ import {
 } from "@tanstack/react-query";
 import { useSession } from "@/stores/session";
 import { Button } from "@/components/Button";
-import { toApiError } from "@/api/client";
+import { isNetworkError, toApiError } from "@/api/client";
 import {
   deleteGrade,
   failures,
@@ -120,12 +120,12 @@ function Library({
   const [selected, setSelected] = useState(sport);
   const [code, setCode] = useState(motion);
   const [expanded, setExpanded] = useState(false);
-  if (grades.error)
+  if (grades.error && !(grades.data && isNetworkError(grades.error)))
     return <ErrorView error={grades.error} reload={() => grades.refetch()} />;
   if (!grades.data) return <ActivityIndicator />;
   if (!step && grades.data.sports.length)
     return <History grades={grades.data} />;
-  if (catalog.error)
+  if (catalog.error && !(catalog.data && isNetworkError(catalog.error)))
     return <ErrorView error={catalog.error} reload={() => catalog.refetch()} />;
   if (!catalog.data) return <ActivityIndicator />;
   const sports = catalog.data.sports.filter((item) => item.motions.length);
@@ -277,7 +277,10 @@ function AnalysisView({ id, generation }: { id: number; generation: number }) {
     queryFn: () => getAnalysis(id),
     retry: false,
     refetchInterval: (q) =>
-      !q.state.error && q.state.data?.status === "ANALYZING" ? 3000 : false,
+      q.state.data?.status === "ANALYZING" &&
+      (!q.state.error || isNetworkError(q.state.error))
+        ? 3000
+        : false,
   });
   const item = query.data;
   useEffect(() => {
@@ -294,7 +297,7 @@ function AnalysisView({ id, generation }: { id: number; generation: number }) {
       home();
     },
   });
-  if (query.error)
+  if (query.error && !(item && isNetworkError(query.error)))
     return <ErrorView error={query.error} reload={() => query.refetch()} />;
   if (!item) return <ActivityIndicator />;
   const result = item.result;
