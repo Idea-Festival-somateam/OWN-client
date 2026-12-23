@@ -26,7 +26,9 @@ import UserIcon from "../../image/Icon user.svg";
 import MateBlue from "../../image/mate blue.svg";
 
 import { MyLocation } from "@/components/MyLocation";
+import { isNetworkError } from "@/api/client";
 import { ListStatus } from "@/components/ListStatus";
+import { NetworkErrorBar } from "@/components/NetworkErrorBar";
 import { PostThumbnail } from "@/components/PostThumbnail";
 import { usePosts } from "@/hooks/usePosts";
 import {
@@ -137,6 +139,11 @@ export default function Explore() {
     sort: SORTS[selectedSort as keyof typeof SORTS] ?? "LATEST",
     ...dateRange(selectedDate, now),
   });
+
+  // 서버에 닿지 못했으면 아래에 연결 오류 안내를 띄운다. 재시도는 지금 조건 그대로 다시 받는다.
+  const offline = isNetworkError(meetings.error);
+  const retrying = meetings.isFetching;
+  const retryList = () => meetings.refetch();
 
   // 목록이 사라지면 스크롤 위치도 초기화되므로, 접힌 제목을 다시 펼친다.
   const hasPosts = meetings.posts.length > 0;
@@ -281,7 +288,8 @@ export default function Explore() {
           </View>
         </View>
 
-        {!hasPosts && listHeader}
+        {/* 불러오지 못했을 때 '모임 0개'를 보이면 결과가 없는 것처럼 읽힌다 */}
+        {!hasPosts && !meetings.isError && listHeader}
 
         {hasPosts ? (
           <Animated.FlatList
@@ -361,6 +369,7 @@ export default function Explore() {
             error={meetings.error}
             emptyText=""
             onRetry={meetings.refetch}
+            networkErrorBar
           />
         ) : (
           <View style={styles.emptyState}>
@@ -376,6 +385,14 @@ export default function Explore() {
               <Text style={styles.resetButtonText}>필터 초기화</Text>
             </Pressable>
           </View>
+        )}
+
+        {!keyboardVisible && offline && (
+          <NetworkErrorBar
+            onRetry={retryList}
+            retrying={retrying}
+            style={{ bottom: Math.max(insets.bottom, 6) + 72 }}
+          />
         )}
 
         {!keyboardVisible && (

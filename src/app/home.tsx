@@ -26,6 +26,10 @@ import PinIcon from "../../image/pin.svg";
 
 import { MyLocation } from "@/components/MyLocation";
 import { ListStatus } from "@/components/ListStatus";
+import {
+  NETWORK_ERROR_BAR_SPACE,
+  NetworkErrorBar,
+} from "@/components/NetworkErrorBar";
 import { PostThumbnail } from "@/components/PostThumbnail";
 import { useFollowingPosts, usePosts } from "@/hooks/usePosts";
 import {
@@ -38,7 +42,7 @@ import {
   sportLabel,
 } from "@/utils/post";
 import { useSession } from "@/stores/session";
-import { api } from "@/api/client";
+import { api, isNetworkError } from "@/api/client";
 import { useQuery } from "@tanstack/react-query";
 
 const COLORS = {
@@ -115,6 +119,16 @@ export default function Home() {
   });
   const following = useFollowingPosts(1);
   const followingPost = following.posts[0];
+
+  // 서버에 닿지 못했으면 아래에 연결 오류 안내를 한 번만 띄운다. 재시도는 실패한 목록을
+  // 지금 검색어·종목 그대로 다시 받는다 (조건은 쿼리 키에 들어 있다).
+  const offline =
+    isNetworkError(meetings.error) || isNetworkError(following.error);
+  const retrying = meetings.isFetching || following.isFetching;
+  const retryList = () => {
+    if (meetings.error) meetings.refetch();
+    if (following.error) following.refetch();
+  };
 
   const [followingTitle, followingText] = followingPost
     ? [
@@ -259,6 +273,7 @@ export default function Home() {
             error={meetings.error}
             emptyText="아직 모집 중인 모임이 없어요."
             onRetry={meetings.refetch}
+            networkErrorBar
           />
         )}
 
@@ -356,7 +371,10 @@ export default function Home() {
             style={[
               styles.floatingButton,
               {
-                bottom: Math.max(insets.bottom, 6) + 72,
+                bottom:
+                  Math.max(insets.bottom, 6) +
+                  72 +
+                  (offline ? NETWORK_ERROR_BAR_SPACE : 0),
               },
             ]}
             onPress={() =>
@@ -368,6 +386,14 @@ export default function Home() {
           >
             <AppIcon name="plus" color={COLORS.white} size={27} />
           </Pressable>
+
+          {offline && (
+            <NetworkErrorBar
+              onRetry={retryList}
+              retrying={retrying}
+              style={{ bottom: Math.max(insets.bottom, 6) + 72 }}
+            />
+          )}
 
           {/* 하단 내비게이션 */}
           <View
