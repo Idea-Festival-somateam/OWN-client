@@ -5,11 +5,10 @@ import { useRegions } from "@/hooks/useRegions";
 import type { PageResponse, PostSummary, Region } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   RefreshControl,
@@ -270,7 +269,8 @@ export default function MyMeetingsScreen() {
   const router = useRouter();
   const { labelOf } = useRegions();
 
-  const [activeTab, setActiveTab] = useState<MeetingStatus>("참가한 모임");
+  const { tab: requestedTab } = useLocalSearchParams<{ tab?: string }>();
+  const activeTab = TABS.find((tab) => tab === requestedTab) ?? "참가한 모임";
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
@@ -372,7 +372,7 @@ export default function MyMeetingsScreen() {
               <Pressable
                 key={tab}
                 style={[styles.tab, selected && styles.selectedTab]}
-                onPress={() => setActiveTab(tab)}
+                onPress={() => router.setParams({ tab })}
               >
                 <Text
                   style={[styles.tabText, selected && styles.selectedTabText]}
@@ -478,9 +478,7 @@ export default function MyMeetingsScreen() {
 
         <Pressable
           style={styles.recommendButton}
-          onPress={() =>
-            Alert.alert("모임 찾기", "모임 탐색 화면은 추후 연결할 예정이에요.")
-          }
+          onPress={() => router.push("/explore")}
         >
           <Text style={styles.recommendText}>다른 운동 모임도 찾아볼까요?</Text>
 
