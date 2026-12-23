@@ -85,11 +85,11 @@ export default function Home() {
     Keyboard.dismiss();
 
     if (page === "home") {
-      router.replace("/unUser/home" as any);
+      router.replace("/unUser/home");
     } else if (page === "explore") {
-      router.push("/unUser/explore" as any);
+      router.replace("/unUser/explore");
     } else if (page === "map") {
-      router.push("/map");
+      router.replace("/map");
     } else {
       setShowLoginModal(true);
     }

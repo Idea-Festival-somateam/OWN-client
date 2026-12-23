@@ -488,7 +488,7 @@ export default function MyMeetingsScreen() {
         </Pressable>
       </ScrollView>
 
-      <BottomNavigation activeTab="my" />
+      <BottomNavigation />
     </SafeAreaView>
   );
 }

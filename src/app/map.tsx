@@ -16,11 +16,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import HomeIcon from "../../image/Icon home.svg";
-import SearchIcon from "../../image/Icon search.svg";
-import MapIcon from "../../image/Icon map.svg";
-import ChatIcon from "../../image/Icon chat.svg";
-import UserIcon from "../../image/Icon user.svg";
+import BottomNavigation from "@/components/navigation/BottomNavigation";
 
 import { ListStatus } from "@/components/ListStatus";
 import { usePosts } from "@/hooks/usePosts";
@@ -81,15 +77,6 @@ export default function MapScreen() {
 
   const handleDetail = (postId: number) => {
     router.push(`${loggedIn ? "" : "/unUser"}/meetings/${postId}` as const);
-  };
-
-  const navigate = (page: string) => {
-    if (!loggedIn && page === "home") return router.replace("/unUser/home");
-    if (page === "home") {
-      router.replace("/home" as any);
-    } else {
-      router.push(`/${page}` as any);
-    }
   };
 
   return (
@@ -304,34 +291,7 @@ export default function MapScreen() {
       </View>
 
       {/* 공통 하단 내비게이션 */}
-      <View
-        style={[
-          styles.bottomNavigation,
-          { bottom: Math.max(insets.bottom, 6) },
-        ]}
-      >
-        {[
-          { name: "home", route: "home", icon: HomeIcon },
-          { name: "search", route: "explore", icon: SearchIcon },
-          { name: "map", route: "map", icon: MapIcon },
-          { name: "chat", route: "chats", icon: ChatIcon },
-          { name: "user", route: "profile", icon: UserIcon },
-        ].map((item, index) => {
-          const IconComponent = item.icon;
-
-          return (
-            <Pressable
-              key={item.name}
-              style={styles.navItem}
-              onPress={() => navigate(item.route)}
-            >
-              <IconComponent width={23} height={23} />
-
-              {index === 2 && <View style={styles.activeDot} />}
-            </Pressable>
-          );
-        })}
-      </View>
+      <BottomNavigation activeTab="map" floating />
     </View>
   );
 }
@@ -748,32 +708,4 @@ const styles = StyleSheet.create({
   },
 
   // 홈 화면과 동일한 공통 내비게이션
-  bottomNavigation: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    height: 64,
-    backgroundColor: "#111111",
-    borderRadius: 35,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: 8,
-  },
-
-  navItem: {
-    flex: 1,
-    height: "100%",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  activeDot: {
-    position: "absolute",
-    bottom: 4,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: "#FFFFFF",
-  },
 });
