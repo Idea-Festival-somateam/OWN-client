@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import { toApiError } from "@/api/client";
 import { cancelParticipation, getMeetingDetail } from "@/api/meetings";
 import { useClock } from "@/api/useClock";
@@ -412,6 +413,7 @@ export default function MyMeetingDetailScreen() {
 
         {/* 모임 제목 */}
         <View style={styles.meetingHeader}>
+          <PostInfo post={meeting} detail />
           <Text style={styles.meetingTitle}>{title}</Text>
 
           <Text style={styles.meetingSubtitle}>

@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -127,6 +128,7 @@ function HostedPosts({ userId }: { userId: number }) {
           >
             <PostThumbnail post={post} style={styles.thumb} />
             <View style={styles.info}>
+              <PostInfo post={post} />
               <Text style={styles.title} numberOfLines={1}>
                 {post.title}
               </Text>

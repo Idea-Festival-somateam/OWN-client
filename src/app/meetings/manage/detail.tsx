@@ -1,3 +1,6 @@
+import { PostInfo } from "@/components/PostOptions";
+import { canManagePost } from "@/utils/postOptions";
+import { usePostRole } from "@/api/postClubs";
 import { toApiError } from "@/api/client";
 import {
   cancelMeeting,
@@ -138,6 +141,8 @@ export default function MeetingDetailScreen() {
 
   // 모임 정보
   const [meeting, setMeeting] = useState<PostDetail | null>(null);
+
+  const role = usePostRole(meeting?.club?.clubId);
 
   // 로딩 및 오류
   const [loading, setLoading] = useState(true);
@@ -283,12 +288,13 @@ export default function MeetingDetailScreen() {
   // 사용자 상태
   const isAuthor = meeting.myParticipation === "AUTHOR";
 
+  const manager = canManagePost(meeting, isAuthor, role);
   const isJoined = meeting.myParticipation === "CONFIRMED";
 
   const hasStarted = new Date(meeting.startAt).getTime() <= clock;
 
   const canEdit =
-    isAuthor && (meeting.status === "OPEN" || meeting.status === "CLOSED");
+    manager && (meeting.status === "OPEN" || meeting.status === "CLOSED");
   const canManage = canEdit && !hasStarted;
 
   // 모임장 외 참가자가 없다면 삭제
@@ -455,6 +461,7 @@ export default function MeetingDetailScreen() {
         {/* 모임 대표 카드 */}
         <View style={styles.meetingBanner}>
           <View style={styles.bannerInfo}>
+            <PostInfo post={meeting} detail />
             <Text style={styles.meetingTitle}>{title}</Text>
 
             <Text style={styles.meetingSubtitle}>
@@ -546,7 +553,7 @@ export default function MeetingDetailScreen() {
           </Pressable>
         </View>
       )}
-      {(canManage || !isAuthor) && (
+      {(canManage || (!manager && !isAuthor)) && (
         <View style={styles.footer}>
           {canManage ? (
             // 모임장: 모집 취소 또는 삭제

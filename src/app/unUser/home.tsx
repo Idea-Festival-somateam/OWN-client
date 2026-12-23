@@ -1,3 +1,4 @@
+import { PostInfo } from "@/components/PostOptions";
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -243,6 +244,7 @@ export default function Home() {
             <PostThumbnail post={meeting} style={styles.meetingImage} />
 
             <View style={styles.meetingInfo}>
+              <PostInfo post={meeting} />
               <Text style={styles.meetingTitle} numberOfLines={1}>
                 {meeting.title}
               </Text>

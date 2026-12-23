@@ -1,3 +1,6 @@
+import { PostIdentity } from "@/components/PostOptions";
+import type { PostingClub } from "@/api/postClubs";
+import { sportLabel } from "@/utils/post";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -52,9 +55,13 @@ export default function BasicInfoScreen() {
     sportOther?: string;
   }>();
 
-  const sport = params.sport ?? "";
-  const sportName = params.sportName ?? sport;
-  const sportOther = params.sportOther ?? "";
+  const [asClub, setAsClub] = useState(false);
+  const [club, setClub] = useState<PostingClub | null>(null);
+  const sport = club?.sport ?? params.sport ?? "";
+  const sportName = club
+    ? sportLabel(club.sport, club.sportOther)
+    : (params.sportName ?? sport);
+  const sportOther = club ? (club.sportOther ?? "") : (params.sportOther ?? "");
 
   // 기본 정보 관리
   const [title, setTitle] = useState("");
@@ -125,7 +132,7 @@ export default function BasicInfoScreen() {
   // 비어 있는 필수 항목. 공백만 입력한 제목도 빈 것으로 본다.
   const missing: Record<FieldKey, boolean> = {
     title: !title.trim(),
-    sport: !sport,
+    sport: !sport || (asClub && !club),
     region: !isRegionSelected,
     date: !date,
     time: !startTime || !endTime,
@@ -323,6 +330,7 @@ export default function BasicInfoScreen() {
     router.push({
       pathname: "/meetings/create/detail",
       params: {
+        ...(club ? { clubId: String(club.clubId), clubName: club.name } : {}),
         sport,
         sportName,
         sportOther: sport === "OTHER" ? sportOther : "",
@@ -363,6 +371,12 @@ export default function BasicInfoScreen() {
 
         <Text style={styles.sectionTitle}>기본 정보</Text>
 
+        <PostIdentity
+          club={club}
+          onChange={setClub}
+          show={asClub}
+          setShow={setAsClub}
+        />
         {/* 모임 제목 */}
         <View
           style={[styles.field, errorOf("title") && styles.fieldError]}
@@ -389,6 +403,7 @@ export default function BasicInfoScreen() {
 
           <Pressable
             style={styles.sportBox}
+            disabled={asClub}
             onPress={() =>
               router.push({
                 pathname: "/meetings/create/sport",
@@ -396,21 +411,33 @@ export default function BasicInfoScreen() {
               })
             }
             accessibilityRole="button"
-            accessibilityLabel="다른 운동 선택"
+            accessibilityLabel={asClub ? "클럽 종목" : "다른 운동 선택"}
           >
             <View>
               <Text style={styles.sportName}>
-                {sport === "OTHER" ? `기타 (${sportOther})` : sportName}
+                {asClub && !club
+                  ? "클럽을 선택해 주세요"
+                  : sport === "OTHER"
+                    ? `기타 (${sportOther})`
+                    : sportName}
               </Text>
             </View>
 
-            <View style={styles.changeSport}>
-              <Text style={styles.changeText}>다른 운동 선택</Text>
+            {!asClub && (
+              <View style={styles.changeSport}>
+                <Text style={styles.changeText}>다른 운동 선택</Text>
 
-              <Ionicons name="chevron-forward" size={14} color="#777777" />
-            </View>
+                <Ionicons name="chevron-forward" size={14} color="#777777" />
+              </View>
+            )}
           </Pressable>
-          <FieldError message={errorOf("sport")} />
+          <FieldError
+            message={
+              asClub && !club && errorOf("sport")
+                ? "클럽을 선택해 주세요."
+                : errorOf("sport")
+            }
+          />
         </View>
 
         {/* 활동 지역 */}
