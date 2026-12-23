@@ -1,3 +1,4 @@
+import type { ApiError } from "@/api/client";
 import type {
   FlaggedContent,
   ModerationCategory,
@@ -16,7 +17,7 @@ export const SOURCES: Record<FlaggedContent["source"], string> = {
 };
 
 /** 걸린 항목을 겹치지 않게 이어 쓴다 */
-export function categoryText(flagged: FlaggedContent[]) {
+export function categoryText(flagged: Pick<FlaggedContent, "categories">[]) {
   const codes = new Set(flagged.flatMap((f) => f.categories));
   return [...codes].map((c) => CATEGORIES[c] ?? "부적절한 말").join(", ");
 }
@@ -25,7 +26,8 @@ const MINUTE = 60 * 1000;
 
 /** 23시간 42분 남음. 24시간이 넘으면 '6일 3시간 남음' */
 export function remainingText(until: string, now: number) {
-  const minutes = Math.max(1, Math.ceil((Date.parse(until) - now) / MINUTE));
+  // now는 30초마다 바뀌어 조금 늦을 수 있다. 올리면 24시간이 1일로 보이므로 내린다.
+  const minutes = Math.max(1, Math.floor((Date.parse(until) - now) / MINUTE));
   const hours = Math.floor(minutes / 60);
   const parts =
     minutes > 24 * 60
@@ -40,6 +42,17 @@ export function timeoutLength(startedAt: string, until: string) {
     (Date.parse(until) - Date.parse(startedAt)) / (60 * MINUTE),
   );
   return hours <= 24 ? `${hours}시간` : `${Math.round(hours / 24)}일`;
+}
+
+/** 댓글이 걸렸을 때 입력창 아래에 쓰는 말 (CONTENT_FLAGGED의 details) */
+export function flaggedCommentText({ details }: ApiError) {
+  const found: unknown[] = Array.isArray(details) ? details : [];
+  const text = categoryText(
+    (found as { field: string; reason: ModerationCategory }[])
+      .filter((d) => d.field === "comment")
+      .map((d) => ({ categories: [d.reason] })),
+  );
+  return text ? `${text}에 해당하는 말이 있어요.` : "쓸 수 없는 표현이 있어요.";
 }
 
 /** 다음에 걸리면 받는 타임아웃 (PRD v2 BR-79) */

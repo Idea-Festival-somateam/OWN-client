@@ -25,6 +25,7 @@ test("남은 시간", () => {
   const left = (minutes) => moderation.remainingText(after(minutes), NOW);
   assert.equal(left(23 * 60 + 42), "23시간 42분 남음");
   assert.equal(left(24 * 60), "24시간 남음");
+  assert.equal(left(24 * 60 + 0.5), "24시간 남음");
   assert.equal(left(6 * 24 * 60 + 180), "6일 3시간 남음");
   assert.equal(left(7 * 24 * 60), "7일 남음");
   assert.equal(left(0.2), "1분 남음");
@@ -56,6 +57,20 @@ test("걸린 항목은 겹치지 않게, 모르는 항목은 부적절한 말로
     "욕설·모욕, 비하, 부적절한 말",
   );
   assert.equal(moderation.categoryText([]), "");
+});
+
+test("걸린 댓글은 항목을 알려주고, 항목을 모르면 일반 문구를 쓴다", () => {
+  const text = (details) => moderation.flaggedCommentText({ details });
+  assert.equal(
+    text([
+      { field: "comment", reason: "INSULT" },
+      { field: "comment", reason: "HATE" },
+      { field: "message", reason: "SEXUAL" },
+    ]),
+    "욕설·모욕, 비하에 해당하는 말이 있어요.",
+  );
+  assert.equal(text([]), "쓸 수 없는 표현이 있어요.");
+  assert.equal(text(undefined), "쓸 수 없는 표현이 있어요.");
 });
 
 test("보낸 연합 요청은 클럽마다 최근 것만, 수락된 것은 뺀다", () => {
