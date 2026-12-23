@@ -1,8 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useClock } from "@/api/useClock";
 import { toApiError } from "@/api/client";
 import { cancelParticipation, getMeetingDetail } from "@/api/meetings";
-import type { Level, PostDetail, Region } from "@/types/meeting";
+import { useClock } from "@/api/useClock";
+import { useRegions } from "@/hooks/useRegions";
+import type { Level, PostDetail } from "@/types/meeting";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -40,14 +41,6 @@ const SPORT_NAMES: Record<string, string> = {
   배구: "배구",
   클라이밍: "클라이밍",
   기타: "기타",
-};
-
-const REGION_NAMES: Record<Region, string> = {
-  DONG_GU: "동구",
-  SEO_GU: "서구",
-  NAM_GU: "남구",
-  BUK_GU: "북구",
-  GWANGSAN_GU: "광산구",
 };
 
 const LEVEL_NAMES: Record<Level, string> = {
@@ -117,6 +110,7 @@ function formatLevel(min: Level | null, max: Level | null) {
 
 export default function MyMeetingDetailScreen() {
   const clock = useClock();
+  const { labelOf } = useRegions();
   const cache = useQueryClient();
   const router = useRouter();
 
@@ -200,7 +194,7 @@ export default function MyMeetingDetailScreen() {
             <Ionicons name="chevron-back" size={24} color="#141619" />
           </Pressable>
 
-          <Text style={styles.pageTitle}>내 모임 상세</Text>
+          <Text style={styles.pageTitle}>모임 상세</Text>
         </View>
 
         <View style={styles.centerContainer}>
@@ -223,7 +217,7 @@ export default function MyMeetingDetailScreen() {
             <Ionicons name="chevron-back" size={24} color="#141619" />
           </Pressable>
 
-          <Text style={styles.pageTitle}>내 모임 상세</Text>
+          <Text style={styles.pageTitle}>모임 상세</Text>
         </View>
 
         <View style={styles.centerContainer}>
@@ -256,7 +250,8 @@ export default function MyMeetingDetailScreen() {
 
   const meetingTime = `${startTime} - ${endTime}`;
 
-  const location = `광주 ${REGION_NAMES[meeting.region]} ${meeting.place}`;
+  // 서버 지역 이름에 시·도가 붙어 있다 (예: 광주 북구, 서울 강남구)
+  const location = `${labelOf(meeting.region)} ${meeting.place}`.trim();
 
   const sport =
     meeting.sport === "OTHER"
@@ -393,7 +388,7 @@ export default function MyMeetingDetailScreen() {
         </Pressable>
 
         {/* 화면 제목 */}
-        <Text style={styles.pageTitle}>내 모임 상세</Text>
+        <Text style={styles.pageTitle}>모임 상세</Text>
 
         <Text style={styles.subtitle}>{subtitle}</Text>
 

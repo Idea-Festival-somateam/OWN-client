@@ -44,7 +44,20 @@ export default function MyProfileScreen() {
   }
 
   return (
-    <Screen title="마이페이지" footer={<BottomNavigation activeTab="my" />}>
+    <Screen
+      title="마이페이지"
+      action={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="설정"
+          hitSlop={12}
+          onPress={() => router.push("/settings")}
+        >
+          <Text style={styles.more}>⋯</Text>
+        </Pressable>
+      }
+      footer={<BottomNavigation activeTab="my" />}
+    >
       {me.isPending && <ActivityIndicator />}
       {me.isError && (
         <>
@@ -85,6 +98,7 @@ export default function MyProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  more: { fontSize: 24, lineHeight: 28, color: colors.text },
   buttons: { flexDirection: "row", gap: 10 },
   button: {
     flex: 1,

@@ -1,9 +1,7 @@
 import type { Sport } from "@/types/user";
-import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { api } from "./client";
+import { useQuery } from "@tanstack/react-query";
 import { getSports, getMeetingDetail } from "./meetings";
-import type { PostSummary, PageResponse, SportOption } from "@/types/meeting";
+import type { PostSummary, SportOption } from "@/types/meeting";
 import { useSession } from "@/stores/session";
 function card(p: PostSummary, sports?: SportOption[]) {
   return {
@@ -30,8 +28,9 @@ export function useSports() {
 export function usePost(id: string) {
   const sports = useSports();
   const loggedIn = useSession((s) => s.isLoggedIn);
+  const generation = useSession((s) => s.generation);
   const query = useQuery({
-    queryKey: ["post", id, loggedIn],
+    queryKey: ["post", id, loggedIn, generation],
     queryFn: () => getMeetingDetail(Number(id)),
     enabled: Number.isSafeInteger(Number(id)) && Number(id) > 0,
     retry: false,
@@ -50,46 +49,6 @@ export function usePost(id: string) {
           chatRoomId: p.chatRoomId,
         }
       : undefined,
-  };
-}
-export function usePosts(
-  search: string,
-  category: string,
-  filters: Record<string, string | undefined> = {},
-  following = false,
-) {
-  const sports = useSports();
-  const [q, setQ] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setQ(search.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-  const sport = sports.data?.find((s) => s.name === category)?.code;
-  const signedIn = useSession((s) => s.isLoggedIn);
-  const feed = useInfiniteQuery({
-    enabled: (!following || signedIn) && (category === "전체" || !!sport),
-    queryKey: ["posts", q, sport, filters, following],
-    initialPageParam: 0,
-    queryFn: async ({ pageParam, signal }) =>
-      (
-        await api.get<PageResponse<PostSummary>>(
-          following ? "/v1/posts/following" : "/v1/posts",
-          {
-            signal,
-            params: { ...filters, q: q || undefined, sport, page: pageParam },
-          },
-        )
-      ).data,
-    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
-    retry: 1,
-  });
-  return {
-    feed,
-    categories: ["전체", ...(sports.data ?? []).map((s) => s.name)],
-    filteredMeetings:
-      feed.data?.pages.flatMap((page) =>
-        page.content.map((post) => card(post, sports.data)),
-      ) ?? [],
   };
 }
 export function useSportOptions() {

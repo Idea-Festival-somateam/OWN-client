@@ -1,5 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useClock } from "@/api/useClock";
 import { toApiError } from "@/api/client";
 import {
   cancelMeeting,
@@ -7,7 +5,10 @@ import {
   getMeetingDetail,
   joinMeeting,
 } from "@/api/meetings";
-import type { Level, PostDetail, PostStatus, Region } from "@/types/meeting";
+import { useClock } from "@/api/useClock";
+import { useRegions } from "@/hooks/useRegions";
+import type { Level, PostDetail, PostStatus } from "@/types/meeting";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -44,14 +45,6 @@ const SPORT_NAMES: Record<string, string> = {
 };
 
 // 지역 이름
-const REGION_NAMES: Record<Region, string> = {
-  DONG_GU: "동구",
-  SEO_GU: "서구",
-  NAM_GU: "남구",
-  BUK_GU: "북구",
-  GWANGSAN_GU: "광산구",
-};
-
 // 모집 상태
 const STATUS_NAMES: Record<PostStatus, string> = {
   OPEN: "모집 중",
@@ -133,6 +126,7 @@ function formatLevel(post: PostDetail) {
 
 export default function MeetingDetailScreen() {
   const clock = useClock();
+  const { labelOf } = useRegions();
   const cache = useQueryClient();
   const router = useRouter();
 
@@ -268,9 +262,8 @@ export default function MeetingDetailScreen() {
 
   const time = `${formatTime(meeting.startAt)} - ${formatTime(meeting.endAt)}`;
 
-  const location = `광주 ${
-    REGION_NAMES[meeting.region] ?? meeting.region
-  } ${meeting.place}`;
+  // 서버 지역 이름에 시·도가 붙어 있다 (예: 광주 북구, 서울 강남구)
+  const location = `${labelOf(meeting.region)} ${meeting.place}`.trim();
 
   const sport =
     meeting.sport === "OTHER"
@@ -452,7 +445,7 @@ export default function MeetingDetailScreen() {
           <Ionicons name="chevron-back" size={24} color="#141619" />
         </Pressable>
 
-        <Text style={styles.headerTitle}>모임 상세 정보</Text>
+        <Text style={styles.headerTitle}>내 모임 상세</Text>
 
         <Text style={styles.subtitle}>참여 전에 일정과 준비물을 확인해요.</Text>
       </View>

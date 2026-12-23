@@ -1,4 +1,3 @@
-import { usePosts } from "@/api/usePosts";
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -22,6 +21,18 @@ import MapIcon from "../../../image/Icon map.svg";
 import ChatIcon from "../../../image/Icon chat.svg";
 import UserIcon from "../../../image/Icon user.svg";
 import PinIcon from "../../../image/pin.svg";
+
+import { useSports } from "@/api/usePosts";
+import { ListStatus } from "@/components/ListStatus";
+import { MyLocation } from "@/components/MyLocation";
+import { PostThumbnail } from "@/components/PostThumbnail";
+import { usePosts } from "@/hooks/usePosts";
+import {
+  formatStart,
+  isClosingSoon,
+  membersLabel,
+  sportLabel,
+} from "@/utils/post";
 
 const COLORS = {
   black: "#111111",
@@ -58,7 +69,7 @@ export default function Home() {
   }, []);
 
   // 비회원용 모집 상세 페이지
-  const handleMeetingPress = (id: string) => {
+  const handleMeetingPress = (id: number) => {
     Keyboard.dismiss();
     router.push(`/unUser/meetings/${id}` as any);
   };
@@ -91,11 +102,19 @@ export default function Home() {
     router.push("/login" as any);
   };
 
-  // 카테고리 및 검색어 필터링
-  const { feed, categories, filteredMeetings } = usePosts(
-    searchText,
-    selectedCategory,
-  );
+  const sports = useSports().data ?? [];
+  const categories = ["전체", ...sports.map((sport) => sport.name)];
+
+  // 글자를 칠 때마다 부르지 않고, 잠깐 멈췄을 때 한 번만 검색한다.
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+  const meetings = usePosts({
+    q: query || undefined,
+    sport: sports.find((sport) => sport.name === selectedCategory)?.code,
+  });
 
   // 검색창 외부 터치 시 키보드 닫기
   const dismissKeyboard = () => {
@@ -115,17 +134,18 @@ export default function Home() {
         </View>
 
         {/* 위치 */}
-        <Pressable style={styles.location} onPress={dismissKeyboard}>
-          <PinIcon width={13} height={13} />
-          <Text style={styles.locationText}>광주 전체</Text>
-        </Pressable>
+        <MyLocation
+          style={styles.location}
+          textStyle={styles.locationText}
+          icon={<PinIcon width={13} height={13} />}
+        />
 
         {/* 홈 소개 */}
         <Pressable style={styles.intro} onPress={dismissKeyboard}>
           <Text style={styles.mainTitle}>운동은 같이하면 더 즐거워요</Text>
 
           <Text style={styles.subtitle}>
-            광주에서 모집 중인 모임을 찾아봐요.
+            전국에서 모집 중인 모임을 찾아봐요.
           </Text>
         </Pressable>
 
@@ -195,55 +215,65 @@ export default function Home() {
         </View>
 
         {/* 모집글 목록 */}
-        {filteredMeetings.map((meeting, index) => (
+        {meetings.posts.length === 0 && (
+          <ListStatus
+            loading={meetings.isPending}
+            error={meetings.error}
+            emptyText={
+              query ? "검색 결과가 없어요." : "아직 모집 중인 모임이 없어요."
+            }
+            onRetry={meetings.refetch}
+          />
+        )}
+
+        {meetings.posts.map((meeting, index) => (
           <Pressable
-            key={meeting.id}
+            key={meeting.postId}
             style={[
               styles.meetingCard,
-              index === filteredMeetings.length - 1 && styles.lastMeetingCard,
+              index === meetings.posts.length - 1 && styles.lastMeetingCard,
             ]}
-            onPress={() => handleMeetingPress(meeting.id)}
+            onPress={() => handleMeetingPress(meeting.postId)}
           >
-            <View style={styles.meetingImage} />
+            <PostThumbnail post={meeting} style={styles.meetingImage} />
 
             <View style={styles.meetingInfo}>
               <Text style={styles.meetingTitle} numberOfLines={1}>
                 {meeting.title}
               </Text>
 
-              <Text style={styles.meetingDate}>
-                {meeting.date} · {meeting.location}
+              <Text style={styles.meetingDate} numberOfLines={1}>
+                {formatStart(meeting.startAt)} · {meeting.place}
               </Text>
 
               <View style={styles.meetingMeta}>
-                <Text style={styles.meetingMetaText}>{meeting.category}</Text>
+                <Text style={styles.meetingMetaText}>
+                  {sportLabel(meeting.sport, meeting.sportOther)}
+                </Text>
 
                 <Text style={styles.metaDot}>·</Text>
 
-                <Text style={styles.meetingMetaText}>{meeting.members}</Text>
+                <Text style={styles.meetingMetaText}>
+                  {membersLabel(meeting)}
+                </Text>
               </View>
             </View>
+
+            {isClosingSoon(meeting) && (
+              <View style={styles.tag}>
+                <Text style={styles.tagText}>마감 임박</Text>
+              </View>
+            )}
           </Pressable>
         ))}
 
-        {/* 검색 결과가 없을 때 */}
-        {feed.isFetching && <Text>모임을 불러오는 중이에요.</Text>}
-        {feed.isError ? (
-          <Text onPress={() => feed.refetch()}>모임 조회 실패 · 다시 시도</Text>
-        ) : (
-          feed.hasNextPage && (
-            <Text
-              disabled={feed.isFetching}
-              onPress={() => feed.fetchNextPage()}
-            >
-              더 보기
-            </Text>
-          )
-        )}
-        {!feed.isPending && !feed.isError && filteredMeetings.length === 0 && (
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>검색 결과가 없어요.</Text>
-          </View>
+        {meetings.hasNextPage && (
+          <Text
+            disabled={meetings.isFetching}
+            onPress={() => meetings.fetchNextPage()}
+          >
+            모임 더 보기
+          </Text>
         )}
       </ScrollView>
 
@@ -514,6 +544,22 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
 
+  tag: {
+    position: "absolute",
+    right: 0,
+    bottom: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    backgroundColor: "#FFF0EA",
+  },
+
+  tagText: {
+    fontSize: 10,
+    color: COLORS.orange,
+    fontWeight: "600",
+  },
+
   bottomNavigation: {
     position: "absolute",
     left: 24,
@@ -541,17 +587,6 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 3,
     backgroundColor: COLORS.white,
-  },
-
-  emptyContainer: {
-    height: 100,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  emptyText: {
-    fontSize: 12,
-    color: COLORS.subText,
   },
 
   // 로그인 모달

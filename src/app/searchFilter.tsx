@@ -7,13 +7,16 @@ import {
   StyleSheet,
   ScrollView,
   StatusBar,
+  useWindowDimensions,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Svg, Path } from "react-native-svg";
 
-import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
+
+const SIDE = 32;
+const SPORT_GAP = 8;
 
 const COLORS = {
   black: "#111111",
@@ -51,22 +54,20 @@ export default function SearchFilter() {
     status?: string;
     level?: string;
     sort?: string;
-    region?: string;
     search?: string;
   }>();
 
   const [category, setCategory] = useState(params.category || "전체");
   const [date, setDate] = useState(params.date || "전체");
   const [status, setStatus] = useState(params.status || "모집 중");
-  // 지역은 서버 코드로 들고 있고, 빈 문자열이면 전체다.
-  const [region, setRegion] = useState(params.region || "");
-  const { regions, labelOf } = useRegions();
+  // 종목은 한 줄에 네 개씩 놓는다.
+  const { width } = useWindowDimensions();
+  const sportWidth = Math.floor((width - SIDE * 2 - SPORT_GAP * 3) / 4);
 
   const resetFilters = () => {
     setCategory("전체");
     setDate("전체");
     setStatus("모집 중");
-    setRegion("");
   };
 
   const openDetailFilter = () => {
@@ -78,7 +79,6 @@ export default function SearchFilter() {
         status,
         level: params.level || "누구나",
         sort: params.sort || "최신순",
-        region,
         search: params.search || "",
       },
     } as any);
@@ -93,7 +93,6 @@ export default function SearchFilter() {
         status,
         level: params.level || "누구나",
         sort: params.sort || "최신순",
-        region,
         search: params.search || "",
       },
     } as any);
@@ -115,7 +114,7 @@ export default function SearchFilter() {
             onPress={() => onSelect(option)}
             style={[
               styles.optionButton,
-              wrap && styles.sportButton,
+              wrap && [styles.sportButton, { width: sportWidth }],
               active && styles.optionSelected,
             ]}
           >
@@ -184,24 +183,6 @@ export default function SearchFilter() {
           <Text style={styles.sectionTitle}>모집 상태</Text>
           {renderOptions(statuses, status, setStatus)}
         </View>
-
-        <View style={styles.regionSection}>
-          <Text style={styles.sectionTitle}>활동 지역</Text>
-          {renderOptions(
-            ["전체", ...regions.map((item) => item.label)],
-            region ? labelOf(region) : "전체",
-            (label) =>
-              setRegion(
-                regions.find((item) => item.label === label)?.code ?? "",
-              ),
-            true,
-          )}
-
-          <Pressable style={styles.moreButton} onPress={openDetailFilter}>
-            <Text style={styles.moreText}>수준 · 정렬 조건 더 보기</Text>
-            <Text style={styles.moreArrow}>›</Text>
-          </Pressable>
-        </View>
       </ScrollView>
 
       <View
@@ -210,8 +191,16 @@ export default function SearchFilter() {
           { paddingBottom: Math.max(insets.bottom, 12) },
         ]}
       >
+        <Pressable
+          accessibilityRole="button"
+          style={styles.moreButton}
+          onPress={openDetailFilter}
+        >
+          <Text style={styles.moreText}>수준 · 정렬 조건 더 보기</Text>
+          <Text style={styles.moreArrow}>›</Text>
+        </Pressable>
         <Pressable style={styles.applyButton} onPress={applyFilters}>
-          <Text style={styles.applyText}>검색 결과 보기</Text>
+          <Text style={styles.applyText}>조건 적용하기</Text>
         </Pressable>
       </View>
     </View>
@@ -225,7 +214,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 32,
+    paddingHorizontal: SIDE,
   },
   topRow: {
     flexDirection: "row",
@@ -267,7 +256,7 @@ const styles = StyleSheet.create({
   wrapRow: {
     flexWrap: "wrap",
     justifyContent: "flex-start",
-    columnGap: 10,
+    columnGap: SPORT_GAP,
     rowGap: 8,
   },
   optionButton: {
@@ -280,7 +269,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sportButton: {
-    width: "23%",
     minWidth: 0,
     paddingHorizontal: 4,
   },
@@ -299,20 +287,12 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: COLORS.border,
   },
-  regionSection: {
-    marginTop: 15,
-  },
-  regionText: {
-    fontSize: 14,
-    color: COLORS.subText,
-    marginTop: -5,
-  },
   moreButton: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
     minHeight: 36,
-    marginTop: 7,
+    marginBottom: 8,
     paddingVertical: 4,
     paddingRight: 12,
     gap: 8,
@@ -327,11 +307,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   bottomArea: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 32,
+    paddingHorizontal: SIDE,
     paddingTop: 8,
     backgroundColor: COLORS.white,
   },

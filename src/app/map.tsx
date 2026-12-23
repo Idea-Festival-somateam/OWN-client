@@ -108,7 +108,7 @@ export default function MapScreen() {
 
           <Pressable
             style={styles.googleButton}
-            onPress={() => handleGoogleMaps("광주광역시 서구 치평동")}
+            onPress={() => handleGoogleMaps("내 주변 운동장")}
           >
             <Text style={styles.googleButtonText}>Google 지도 ↗</Text>
           </Pressable>
@@ -292,7 +292,7 @@ export default function MapScreen() {
                 style={styles.mapButton}
                 onPress={() =>
                   handleGoogleMaps(
-                    `광주 ${labelOf(selectedMeeting.region)} ${selectedMeeting.place}`,
+                    `${labelOf(selectedMeeting.region)} ${selectedMeeting.place}`,
                   )
                 }
               >

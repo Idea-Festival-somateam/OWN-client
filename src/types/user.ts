@@ -69,16 +69,22 @@ export type UserPublic = {
   ageGroup: number | null;
 };
 
-export type MyProfile = UserPublic & {
-  // 숫자는 서버가 주는 값이다. 아직 없으면 화면에서 0으로 보인다.
-  meetingCount?: number;
-  followerCount?: number;
-  followingCount?: number;
-  preferredDays: DayOfWeek[];
-  preferredTimes: TimeSlot[];
+// 다른 회원에게 보일지 여부 (PATCH /v1/me/visibility)
+export type Visibility = {
   genderPublic: boolean;
   agePublic: boolean;
+  regionPublic: boolean;
 };
+
+export type MyProfile = UserPublic &
+  Visibility & {
+    // 숫자는 서버가 주는 값이다. 아직 없으면 화면에서 0으로 보인다.
+    meetingCount?: number;
+    followerCount?: number;
+    followingCount?: number;
+    preferredDays: DayOfWeek[];
+    preferredTimes: TimeSlot[];
+  };
 
 export type ProfileUpdate = Pick<
   MyProfile,
