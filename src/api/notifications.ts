@@ -3,6 +3,8 @@ import type { Href } from "expo-router";
 import { api, ApiError, chatApi, USE_CHAT_MOCK, USE_MOCK } from "@/api/client";
 
 export type NotificationType =
+  | "REVIEW_OPENED"
+  | "MVP_SELECTED"
   | "PARTICIPATION_CONFIRMED"
   | "PARTICIPATION_CANCELLED"
   | "POST_CLOSED"
@@ -167,6 +169,17 @@ export async function notificationHref(
   n: AppNotification,
 ): Promise<Href | null> {
   switch (n.type) {
+    case "REVIEW_OPENED":
+    case "MVP_SELECTED":
+      return n.postId
+        ? {
+            pathname: "/meetings/reviews",
+            params: {
+              postId: String(n.postId),
+              view: n.type === "MVP_SELECTED" ? "results" : "list",
+            },
+          }
+        : null;
     case "PARTICIPATION_CONFIRMED":
     case "PARTICIPATION_CANCELLED":
     case "POST_CLOSED":
