@@ -1,10 +1,15 @@
 import { api, ApiError, USE_MOCK } from "@/api/client";
 import { mockAuth } from "@/api/mock";
 import { mockSettings } from "@/api/mockSettings";
-import type { BlockedUserPage, NotificationSettings } from "@/types/settings";
+import type {
+  BlockedUser,
+  BlockedUserPage,
+  NotificationSettings,
+} from "@/types/settings";
 
 // 설정 화면이 쓰는 API.
 //  GET·PUT /v1/me/notification-settings   알림 설정
+//  POST    /v1/blocks                     사용자 차단
 //  GET     /v1/blocks                     차단 목록 (커서)
 //  DELETE  /v1/blocks/{userId}            차단 해제
 // 공개 설정(PATCH /v1/me/visibility)은 profile.ts에 있다.
@@ -35,6 +40,13 @@ export async function getBlockedUsers(
   const { data } = await api.get<BlockedUserPage>("/v1/blocks", {
     params: { cursor: cursor ?? undefined },
   });
+  return data;
+}
+
+/** 이미 차단한 사람이면 서버가 같은 결과를 준다 */
+export async function blockUser(userId: number): Promise<BlockedUser> {
+  if (USE_MOCK) return mockSettings.block(userId);
+  const { data } = await api.post<BlockedUser>("/v1/blocks", { userId });
   return data;
 }
 

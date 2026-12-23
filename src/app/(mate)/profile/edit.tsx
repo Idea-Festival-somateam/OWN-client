@@ -2,13 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { toApiError } from "@/api/client";
 import {
@@ -66,6 +60,7 @@ export default function EditProfileScreen() {
 function EditForm({ me }: { me: MyProfile }) {
   const queryClient = useQueryClient();
   const { options: sportOptions, isPending, isError } = useSportOptions();
+  // 공개 여부는 개인정보 공개 설정에서만 바꾼다. 여기서 같이 보내면 방금 바꾼 값을 예전 값으로 되돌릴 수 있다.
   const [form, setForm] = useState<ProfileUpdate>({
     nickname: me.nickname,
     bio: me.bio,
@@ -73,8 +68,6 @@ function EditForm({ me }: { me: MyProfile }) {
     sports: me.sports,
     preferredDays: me.preferredDays,
     preferredTimes: me.preferredTimes,
-    genderPublic: me.genderPublic,
-    agePublic: me.agePublic,
   });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -253,18 +246,6 @@ function EditForm({ me }: { me: MyProfile }) {
           />
         ))}
       </Group>
-      <View>
-        <Toggle
-          label="성별 공개"
-          value={form.genderPublic}
-          onChange={(genderPublic) => set({ genderPublic })}
-        />
-        <Toggle
-          label="나이대 공개"
-          value={form.agePublic}
-          onChange={(agePublic) => set({ agePublic })}
-        />
-      </View>
     </Screen>
   );
 }
@@ -307,37 +288,10 @@ function RegionChips({
   );
 }
 
-function Toggle(props: {
-  label: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  return (
-    <View style={styles.toggle}>
-      <Text style={styles.toggleLabel}>{props.label}</Text>
-      <Switch
-        accessibilityLabel={props.label}
-        value={props.value}
-        onValueChange={props.onChange}
-        trackColor={{ false: "#D9DBE0", true: colors.text }}
-        thumbColor="#FFFFFF"
-        ios_backgroundColor="#D9DBE0"
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   photo: { alignItems: "center" },
   group: { gap: 10 },
   heading: { fontSize: 15, fontWeight: "700", color: colors.text },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  toggle: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 10,
-  },
-  toggleLabel: { fontSize: 15, color: colors.text },
   error: { color: colors.danger, fontSize: 13, textAlign: "center" },
 });

@@ -19,13 +19,16 @@ import { useSession } from "@/stores/session";
 import type { RoomType } from "@/types/chat";
 import { formatTime } from "@/utils/chatTime";
 
-const TABS: { type: RoomType; label: string }[] = [
+// 클럽 채팅방은 아직 목록에 탭이 없다. 클럽 상세에서 들어간다.
+type ListTab = Exclude<RoomType, "CLUB">;
+
+const TABS: { type: ListTab; label: string }[] = [
   { type: "GROUP", label: "모임 채팅" },
   { type: "DIRECT", label: "1:1 채팅" },
 ];
 
 const SUMMARY: Record<
-  RoomType,
+  ListTab,
   { title: string; description: string; unit: string }
 > = {
   GROUP: {
@@ -50,7 +53,7 @@ const AVATAR_COLORS = [
 
 export default function ChatListScreen() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
-  const [tab, setTab] = useState<RoomType>("GROUP");
+  const [tab, setTab] = useState<ListTab>("GROUP");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const rooms = useQuery({
     queryKey: ["rooms"],

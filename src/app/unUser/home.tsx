@@ -86,11 +86,11 @@ export default function Home() {
     Keyboard.dismiss();
 
     if (page === "home") {
-      router.replace("/unUser/home" as any);
+      router.replace("/unUser/home");
     } else if (page === "explore") {
-      router.push("/unUser/explore" as any);
+      router.replace("/unUser/explore");
     } else if (page === "map") {
-      router.push("/map");
+      router.replace("/map");
     } else {
       // 채팅·프로필은 로그인 안내를 거쳐, 로그인하면 누른 탭으로 간다.
       router.push({

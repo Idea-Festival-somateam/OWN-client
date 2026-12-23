@@ -19,11 +19,7 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import SearchIcon from "../../image/search Icon.svg";
-import HomeIcon from "../../image/Icon home.svg";
-import SearchTabIcon from "../../image/Icon search.svg";
-import MapIcon from "../../image/Icon map.svg";
-import ChatIcon from "../../image/Icon chat.svg";
-import UserIcon from "../../image/Icon user.svg";
+import BottomNavigation from "@/components/navigation/BottomNavigation";
 import MateBlue from "../../image/mate blue.svg";
 
 import { MyLocation } from "@/components/MyLocation";
@@ -31,6 +27,7 @@ import { isNetworkError } from "@/api/client";
 import { ListStatus } from "@/components/ListStatus";
 import { NetworkErrorBar } from "@/components/NetworkErrorBar";
 import { PostThumbnail } from "@/components/PostThumbnail";
+import { ExploreTabs } from "@/components/ExploreTabs";
 import { usePosts } from "@/hooks/usePosts";
 import {
   closedLabel,
@@ -193,17 +190,6 @@ export default function Explore() {
     router.push(`${loggedIn ? "" : "/unUser"}/meetings/${postId}` as const);
   };
 
-  const navigate = (page: string) => {
-    if (!loggedIn && page === "home") return router.replace("/unUser/home");
-    Keyboard.dismiss();
-
-    if (page === "explore") {
-      router.replace("/explore" as any);
-    } else {
-      router.push(`/${page}` as any);
-    }
-  };
-
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <View style={styles.screen}>
@@ -224,6 +210,8 @@ export default function Explore() {
               운동 종류와 일정으로 딱 맞는 모임을 찾아요.
             </Text>
           </Animated.View>
+
+          <ExploreTabs active="meetings" />
 
           <View style={styles.searchBox}>
             <SearchIcon width={19} height={19} />
@@ -398,34 +386,7 @@ export default function Explore() {
         )}
 
         {!keyboardVisible && (
-          <View
-            style={[
-              styles.bottomNavigation,
-              { bottom: Math.max(insets.bottom, 6) },
-            ]}
-          >
-            {[
-              { name: "home", route: "home", icon: HomeIcon },
-              { name: "search", route: "explore", icon: SearchTabIcon },
-              { name: "map", route: "map", icon: MapIcon },
-              { name: "chat", route: "chats", icon: ChatIcon },
-              { name: "user", route: "profile", icon: UserIcon },
-            ].map((item, index) => {
-              const IconComponent = item.icon;
-
-              return (
-                <Pressable
-                  key={item.name}
-                  style={styles.navItem}
-                  onPress={() => navigate(item.route)}
-                >
-                  <IconComponent width={23} height={23} />
-
-                  {index === 1 && <View style={styles.activeDot} />}
-                </Pressable>
-              );
-            })}
-          </View>
+          <BottomNavigation activeTab="search" floating />
         )}
       </View>
     </TouchableWithoutFeedback>
@@ -626,31 +587,5 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: 14,
     fontWeight: "700",
-  },
-  bottomNavigation: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    height: 64,
-    backgroundColor: COLORS.black,
-    borderRadius: 35,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: 8,
-  },
-  navItem: {
-    flex: 1,
-    height: "100%",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  activeDot: {
-    position: "absolute",
-    bottom: 4,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: COLORS.white,
   },
 });

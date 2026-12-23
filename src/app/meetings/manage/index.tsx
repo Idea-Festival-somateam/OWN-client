@@ -10,7 +10,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   RefreshControl,
@@ -483,9 +482,7 @@ export default function MyMeetingsScreen() {
 
         <Pressable
           style={styles.recommendButton}
-          onPress={() =>
-            Alert.alert("모임 찾기", "모임 탐색 화면은 추후 연결할 예정이에요.")
-          }
+          onPress={() => router.push("/explore")}
         >
           <Text style={styles.recommendText}>다른 운동 모임도 찾아볼까요?</Text>
 
@@ -493,7 +490,7 @@ export default function MyMeetingsScreen() {
         </Pressable>
       </ScrollView>
 
-      <BottomNavigation activeTab="my" />
+      <BottomNavigation />
     </SafeAreaView>
   );
 }

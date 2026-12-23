@@ -12,7 +12,10 @@ export default function CancelCompleteScreen() {
   const title = params.title || "모임";
 
   const handleMyMeetings = () => {
-    router.replace("/meetings/manage");
+    router.dismissTo({
+      pathname: "/meetings/manage",
+      params: { tab: "취소" },
+    });
   };
 
   const handleHome = () => {

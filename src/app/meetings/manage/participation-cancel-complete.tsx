@@ -17,7 +17,7 @@ export default function ParticipationCancelCompleteScreen() {
   const date = params.date || "";
 
   const handleFindMeeting = () => {
-    router.replace("/meetings/manage");
+    router.replace("/explore");
   };
 
   const handleMyMeetings = () => {

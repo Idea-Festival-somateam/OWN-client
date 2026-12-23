@@ -29,6 +29,7 @@ import { isNetworkError } from "@/api/client";
 import { ListStatus } from "@/components/ListStatus";
 import { NetworkErrorBar } from "@/components/NetworkErrorBar";
 import { PostThumbnail } from "@/components/PostThumbnail";
+import { ExploreTabs } from "@/components/ExploreTabs";
 import { usePosts } from "@/hooks/usePosts";
 import {
   closedLabel,
@@ -189,17 +190,17 @@ export default function Explore() {
     Keyboard.dismiss();
 
     if (page === "home") {
-      router.replace("/unUser/home" as any);
+      router.replace("/unUser/home");
       return;
     }
 
     if (page === "explore") {
-      router.replace("/unUser/explore" as any);
+      router.replace("/unUser/explore");
       return;
     }
 
     if (page === "map") {
-      router.push("/map");
+      router.replace("/map");
       return;
     }
 
@@ -230,6 +231,8 @@ export default function Explore() {
               운동 종류와 일정으로 딱 맞는 모임을 찾아요.
             </Text>
           </Animated.View>
+
+          <ExploreTabs active="meetings" />
 
           <View style={styles.searchBox}>
             <SearchIcon width={19} height={19} />

@@ -1,7 +1,12 @@
 import { socketDelete, socketRead, socketSend } from "@/api/chatSocket";
 import { ApiError, chatApi, USE_CHAT_MOCK } from "@/api/client";
 import { mockChat } from "@/api/mockChat";
-import type { ChatMessage, ChatRoom, SendBlocked } from "@/types/chat";
+import type {
+  ChatMessage,
+  ChatRoom,
+  RoomType,
+  SendBlocked,
+} from "@/types/chat";
 
 // 명세 '6. 채팅 (Nest)'. 서버 응답은 아래 Server… 모양이고, 화면에는 types/chat.ts 모양으로 바꿔 준다.
 // 메시지 보내기·읽음·삭제는 REST가 아니라 Socket.IO다. (api/chatSocket.ts)
@@ -14,13 +19,14 @@ type CursorPage<T> = {
 
 type ServerRoom = {
   roomId: number;
-  type: "GROUP" | "DIRECT";
+  type: RoomType;
   post: {
     postId: number;
     title: string;
     startAt: string;
     status: string;
   } | null;
+  club: { clubId: number; name: string; imageUrl: string | null } | null;
   peer: {
     userId: number;
     nickname: string;
@@ -67,15 +73,16 @@ export function toRoom(room: ServerRoom): ChatRoom {
     roomId: room.roomId,
     type: room.type,
     title:
-      room.type === "GROUP"
-        ? (room.post?.title ?? "")
+      room.type !== "DIRECT"
+        ? (room.post?.title ?? room.club?.name ?? "")
         : (room.peer?.nickname ?? ""),
+    postId: room.post?.postId ?? null,
     partnerId: room.peer?.userId ?? null,
     memberCount: 0,
     sendBlocked: sendBlockedOf(room),
     lastMessage: !last
       ? ""
-      : room.type === "GROUP"
+      : room.type !== "DIRECT"
         ? `${last.senderNickname}: ${last.content}`
         : last.content,
     lastMessageAt: last?.createdAt ?? null,
@@ -125,15 +132,39 @@ export async function getRoom(roomId: number): Promise<ChatRoom> {
   return found;
 }
 
-/** 오래된 것부터 순서대로. 가장 최근 50개만 받는다. (이전 대화 더 보기는 나중에) */
-export async function getMessages(roomId: number): Promise<ChatMessage[]> {
-  if (USE_CHAT_MOCK) return mockChat.messages(roomId);
+export type MessagePage = {
+  /** 이 페이지의 메시지. 오래된 것부터 순서대로 */
+  messages: ChatMessage[];
+  /** 더 이전 메시지를 받을 때 넘기는 커서 */
+  nextCursor: string | null;
+  hasNext: boolean;
+};
+
+/**
+ * 메시지 50개 한 페이지. cursor가 null이면 가장 최근 50개,
+ * 이후에는 받은 nextCursor를 넘기면 더 이전 50개를 준다.
+ */
+export async function getMessagePage(
+  roomId: number,
+  cursor: string | null,
+): Promise<MessagePage> {
+  if (USE_CHAT_MOCK) {
+    return {
+      messages: await mockChat.messages(roomId),
+      nextCursor: null,
+      hasNext: false,
+    };
+  }
   const { data } = await chatApi.get<CursorPage<ServerMessage>>(
     `/v1/chat/rooms/${roomId}/messages`,
-    { params: { size: 50 } },
+    { params: { size: 50, cursor: cursor ?? undefined } },
   );
-  // 서버는 최신순으로 준다.
-  return data.content.map(toMessage).reverse();
+  return {
+    // 서버는 최신순으로 준다.
+    messages: data.content.map(toMessage).reverse(),
+    nextCursor: data.nextCursor,
+    hasNext: data.hasNext,
+  };
 }
 
 /** 채팅 탭에 보여줄 전체 안 읽은 메시지 수 */
