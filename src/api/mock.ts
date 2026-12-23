@@ -23,6 +23,13 @@ const respond = (user: User): AuthResponse => {
   };
 };
 
+const checkPassword = (password: string) => {
+  if (!lastLogin) throw new ApiError("UNAUTHORIZED", "다시 로그인해 주세요.");
+  if (lastLogin.password !== password)
+    throw new ApiError("PASSWORD_MISMATCH", "비밀번호가 일치하지 않아요.");
+  return lastLogin;
+};
+
 export const mockAuth = {
   isNicknameAvailable: async (nickname: string) =>
     !users.some((u) => u.nickname.toLowerCase() === nickname.toLowerCase()),
@@ -65,6 +72,13 @@ export const mockAuth = {
     if (!user)
       throw new ApiError("LOGIN_FAILED", "닉네임 또는 비밀번호가 맞지 않아요.");
     return respond(user);
+  },
+  changePassword: async (current: string, next: string) => {
+    checkPassword(current).password = next;
+  },
+  withdraw: async (password: string) => {
+    users.splice(users.indexOf(checkPassword(password)), 1);
+    lastLogin = null;
   },
   completeOnboarding: async () => {
     if (lastLogin) lastLogin.onboardingCompleted = true;
