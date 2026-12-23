@@ -85,8 +85,10 @@ export default function Sports() {
               onPress={() => toggle(s.code)}
               style={[styles.card, on && styles.cardOn]}
             >
-              <SportIcon sport={s.code} size={28} color={colors.text} />
-              <Text style={styles.name}>{s.label}</Text>
+              <View style={styles.icon}>
+                <SportIcon sport={s.code} size={28} color={colors.text} />
+              </View>
+              <Text style={[styles.name, styles.cardName]}>{s.label}</Text>
               {on && <Text style={styles.check}>✓</Text>}
             </Pressable>
           );
@@ -122,16 +124,24 @@ const styles = StyleSheet.create({
   },
   card: {
     width: "48.5%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 16,
+    minHeight: 60,
+    justifyContent: "center",
+    paddingVertical: 16,
+    // 아이콘과 ✓ 자리를 양쪽에 똑같이 비워서 이름이 항상 카드 가운데에 온다.
+    paddingHorizontal: 46,
     borderRadius: 14,
     backgroundColor: colors.surface,
   },
   cardOn: { backgroundColor: colors.selected },
   name: { fontSize: 14, color: colors.text },
-  check: { marginLeft: "auto", color: colors.text, fontWeight: "700" },
+  icon: { position: "absolute", left: 16 },
+  cardName: { textAlign: "center" },
+  check: {
+    position: "absolute",
+    right: 16,
+    color: colors.text,
+    fontWeight: "700",
+  },
   levelGroup: { gap: 10 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   error: { color: colors.danger, fontSize: 13, textAlign: "center" },
