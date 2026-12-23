@@ -1,7 +1,12 @@
 import { socketDelete, socketRead, socketSend } from "@/api/chatSocket";
 import { ApiError, chatApi, USE_CHAT_MOCK } from "@/api/client";
 import { mockChat } from "@/api/mockChat";
-import type { ChatMessage, ChatRoom, SendBlocked } from "@/types/chat";
+import type {
+  ChatMessage,
+  ChatRoom,
+  RoomType,
+  SendBlocked,
+} from "@/types/chat";
 
 // 명세 '6. 채팅 (Nest)'. 서버 응답은 아래 Server… 모양이고, 화면에는 types/chat.ts 모양으로 바꿔 준다.
 // 메시지 보내기·읽음·삭제는 REST가 아니라 Socket.IO다. (api/chatSocket.ts)
@@ -14,13 +19,14 @@ type CursorPage<T> = {
 
 type ServerRoom = {
   roomId: number;
-  type: "GROUP" | "DIRECT";
+  type: RoomType;
   post: {
     postId: number;
     title: string;
     startAt: string;
     status: string;
   } | null;
+  club: { clubId: number; name: string; imageUrl: string | null } | null;
   peer: {
     userId: number;
     nickname: string;
@@ -67,15 +73,15 @@ export function toRoom(room: ServerRoom): ChatRoom {
     roomId: room.roomId,
     type: room.type,
     title:
-      room.type === "GROUP"
-        ? (room.post?.title ?? "")
+      room.type !== "DIRECT"
+        ? (room.post?.title ?? room.club?.name ?? "")
         : (room.peer?.nickname ?? ""),
     partnerId: room.peer?.userId ?? null,
     memberCount: 0,
     sendBlocked: sendBlockedOf(room),
     lastMessage: !last
       ? ""
-      : room.type === "GROUP"
+      : room.type !== "DIRECT"
         ? `${last.senderNickname}: ${last.content}`
         : last.content,
     lastMessageAt: last?.createdAt ?? null,

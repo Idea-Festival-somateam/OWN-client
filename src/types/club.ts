@@ -60,3 +60,11 @@ export interface MyClubItem {
   joinedAt: string | null;
   joinRequest: ClubJoinRequest | null;
 }
+
+/** POST /v1/clubs/{clubId}/members 응답. 화면은 joinType이 아니라 result를 보고 다음 상태를 정한다 */
+export interface ClubJoinResult {
+  clubId: number;
+  result: "JOINED" | "REQUESTED";
+  myRole: ClubRole | "NONE";
+  joinRequest: ClubJoinRequest | null;
+}

@@ -7,6 +7,10 @@ import { sportLabel } from "@/utils/post";
 // 사진이 없는 클럽은 이름 첫 글자를 이 색들 중 하나 위에 보여준다.
 const TILE_COLORS = ["#E8F0FD", "#FFE9E1", "#E6F6F0", "#F0EAFB", "#FFF4D9"];
 
+/** 사진이 없는 클럽의 바탕색 */
+export const clubTileColor = (clubId: number) =>
+  TILE_COLORS[clubId % TILE_COLORS.length];
+
 export const ROLE_LABEL: Record<ClubRole, string> = {
   LEADER: "클럽장",
   STAFF: "운영진",
@@ -35,7 +39,7 @@ export function ClubThumbnail({
       style={[
         styles.tile,
         box,
-        { backgroundColor: TILE_COLORS[club.clubId % TILE_COLORS.length] },
+        { backgroundColor: clubTileColor(club.clubId) },
       ]}
     >
       {club.imageUrl ? (
