@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Redirect, router } from "expo-router";
-import { useState } from "react";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
@@ -10,31 +9,40 @@ import {
 } from "react-native";
 
 import { getRooms } from "@/api/chat";
+import { getReceivedRequestCount } from "@/api/messageRequests";
 import { toApiError } from "@/api/client";
 import { Button } from "@/components/Button";
+import { ClubRoomNoticeSheet } from "@/components/ClubRoomNoticeSheet";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
 import { Screen } from "@/components/Screen";
 import { colors } from "@/constants/theme";
+import { useClubRoomExit } from "@/hooks/useClubRoomExit";
 import { useSession } from "@/stores/session";
 import type { RoomType } from "@/types/chat";
 import { formatTime } from "@/utils/chatTime";
 
-// 클럽 채팅방은 아직 목록에 탭이 없다. 클럽 상세에서 들어간다.
-type ListTab = Exclude<RoomType, "CLUB">;
-
-const TABS: { type: ListTab; label: string }[] = [
-  { type: "GROUP", label: "모임 채팅" },
-  { type: "DIRECT", label: "1:1 채팅" },
+// 연합 채팅방은 클럽 탭에 같이 보여준다.
+type Tab = Exclude<RoomType, "ALLIANCE">;
+const tabOf = (type: RoomType): Tab => (type === "ALLIANCE" ? "CLUB" : type);
+const TABS: { type: Tab; label: string }[] = [
+  { type: "GROUP", label: "모임" },
+  { type: "CLUB", label: "클럽" },
+  { type: "DIRECT", label: "1:1" },
 ];
 
 const SUMMARY: Record<
-  ListTab,
+  Tab,
   { title: string; description: string; unit: string }
 > = {
   GROUP: {
     title: "참여 중인 모임 채팅",
     description: "참가가 확정된 모임에서 대화해요.",
     unit: "모임",
+  },
+  CLUB: {
+    title: "참여 중인 클럽 채팅",
+    description: "가입한 클럽과 연합 클럽에서 대화해요.",
+    unit: "클럽",
   },
   DIRECT: {
     title: "1:1 채팅",
@@ -53,11 +61,21 @@ const AVATAR_COLORS = [
 
 export default function ChatListScreen() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
-  const [tab, setTab] = useState<ListTab>("GROUP");
+  // 고른 탭은 주소에 둔다. 다른 화면에서 클럽 탭을 바로 열 수 있다.
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const tab = TABS.find((t) => t.type === params.tab)?.type ?? "GROUP";
+  useClubRoomExit(isLoggedIn);
   const rooms = useQuery({
     queryKey: ["rooms"],
     queryFn: getRooms,
     enabled: isLoggedIn,
+    refetchInterval: 5000,
+  });
+
+  const requests = useQuery({
+    queryKey: ["message-requests", "count"],
+    queryFn: getReceivedRequestCount,
+    enabled: isLoggedIn && tab === "DIRECT",
     refetchInterval: 5000,
   });
 
@@ -69,7 +87,7 @@ export default function ChatListScreen() {
     );
   }
 
-  const list = rooms.data?.filter((r) => r.type === tab) ?? [];
+  const list = rooms.data?.filter((r) => tabOf(r.type) === tab) ?? [];
   const summary = SUMMARY[tab];
 
   return (
@@ -78,13 +96,14 @@ export default function ChatListScreen() {
       description="함께 운동하는 메이트와 이야기를 나눠요."
       footer={<BottomNavigation activeTab="chat" />}
     >
+      <ClubRoomNoticeSheet />
       <View style={styles.tabs}>
         {TABS.map(({ type, label }) => (
           <Pressable
             key={type}
             accessibilityRole="button"
             accessibilityState={{ selected: tab === type }}
-            onPress={() => setTab(type)}
+            onPress={() => router.setParams({ tab: type })}
             style={[styles.tab, tab === type && styles.tabOn]}
           >
             <Text style={[styles.tabLabel, tab === type && styles.tabLabelOn]}>
@@ -94,17 +113,36 @@ export default function ChatListScreen() {
         ))}
       </View>
 
-      <View style={styles.summary}>
-        <View style={styles.summaryBadge}>
-          <Text style={styles.summaryBadgeText}>
-            {summary.unit} {list.length}
-          </Text>
+      {tab === "DIRECT" && !!requests.data ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`받은 메시지 요청 ${requests.data}개`}
+          onPress={() => router.push("/message-requests")}
+          style={[styles.summary, styles.requests]}
+        >
+          <View style={[styles.summaryBadge, styles.requestsBadge]}>
+            <Text style={styles.summaryBadgeText}>요청 {requests.data}</Text>
+          </View>
+          <View style={styles.summaryText}>
+            <Text style={styles.summaryTitle}>새로운 메시지 요청이 있어요</Text>
+            <Text style={styles.summaryDescription}>
+              수락하면 1:1 채팅이 시작돼요 ›
+            </Text>
+          </View>
+        </Pressable>
+      ) : (
+        <View style={styles.summary}>
+          <View style={styles.summaryBadge}>
+            <Text style={styles.summaryBadgeText}>
+              {summary.unit} {list.length}
+            </Text>
+          </View>
+          <View style={styles.summaryText}>
+            <Text style={styles.summaryTitle}>{summary.title}</Text>
+            <Text style={styles.summaryDescription}>{summary.description}</Text>
+          </View>
         </View>
-        <View style={styles.summaryText}>
-          <Text style={styles.summaryTitle}>{summary.title}</Text>
-          <Text style={styles.summaryDescription}>{summary.description}</Text>
-        </View>
-      </View>
+      )}
 
       <Text style={styles.sectionTitle}>최근 대화</Text>
 
@@ -147,6 +185,9 @@ export default function ChatListScreen() {
                   <Text style={styles.last} numberOfLines={1}>
                     {r.lastMessage || "첫 메시지를 보내 보세요."}
                   </Text>
+                  {r.type === "ALLIANCE" && (
+                    <Text style={styles.alliance}>연합</Text>
+                  )}
                   {r.unreadCount > 0 && (
                     <Text style={styles.badge}>{r.unreadCount}</Text>
                   )}
@@ -185,6 +226,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: colors.surface,
   },
+  requests: { backgroundColor: colors.accentSoft },
+  requestsBadge: { backgroundColor: colors.accent },
   summaryBadge: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -235,6 +278,15 @@ const styles = StyleSheet.create({
   },
   last: { flex: 1, fontSize: 13, color: colors.subText },
   sub: { fontSize: 13, color: colors.subText },
+  alliance: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 11,
+    overflow: "hidden",
+    fontSize: 11,
+    color: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
   badge: {
     minWidth: 22,
     paddingHorizontal: 6,

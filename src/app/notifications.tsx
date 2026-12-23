@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
 import { toApiError } from "@/api/client";
+import { timeAgo } from "@/utils/chatTime";
 import {
   getNotifications,
   markNotificationRead,
@@ -142,7 +143,7 @@ export default function Notifications() {
                 </Text>
               )}
               <Text style={styles.notificationTime}>
-                {new Date(notification.createdAt).toLocaleString()}
+                {timeAgo(notification.createdAt)}
               </Text>
             </View>
           </Pressable>

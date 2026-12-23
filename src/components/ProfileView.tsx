@@ -1,8 +1,8 @@
 import { Image } from "expo-image";
-import { ProfileGrades } from "@/components/video/ProfileGrades";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { GameRecords } from "@/components/GameRecords";
 import { GENDERS, LEVELS, SPORT_LABELS } from "@/constants/options";
 import { colors } from "@/constants/theme";
 import { useRegions } from "@/hooks/useRegions";
@@ -29,8 +29,8 @@ export function Avatar({ name, uri }: { name: string; uri: string | null }) {
 type Stat = { label: string; value: number; onPress?: () => void };
 
 /**
- * stats를 주면 사진 옆에 숫자(모임·팔로워·팔로잉)가 나오는 '마이페이지' 모양이 된다.
- * actions는 소개 아래에 나오는 버튼 줄이다. 둘 다 없으면 다른 사람 프로필 모양이다.
+ * 내 프로필과 다른 사람 프로필에 같이 쓴다. stats는 사진 옆의 숫자(모임·팔로워·팔로잉),
+ * actions는 소개 아래의 버튼 줄이다. 서버가 경기 기록을 주지 않으면 좋아하는 운동만 보여준다.
  */
 export function ProfileView({
   user,
@@ -38,7 +38,7 @@ export function ProfileView({
   actions,
 }: {
   user: UserPublic;
-  stats?: Stat[];
+  stats: Stat[];
   actions?: ReactNode;
 }) {
   // 지역 이름은 서버 목록(GET /v1/regions)에서 찾는다. 목록을 받기 전에는 비어 있다.
@@ -71,8 +71,7 @@ export function ProfileView({
     </View>
   );
 
-  if (stats) {
-    return (
+  return (
       <View style={styles.wrap}>
         <View style={styles.head}>
           <Avatar name={user.nickname} uri={user.profileImageUrl} />
@@ -100,26 +99,9 @@ export function ProfileView({
         </View>
         {actions}
         <View style={styles.divider} />
-        {sports}
-        <ProfileGrades records={user.sportRecords} mine />
+        {user.sportRecords ? <GameRecords user={user} /> : sports}
       </View>
     );
-  }
-
-  return (
-    <View style={styles.wrap}>
-      <View style={styles.head}>
-        <Avatar name={user.nickname} uri={user.profileImageUrl} />
-        <View style={styles.info}>
-          <Text style={styles.name}>{user.nickname}</Text>
-          {!!about && <Text style={styles.sub}>{about}</Text>}
-        </View>
-      </View>
-      {!!user.bio && <Text style={styles.bio}>{user.bio}</Text>}
-      {sports}
-      <ProfileGrades records={user.sportRecords} />
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({
@@ -132,7 +114,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   initial: { fontSize: 28, fontWeight: "800", color: colors.accent },
-  info: { flex: 1, gap: 4 },
   stats: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
   stat: { alignItems: "center", gap: 4 },
   statValue: { fontSize: 18, fontWeight: "800", color: colors.text },

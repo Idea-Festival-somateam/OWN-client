@@ -26,6 +26,7 @@ export class ApiError extends Error {
   constructor(
     public code: string,
     message: string,
+    public details?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -139,9 +140,18 @@ export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (isAxiosError(error)) {
     const body = error.response?.data as
-      { code?: string; message?: string } | undefined;
+      | {
+          code?: string;
+          message?: string;
+          details?: Record<string, unknown> | null;
+        }
+      | undefined;
     if (body?.message)
-      return new ApiError(body.code ?? "UNKNOWN", body.message);
+      return new ApiError(
+        body.code ?? "UNKNOWN",
+        body.message,
+        body.details ?? undefined,
+      );
     if (!error.response) {
       return new ApiError(
         "NETWORK",

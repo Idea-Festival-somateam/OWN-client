@@ -1,4 +1,4 @@
-import { Redirect, router } from "expo-router";
+import { Redirect } from "expo-router";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -18,6 +18,7 @@ import { colors } from "@/constants/theme";
 import { MAX_REGIONS } from "@/constants/options";
 import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
+import { finishOnboarding } from "@/utils/finishOnboarding";
 import type { Region } from "@/types/user";
 
 // 검색어가 없을 때 보여 줄 개수. 지역이 많아져도 화면이 무거워지지 않게 한다.
@@ -49,18 +50,13 @@ export default function Regions() {
 
   if (!isLoggedIn) return <Redirect href="/" />;
 
-  const finish = () => {
-    if (router.canDismiss()) router.dismissAll();
-    router.replace("/home");
-  };
-
   const submit = async () => {
     if (loading) return;
     setLoading(true);
     setError("");
     try {
       await saveRegions(selected);
-      finish();
+      finishOnboarding();
     } catch (e) {
       setError(toApiError(e).message);
       setLoading(false);
@@ -92,7 +88,11 @@ export default function Regions() {
             disabled={selected.length === 0}
             loading={loading}
           />
-          <Button variant="text" label="지금은 건너뛰기" onPress={finish} />
+          <Button
+            variant="text"
+            label="지금은 건너뛰기"
+            onPress={finishOnboarding}
+          />
         </>
       }
     >

@@ -12,6 +12,7 @@ import { Screen } from "@/components/Screen";
 import { LEVELS } from "@/constants/options";
 import { colors } from "@/constants/theme";
 import { useSession } from "@/stores/session";
+import { finishOnboarding } from "@/utils/finishOnboarding";
 import type { Level, Sport } from "@/types/user";
 
 export default function Sports() {
@@ -69,7 +70,11 @@ export default function Sports() {
             disabled={!complete}
             loading={loading}
           />
-          <Button variant="text" label="나중에 설정할게요" onPress={next} />
+          <Button
+            variant="text"
+            label="나중에 설정할게요"
+            onPress={finishOnboarding}
+          />
         </>
       }
     >
