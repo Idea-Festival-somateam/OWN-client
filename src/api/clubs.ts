@@ -1,4 +1,5 @@
 import { api, chatApi, USE_CHAT_MOCK, USE_MOCK } from "@/api/client";
+import { mockChat } from "@/api/mockChat";
 import { mockClubs } from "@/api/mockClubs";
 import { Platform } from "react-native";
 import type { Photo } from "@/utils/pickPhoto";
@@ -91,7 +92,10 @@ type ClubRoomPage = {
 
 /** 클럽 채팅방 번호. Spring은 방 번호를 모르므로 채팅 서버의 CLUB 방 목록에서 찾는다 */
 export async function getClubRoomId(clubId: number): Promise<number | null> {
-  if (USE_CHAT_MOCK) return null;
+  if (USE_CHAT_MOCK) {
+    const rooms = await mockChat.rooms();
+    return rooms.find((r) => r.clubId === clubId)?.roomId ?? null;
+  }
   let cursor: string | null = null;
   do {
     const response = await chatApi.get<ClubRoomPage>("/v1/chat/rooms", {

@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Redirect, router } from "expo-router";
-import { useState } from "react";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
@@ -12,29 +11,34 @@ import {
 import { getRooms } from "@/api/chat";
 import { toApiError } from "@/api/client";
 import { Button } from "@/components/Button";
+import { ClubRoomNoticeSheet } from "@/components/ClubRoomNoticeSheet";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
 import { Screen } from "@/components/Screen";
 import { colors } from "@/constants/theme";
+import { useClubRoomExit } from "@/hooks/useClubRoomExit";
 import { useSession } from "@/stores/session";
 import type { RoomType } from "@/types/chat";
 import { formatTime } from "@/utils/chatTime";
 
-// 클럽 채팅방은 아직 목록에 탭이 없다. 클럽 상세에서 들어간다.
-type ListTab = Exclude<RoomType, "CLUB">;
-
-const TABS: { type: ListTab; label: string }[] = [
-  { type: "GROUP", label: "모임 채팅" },
-  { type: "DIRECT", label: "1:1 채팅" },
+const TABS: { type: RoomType; label: string }[] = [
+  { type: "GROUP", label: "모임" },
+  { type: "CLUB", label: "클럽" },
+  { type: "DIRECT", label: "1:1" },
 ];
 
 const SUMMARY: Record<
-  ListTab,
+  RoomType,
   { title: string; description: string; unit: string }
 > = {
   GROUP: {
     title: "참여 중인 모임 채팅",
     description: "참가가 확정된 모임에서 대화해요.",
     unit: "모임",
+  },
+  CLUB: {
+    title: "참여 중인 클럽 채팅",
+    description: "가입한 클럽의 멤버와 대화해요.",
+    unit: "클럽",
   },
   DIRECT: {
     title: "1:1 채팅",
@@ -53,7 +57,10 @@ const AVATAR_COLORS = [
 
 export default function ChatListScreen() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
-  const [tab, setTab] = useState<ListTab>("GROUP");
+  // 고른 탭은 주소에 둔다. 다른 화면에서 클럽 탭을 바로 열 수 있다.
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const tab = TABS.find((t) => t.type === params.tab)?.type ?? "GROUP";
+  useClubRoomExit(isLoggedIn);
   const rooms = useQuery({
     queryKey: ["rooms"],
     queryFn: getRooms,
@@ -78,13 +85,14 @@ export default function ChatListScreen() {
       description="함께 운동하는 메이트와 이야기를 나눠요."
       footer={<BottomNavigation activeTab="chat" />}
     >
+      <ClubRoomNoticeSheet />
       <View style={styles.tabs}>
         {TABS.map(({ type, label }) => (
           <Pressable
             key={type}
             accessibilityRole="button"
             accessibilityState={{ selected: tab === type }}
-            onPress={() => setTab(type)}
+            onPress={() => router.setParams({ tab: type })}
             style={[styles.tab, tab === type && styles.tabOn]}
           >
             <Text style={[styles.tabLabel, tab === type && styles.tabLabelOn]}>

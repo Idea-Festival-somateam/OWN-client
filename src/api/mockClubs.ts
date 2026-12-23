@@ -1,4 +1,5 @@
 import { ApiError } from "@/api/client";
+import { mockProfile } from "@/api/mockProfile";
 import { useSession } from "@/stores/session";
 import type {
   ClubApplicant,
@@ -208,10 +209,12 @@ const newestFirst = (a: ClubDetail, b: ClubDetail) =>
 export function findMockClub(clubId: number) {
   const club = clubs.find((item) => item.clubId === clubId);
   if (!club) throw new ApiError("CLUB_NOT_FOUND", "클럽을 찾을 수 없어요.");
+  // 내가 클럽장인 클럽은 지금 로그인한 사람의 것으로 보여준다.
+  if (club.myRole === "LEADER")
+    club.leader = leader(mockProfile.currentId(), "나");
   return club;
 }
 
-const MY_ID = 100;
 const NAMES =
   "하이클리어 네트앞 드라이브 주말민턴 푸시장인 백핸드 스매시왕 새벽공기 오늘도5km 러닝메이트 천천히뛰기".split(
     " ",
@@ -242,7 +245,7 @@ function membersOf(club: ClubDetail) {
   return list;
 }
 const myMember = (role: ClubRole): ClubMember => ({
-  ...leader(MY_ID, "나"),
+  ...leader(mockProfile.currentId(), "나"),
   role,
   joinedAt: new Date().toISOString(),
 });
@@ -447,7 +450,7 @@ export const mockClubs = {
       throw new ApiError("NOT_CLUB_MEMBER", "클럽 멤버가 아니에요.");
     memberLists.set(
       clubId,
-      membersOf(club).filter((m) => m.userId !== MY_ID),
+      membersOf(club).filter((m) => m.userId !== mockProfile.currentId()),
     );
     club.memberCount = membersOf(club).length;
     club.myRole = "NONE";

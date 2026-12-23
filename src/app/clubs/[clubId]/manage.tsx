@@ -118,7 +118,7 @@ function Manage({ club }: { club: ClubDetail }) {
           </>
         ) : (
           <>
-            <SheetTitle>{club.name} 클럽을 해체할까요?</SheetTitle>
+            <SheetTitle>이 클럽을 해체할까요?</SheetTitle>
             <SheetBody>
               멤버 {club.memberCount}명이 모두 나가게 되고 되돌릴 수 없어요.
             </SheetBody>

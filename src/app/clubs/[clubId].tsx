@@ -152,7 +152,12 @@ export default function ClubDetailScreen() {
     mutationFn: guarded<number | null>(() =>
       getClubRoomId(id).catch(() => null),
     ),
-    onSuccess: (roomId) => router.push(roomId ? `/chats/${roomId}` : "/chats"),
+    onSuccess: (roomId) => 
+      router.push(
+        roomId
+          ? `/chats/${roomId}`
+          : { pathname: "/chats", params: { tab: "CLUB" } },
+      ),
     onError: onFailed,
   });
 

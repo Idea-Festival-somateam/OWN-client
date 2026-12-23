@@ -111,12 +111,15 @@ function Members({ club }: { club: ClubDetail }) {
                 key={member.userId}
                 person={member}
                 description={mine ? `나 · ${joined}` : joined}
-                onPress={() => {
-                  if (picking && can.includes("transfer"))
-                    openSheet(member, "transfer");
-                  else
-                    router.push(mine ? "/profile" : `/users/${member.userId}`);
-                }}
+                onPress={
+                  picking
+                    ? can.includes("transfer")
+                      ? () => openSheet(member, "transfer")
+                      : undefined
+                    : mine
+                      ? undefined
+                      : () => router.push(`/users/${member.userId}`)
+                }
               >
                 {member.role === "LEADER" && (
                   <Text style={[styles.badge, styles.leader]}>클럽장</Text>

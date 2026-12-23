@@ -4,7 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -31,6 +31,7 @@ import { getMyProfile } from "@/api/profile";
 import { RetryBar } from "@/components/RetryBar";
 import { colors } from "@/constants/theme";
 import { useChatRoomLive } from "@/hooks/useChatRoomLive";
+import { useClubRoomExit } from "@/hooks/useClubRoomExit";
 import { useSession } from "@/stores/session";
 import type { ChatMessage, SendBlocked } from "@/types/chat";
 import { formatDate, formatTime } from "@/utils/chatTime";
@@ -73,6 +74,12 @@ export default function ChatRoomScreen() {
   });
   const live = useChatRoomLive(id, isLoggedIn);
   const members = live.members;
+  // 보고 있는 클럽방에서 강퇴되거나 클럽이 해체되면 목록으로 나가서 안내한다.
+  const goToClubTab = useCallback(
+    () => router.dismissTo({ pathname: "/chats", params: { tab: "CLUB" } }),
+    [],
+  );
+  useClubRoomExit(isLoggedIn, id, goToClubTab);
   const [text, setText] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
@@ -186,10 +193,11 @@ export default function ChatRoomScreen() {
     isNetworkError(room.error) ||
     isNetworkError(messages.error);
   const reconnecting = live.reconnecting || room.isFetching || messages.isFetching;
-  const headerId = info?.type === "GROUP" ? info.postId : info?.partnerId;
+  const headerId = info?.postId ?? info?.clubId ?? info?.partnerId;
   const openHeader = () => {
     if (!headerId || headerId < 1) return;
     if (info?.type === "GROUP") router.push(`/meetings/${headerId}`);
+    else if (info?.type === "CLUB") router.push(`/clubs/${headerId}`);
     else router.push(`/users/${headerId}`);
   };
   // 목록 응답에는 참가자 수가 없어서, 방에 들어가 받은 멤버 수를 쓴다.
@@ -225,7 +233,7 @@ export default function ChatRoomScreen() {
     return (
       <View>
         {newDay && <Text style={styles.day}>{formatDate(item.sentAt)}</Text>}
-        {!mine && info?.type === "GROUP" && item.senderId > 0 ? (
+        {!mine && info && info.type !== "DIRECT" && item.senderId > 0 ? (
           <Pressable
             accessibilityRole="link"
             hitSlop={4}
@@ -295,8 +303,10 @@ export default function ChatRoomScreen() {
             <Text style={styles.title} numberOfLines={1}>
               {info?.title}
             </Text>
-            {info?.type === "GROUP" && memberCount > 0 && (
-              <Text style={styles.time}>참가자 {memberCount}명</Text>
+            {info && info.type !== "DIRECT" && memberCount > 0 && (
+              <Text style={styles.time}>
+                {info.type === "CLUB" ? "클럽 · 멤버" : "참가자"} {memberCount}명
+              </Text>
             )}
           </Pressable>
         </View>

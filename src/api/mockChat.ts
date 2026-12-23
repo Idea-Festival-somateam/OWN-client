@@ -1,4 +1,5 @@
 import { ApiError, USE_MOCK } from "@/api/client";
+import { mockClubs } from "@/api/mockClubs";
 import { mockProfile } from "@/api/mockProfile";
 import type { ChatMessage, ChatRoom } from "@/types/chat";
 
@@ -22,11 +23,13 @@ const room = (
   info: Pick<ChatRoom, "type" | "title" | "partnerId" | "memberCount" | "sendBlocked">,
   messages: ChatMessage[],
   meeting?: { roomId: number; postId: number },
+  clubId: number | null = null,
 ): Room => ({
   info: {
     ...info,
     roomId: meeting?.roomId ?? ++nextId,
     postId: meeting?.postId ?? null,
+    clubId,
     lastMessage: "",
     lastMessageAt: null,
     unreadCount: messages.length,
@@ -86,6 +89,35 @@ const rooms = () => {
   return byUser.get(me)!;
 };
 
+/** 가입한 클럽의 방만 남긴다. 가입하면 생기고, 나가거나 해체하면 없어진다 */
+const syncClubRooms = async () => {
+  if (!USE_MOCK) return;
+  const list = rooms();
+  const { content } = await mockClubs.mine("JOINED");
+  const joined = new Set(content.map(({ club }) => club.clubId));
+  for (let i = list.length - 1; i >= 0; i--) {
+    const { clubId } = list[i].info;
+    if (clubId !== null && !joined.has(clubId)) list.splice(i, 1);
+  }
+  for (const { club } of content) {
+    if (list.some((r) => r.info.clubId === club.clubId)) continue;
+    list.push(
+      room(
+        {
+          type: "CLUB",
+          title: club.name,
+          partnerId: null,
+          memberCount: club.memberCount,
+          sendBlocked: null,
+        },
+        [message(100, "달리기좋아", "오늘 저녁 7시에 만나요 😊")],
+        undefined,
+        club.clubId,
+      ),
+    );
+  }
+};
+
 const find = (roomId: number) => {
   const found = rooms().find((r) => r.info.roomId === roomId);
   if (!found) throw new ApiError("CHAT_ROOM_NOT_FOUND", "들어갈 수 없는 채팅방이에요.");
@@ -102,11 +134,18 @@ const summary = ({ info, messages }: Room): ChatRoom => {
 };
 
 export const mockChat = {
-  rooms: async () =>
-    rooms()
+  rooms: async () => {
+    await syncClubRooms();
+    return rooms()
       .map(summary)
-      .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? "")),
-  room: async (roomId: number) => summary(find(roomId)),
+      .sort((a, b) =>
+        (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""),
+      );
+  },
+  room: async (roomId: number) => {
+    await syncClubRooms();
+    return summary(find(roomId));
+  },
   messages: async (roomId: number) => find(roomId).messages.map((m) => ({ ...m })),
   read: async (roomId: number) => {
     find(roomId).info.unreadCount = 0;

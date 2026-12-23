@@ -21,7 +21,8 @@ export function PersonRow({
 }: {
   person: Person;
   description?: string;
-  onPress: () => void;
+  /** 없으면 눌리지 않는다 */
+  onPress?: () => void;
   children?: ReactNode;
 }) {
   return (
@@ -32,6 +33,7 @@ export function PersonRow({
           description ? `${person.nickname}, ${description}` : person.nickname
         }
         style={styles.person}
+        disabled={!onPress}
         onPress={onPress}
       >
         {person.profileImageUrl ? (

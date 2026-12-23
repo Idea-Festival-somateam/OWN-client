@@ -61,7 +61,9 @@ function Requests({ club }: { club: ClubDetail }) {
           }
         />
       )}
-      {action.error && <Text style={styles.error}>{action.error.message}</Text>}
+      {action.error && !(full && action.error.code === "CLUB_FULL") && (
+        <Text style={styles.error}>{action.error.message}</Text>
+      )}
       {items.length === 0 ? (
         query.isSuccess ? (
           <EmptyBox

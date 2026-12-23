@@ -34,8 +34,10 @@ type ServerRoom = {
   } | null;
   lastMessage: {
     messageId: number;
-    content: string;
+    /** 가려진 메시지면 null */
+    content: string | null;
     senderNickname: string;
+    hidden?: boolean;
     createdAt: string;
   } | null;
   unreadCount: number;
@@ -57,8 +59,12 @@ type ServerMessage = {
   };
   content: string | null;
   deleted: boolean;
+  hidden?: boolean;
   createdAt: string;
 };
+
+/** AI 검사에 걸리면 서버가 내용 없이 준다 */
+const HIDDEN_TEXT = "가려진 메시지";
 
 function sendBlockedOf(room: ServerRoom): SendBlocked | null {
   if (room.closed) return "DIRECT_CLOSED";
@@ -69,6 +75,7 @@ function sendBlockedOf(room: ServerRoom): SendBlocked | null {
 
 export function toRoom(room: ServerRoom): ChatRoom {
   const last = room.lastMessage;
+  const content = last?.hidden ? HIDDEN_TEXT : (last?.content ?? "");
   return {
     roomId: room.roomId,
     type: room.type,
@@ -77,14 +84,15 @@ export function toRoom(room: ServerRoom): ChatRoom {
         ? (room.post?.title ?? room.club?.name ?? "")
         : (room.peer?.nickname ?? ""),
     postId: room.post?.postId ?? null,
+    clubId: room.club?.clubId ?? null,
     partnerId: room.peer?.userId ?? null,
     memberCount: 0,
     sendBlocked: sendBlockedOf(room),
     lastMessage: !last
       ? ""
       : room.type !== "DIRECT"
-        ? `${last.senderNickname}: ${last.content}`
-        : last.content,
+        ? `${last.senderNickname}: ${content}`
+        : content,
     lastMessageAt: last?.createdAt ?? null,
     unreadCount: room.unreadCount,
   };
@@ -96,7 +104,7 @@ export function toMessage(message: ServerMessage): ChatMessage {
     clientMessageId: message.clientMessageId,
     senderId: message.sender.userId ?? 0,
     senderName: message.sender.nickname,
-    content: message.content ?? "",
+    content: message.hidden ? HIDDEN_TEXT : (message.content ?? ""),
     deleted: message.deleted,
     sentAt: message.createdAt,
     // 안 읽은 사람 수는 방 멤버의 읽은 위치로 화면이 계산한다. (hooks/useChatRoomLive.ts)
