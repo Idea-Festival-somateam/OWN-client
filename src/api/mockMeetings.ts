@@ -13,6 +13,9 @@ import type {
   PostSummary,
   RegionOption,
   SportOption,
+  UpdatePostRequest,
+  UpdateScheduleRequest,
+  UpdateScheduleResponse,
 } from "@/types/meeting";
 
 import { ApiError } from "@/api/client";
@@ -260,6 +263,17 @@ function findPost(postId: number): PostDetail {
     throw new ApiError("POST_NOT_FOUND", "모임을 찾을 수 없습니다.");
   }
 
+  return post;
+}
+
+function editablePost(postId: number) {
+  const post = findPost(postId);
+  if (post.author.userId !== me.userId) {
+    throw new ApiError("NOT_POST_AUTHOR", "모임장만 수정할 수 있습니다.");
+  }
+  if (post.status !== "OPEN" && post.status !== "CLOSED") {
+    throw new ApiError("POST_NOT_EDITABLE", "수정할 수 없는 모임입니다.");
+  }
   return post;
 }
 
@@ -556,6 +570,51 @@ export const mockMeetings = {
     await delay();
 
     return copy(findPost(postId));
+  },
+
+  async updateMeeting(postId: number, data: UpdatePostRequest): Promise<PostDetail> {
+    await delay();
+    const post = editablePost(postId);
+    if (data.capacity !== undefined && data.capacity < post.confirmedCount) {
+      throw new ApiError("CAPACITY_BELOW_CONFIRMED", "확정 인원보다 정원이 적습니다.");
+    }
+    Object.assign(post, copy(data));
+    if (data.capacity !== undefined) {
+      if (post.capacity === post.confirmedCount) {
+        post.status = "CLOSED";
+        post.closedReason = "CAPACITY";
+      } else if (post.closedReason === "CAPACITY" && Date.parse(post.deadlineAt) > Date.now()) {
+        post.status = "OPEN";
+        post.closedReason = null;
+      }
+    }
+    return copy(post);
+  },
+
+  async updateMeetingSchedule(
+    postId: number,
+    data: UpdateScheduleRequest,
+  ): Promise<UpdateScheduleResponse> {
+    await delay();
+    const post = editablePost(postId);
+    const { reopen, deadlineAt, ...schedule } = data;
+    const deadline = deadlineAt ?? data.startAt;
+    const expired = Date.parse(deadline) <= Date.now();
+    const canReopen =
+      post.closedReason === "DEADLINE" && !expired && post.capacity > post.confirmedCount;
+    if (canReopen && reopen == null) {
+      throw new ApiError("REOPEN_DECISION_REQUIRED", "모집 재개 여부를 선택해 주세요.");
+    }
+    Object.assign(post, schedule, { deadlineAt: deadline, deadlineCustom: deadlineAt !== null });
+    const reopened = canReopen && reopen === true;
+    if (expired) {
+      post.status = "CLOSED";
+      post.closedReason = "DEADLINE";
+    } else if (reopened) {
+      post.status = "OPEN";
+      post.closedReason = null;
+    }
+    return { post: copy(post), reopened };
   },
 
   // 참가자 목록 조회

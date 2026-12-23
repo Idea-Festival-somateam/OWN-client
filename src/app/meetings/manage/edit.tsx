@@ -7,13 +7,13 @@ import {
 } from "@/api/meetings";
 
 import { useRegions } from "@/hooks/useRegions";
-import type { PostDetail, Region } from "@/types/meeting";
+import type { PostDetail, Region, UpdatePostRequest } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   ActivityIndicator,
@@ -45,6 +45,7 @@ export default function MeetingEditScreen() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   // 수정 데이터
   const [title, setTitle] = useState("");
@@ -81,6 +82,9 @@ export default function MeetingEditScreen() {
 
         if (data.myParticipation !== "AUTHOR") {
           throw new Error("모임장만 수정할 수 있습니다.");
+        }
+        if (data.status !== "OPEN" && data.status !== "CLOSED") {
+          throw new Error("종료되거나 취소된 모임은 수정할 수 없습니다.");
         }
 
         setMeeting(data);
@@ -181,7 +185,7 @@ export default function MeetingEditScreen() {
 
   // 수정 내용 저장
   const handleSave = async () => {
-    if (!meeting || saving) return;
+    if (!meeting || savingRef.current) return;
 
     if (!title.trim()) {
       Alert.alert("확인", "모임 제목을 입력해 주세요.");
@@ -224,10 +228,19 @@ export default function MeetingEditScreen() {
       return;
     }
 
-    const start = combineDateTime(startDate, startTime);
-    const end = combineDateTime(startDate, endTime);
+    const originalStart = new Date(meeting.startAt);
+    const originalEnd = new Date(meeting.endAt);
+    const dateChanged = startDate.toDateString() !== originalStart.toDateString();
+    const start = dateChanged || startTime.getTime() !== originalStart.getTime()
+      ? combineDateTime(startDate, startTime)
+      : originalStart;
+    const end = dateChanged || endTime.getTime() !== originalEnd.getTime()
+      ? combineDateTime(startDate, endTime)
+      : originalEnd;
+    const startChanged = start.getTime() !== originalStart.getTime();
+    const endChanged = end.getTime() !== originalEnd.getTime();
 
-    if (start <= new Date()) {
+    if (startChanged && start <= new Date()) {
       Alert.alert("확인", "운동 시작 시간은 현재 시간 이후로 설정해 주세요.");
       return;
     }
@@ -245,30 +258,27 @@ export default function MeetingEditScreen() {
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
+    let infoSaved = false;
 
     try {
       // 제목, 소개, 모집 인원 수정
-      const postChanged =
-        title.trim() !== meeting.title ||
-        description.trim() !== meeting.description ||
-        parsedCapacity !== meeting.capacity;
+      const changes: UpdatePostRequest = {};
+      if (title.trim() !== meeting.title) changes.title = title.trim();
+      if (description.trim() !== meeting.description) {
+        changes.description = description.trim();
+      }
+      if (parsedCapacity !== meeting.capacity) changes.capacity = parsedCapacity;
 
-      if (postChanged) {
-        await updateMeeting(meeting.postId, {
-          title: title.trim(),
-          description: description.trim(),
-          capacity: parsedCapacity,
-        });
+      if (Object.keys(changes).length > 0) {
+        const updated = await updateMeeting(meeting.postId, changes);
+        // 일정 저장만 실패하면 재시도할 때 이미 저장된 정보는 보내지 않는다.
+        setMeeting(updated);
+        infoSaved = true;
       }
 
       // 일정 및 장소 수정
-      const startChanged =
-        start.toISOString() !== new Date(meeting.startAt).toISOString();
-
-      const endChanged =
-        end.toISOString() !== new Date(meeting.endAt).toISOString();
-
       const scheduleChanged =
         startChanged ||
         endChanged ||
@@ -276,14 +286,13 @@ export default function MeetingEditScreen() {
         place.trim() !== meeting.place;
 
       if (scheduleChanged) {
-        // 기존 마감 시간이 새로운 시작 시간 이후라면
-        // 새로운 일정에 맞춰 마감 시간을 조정해야 함.
+        // 지난 마감은 시작 시각을 바꿀 때만 새 시작 시각으로 옮겨 재모집 여부를 묻는다.
         const oldDeadline = new Date(meeting.deadlineAt);
 
         const deadlineAt =
           !meeting.deadlineCustom ||
           Number.isNaN(oldDeadline.getTime()) ||
-          oldDeadline <= new Date() ||
+          (startChanged && oldDeadline <= new Date()) ||
           oldDeadline > start
             ? null
             : meeting.deadlineAt;
@@ -314,27 +323,21 @@ export default function MeetingEditScreen() {
         }
       }
 
-      Alert.alert("수정 완료", "모임 정보가 수정되었습니다.", [
-        {
-          text: "확인",
-          onPress: () => {
-            router.replace({
-              pathname: "/meetings/manage/detail",
-              params: {
-                postId: String(meeting.postId),
-                refresh: String(Date.now()),
-              },
-            });
-          },
-        },
-      ]);
+      router.dismissTo({
+        pathname: "/meetings/manage",
+        params: { tab: "만든 모임" },
+      });
     } catch (error) {
-      Alert.alert("수정 실패", toApiError(error).message);
+      Alert.alert(
+        infoSaved ? "기본 정보는 저장됐지만 일정 변경에 실패했어요." : "수정 실패",
+        toApiError(error).message,
+      );
     } finally {
       void cache.invalidateQueries({ queryKey: ["posts"] });
       void cache.invalidateQueries({
         queryKey: ["post", String(meeting.postId)],
       });
+      savingRef.current = false;
       setSaving(false);
     }
   };
