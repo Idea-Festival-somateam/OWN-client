@@ -27,6 +27,7 @@ import {
   SheetText,
   SheetTitle,
 } from "@/components/BottomSheet";
+import { AllianceRequest } from "@/components/AllianceRequest";
 import { Button } from "@/components/Button";
 import { clubTileColor, joinTypeLabel } from "@/components/ClubCard";
 import { InfoBox } from "@/components/InfoBox";
@@ -339,6 +340,8 @@ export default function ClubDetailScreen() {
               />
             </View>
           )}
+
+          <AllianceRequest club={data} />
 
           <View style={styles.notice}>
             {pending && data.myJoinRequest && (

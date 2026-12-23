@@ -27,6 +27,10 @@ type ServerRoom = {
     status: string;
   } | null;
   club: { clubId: number; name: string; imageUrl: string | null } | null;
+  alliance?: {
+    allianceId: number;
+    clubs: { clubId: number; name: string }[];
+  } | null;
   peer: {
     userId: number;
     nickname: string;
@@ -64,7 +68,7 @@ type ServerMessage = {
 };
 
 /** AI 검사에 걸리면 서버가 내용 없이 준다 */
-const HIDDEN_TEXT = "가려진 메시지";
+export const HIDDEN_TEXT = "가려진 메시지";
 
 function sendBlockedOf(room: ServerRoom): SendBlocked | null {
   if (room.closed) return "DIRECT_CLOSED";
@@ -81,7 +85,10 @@ export function toRoom(room: ServerRoom): ChatRoom {
     type: room.type,
     title:
       room.type !== "DIRECT"
-        ? (room.post?.title ?? room.club?.name ?? "")
+        ? (room.post?.title ??
+          room.club?.name ??
+          room.alliance?.clubs.map((c) => c.name).join(" · ") ??
+          "")
         : (room.peer?.nickname ?? ""),
     postId: room.post?.postId ?? null,
     clubId: room.club?.clubId ?? null,
@@ -106,6 +113,7 @@ export function toMessage(message: ServerMessage): ChatMessage {
     senderName: message.sender.nickname,
     content: message.hidden ? HIDDEN_TEXT : (message.content ?? ""),
     deleted: message.deleted,
+    hidden: message.hidden,
     sentAt: message.createdAt,
     // 안 읽은 사람 수는 방 멤버의 읽은 위치로 화면이 계산한다. (hooks/useChatRoomLive.ts)
     unreadCount: 0,

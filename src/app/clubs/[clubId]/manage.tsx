@@ -37,9 +37,11 @@ function Manage({ club }: { club: ClubDetail }) {
   const cache = useQueryClient();
   const requests = useClubList(id, "requests").total;
   const kicked = useClubList(id, "kicked").total;
+  const isLeader = club.myRole === "LEADER";
+  const releases = useClubList(id, "releases", isLeader).total;
+  const allied = useClubList(id, "alliances", isLeader).total;
   const action = useClubAction(id);
   const [open, setOpen] = useState(false);
-  const isLeader = club.myRole === "LEADER";
   const blocked = action.error && BLOCKED[action.error.code];
 
   const close = () => {
@@ -85,6 +87,16 @@ function Manage({ club }: { club: ClubDetail }) {
       {isLeader ? (
         <View>
           <Text style={styles.section}>클럽장만 할 수 있어요</Text>
+          <MenuRow
+            label="해제 요청"
+            value={releases ? String(releases) : undefined}
+            onPress={() => router.push(`/clubs/${id}/release-requests`)}
+          />
+          <MenuRow
+            label="연합 클럽"
+            value={allied ? `${allied}개` : undefined}
+            onPress={() => router.push(`/clubs/${id}/alliances`)}
+          />
           <MenuRow
             label="클럽장 넘기기"
             onPress={() =>

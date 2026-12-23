@@ -21,14 +21,17 @@ import { useSession } from "@/stores/session";
 import type { RoomType } from "@/types/chat";
 import { formatTime } from "@/utils/chatTime";
 
-const TABS: { type: RoomType; label: string }[] = [
+// 연합 채팅방은 클럽 탭에 같이 보여준다.
+type Tab = Exclude<RoomType, "ALLIANCE">;
+const tabOf = (type: RoomType): Tab => (type === "ALLIANCE" ? "CLUB" : type);
+const TABS: { type: Tab; label: string }[] = [
   { type: "GROUP", label: "모임" },
   { type: "CLUB", label: "클럽" },
   { type: "DIRECT", label: "1:1" },
 ];
 
 const SUMMARY: Record<
-  RoomType,
+  Tab,
   { title: string; description: string; unit: string }
 > = {
   GROUP: {
@@ -38,7 +41,7 @@ const SUMMARY: Record<
   },
   CLUB: {
     title: "참여 중인 클럽 채팅",
-    description: "가입한 클럽의 멤버와 대화해요.",
+    description: "가입한 클럽과 연합 클럽에서 대화해요.",
     unit: "클럽",
   },
   DIRECT: {
@@ -84,7 +87,7 @@ export default function ChatListScreen() {
     );
   }
 
-  const list = rooms.data?.filter((r) => r.type === tab) ?? [];
+  const list = rooms.data?.filter((r) => tabOf(r.type) === tab) ?? [];
   const summary = SUMMARY[tab];
 
   return (
@@ -182,6 +185,9 @@ export default function ChatListScreen() {
                   <Text style={styles.last} numberOfLines={1}>
                     {r.lastMessage || "첫 메시지를 보내 보세요."}
                   </Text>
+                  {r.type === "ALLIANCE" && (
+                    <Text style={styles.alliance}>연합</Text>
+                  )}
                   {r.unreadCount > 0 && (
                     <Text style={styles.badge}>{r.unreadCount}</Text>
                   )}
@@ -272,6 +278,15 @@ const styles = StyleSheet.create({
   },
   last: { flex: 1, fontSize: 13, color: colors.subText },
   sub: { fontSize: 13, color: colors.subText },
+  alliance: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 11,
+    overflow: "hidden",
+    fontSize: 11,
+    color: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
   badge: {
     minWidth: 22,
     paddingHorizontal: 6,

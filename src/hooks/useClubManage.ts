@@ -6,12 +6,18 @@ import {
 } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import {
+  getAlliances,
+  getReceivedAllianceRequests,
+  getSentAllianceRequests,
+} from "@/api/alliances";
 import { toApiError, type ApiError } from "@/api/client";
 import {
   getClubJoinRequests,
   getClubMembers,
   getKickedMembers,
 } from "@/api/clubs";
+import { getReleaseRequests } from "@/api/moderation";
 import { useSession } from "@/stores/session";
 import type { PageResponse } from "@/types/meeting";
 
@@ -19,6 +25,10 @@ const LOADERS = {
   members: getClubMembers,
   requests: getClubJoinRequests,
   kicked: getKickedMembers,
+  alliances: getAlliances,
+  allianceReceived: getReceivedAllianceRequests,
+  allianceSent: getSentAllianceRequests,
+  releases: getReleaseRequests,
 };
 type Kind = keyof typeof LOADERS;
 type Item<K extends Kind> = Awaited<
@@ -33,7 +43,7 @@ const listKey = (clubId: number, kind: Kind, generation: number) => [
   generation,
 ];
 
-/** 멤버(members), 가입 신청(requests), 강퇴(kicked) 목록 */
+/** 멤버, 가입 신청(requests), 강퇴, 연합, 타임아웃 해제 요청(releases) 목록 */
 export function useClubList<K extends Kind>(
   clubId: number,
   kind: K,

@@ -18,7 +18,14 @@ export type NotificationType =
   | "CLUB_ROLE_CHANGED"
   | "ATTENDANCE_REQUESTED"
   | "ATTENDANCE_NO_SHOW"
-  | "OWN_LEVEL_CHANGED";
+  | "OWN_LEVEL_CHANGED"
+  | "ALLIANCE_REQUESTED"
+  | "ALLIANCE_ACCEPTED"
+  | "ALLIANCE_ENDED"
+  | "MODERATION_WARNED"
+  | "USER_TIMED_OUT"
+  | "TIMEOUT_RELEASE_REQUESTED"
+  | "TIMEOUT_RELEASE_DECIDED";
 
 export type AppNotification = {
   notificationId: number;
@@ -171,6 +178,8 @@ const meetingHref = (
  * - 메시지 요청은 요청 상세로, 수락 알림은 열린 1:1 방으로 간다.
  * - 가입 신청 알림은 클럽장·운영진이 받으므로 가입 신청 목록으로, 다른 클럽 알림은 클럽 상세로 간다.
  * - 출석 기록 요청, 노쇼, 대리인 알림은 출석 화면으로, OWN 등급 알림은 내 프로필로 간다.
+ * - 연합 알림의 clubId는 내 클럽이라 그 클럽의 연합 화면으로 간다.
+ * - 경고·타임아웃은 내 타임아웃 화면으로, 해제 요청은 그 클럽의 요청 목록으로 간다.
  */
 export async function notificationHref(
   n: AppNotification,
@@ -204,6 +213,16 @@ export async function notificationHref(
         : null;
     case "OWN_LEVEL_CHANGED":
       return "/profile";
+    case "ALLIANCE_REQUESTED":
+    case "ALLIANCE_ACCEPTED":
+    case "ALLIANCE_ENDED":
+      return n.clubId ? `/clubs/${n.clubId}/alliances` : null;
+    case "MODERATION_WARNED":
+    case "USER_TIMED_OUT":
+    case "TIMEOUT_RELEASE_DECIDED":
+      return "/moderation";
+    case "TIMEOUT_RELEASE_REQUESTED":
+      return n.clubId ? `/clubs/${n.clubId}/release-requests` : null;
     case "CLUB_ROLE_CHANGED":
       // postId가 있으면 출석 기록 대리인으로 지정되거나 해제된 것이다.
       if (n.postId)

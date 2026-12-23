@@ -4,13 +4,21 @@ import { useCallback } from "react";
 
 import { connectChat, onChat } from "@/api/chatSocket";
 import { USE_CHAT_MOCK } from "@/api/client";
-import { useClubRoomNoticeStore } from "@/stores/clubRoomNotice";
+import { type ClubRoomNotice, useClubRoomNoticeStore } from "@/stores/clubRoomNotice";
 import type { ChatRoom } from "@/types/chat";
 
 type Exit = { roomId: number; reason?: string };
+const REASONS: Record<ClubRoomNotice["reason"], string> = {
+  CLUB_KICKED: "클럽",
+  CLUB_DISBANDED: "클럽",
+  ALLIANCE_ENDED: "연합 클럽",
+  ALLIANCE_LEFT: "연합 클럽",
+};
+const isReason = (reason?: string): reason is ClubRoomNotice["reason"] =>
+  !!reason && reason in REASONS;
 
 /**
- * 화면을 보고 있는 동안 클럽에서 강퇴되거나 클럽이 해체되면 안내를 남긴다.
+ * 화면을 보고 있는 동안 클럽에서 강퇴되거나, 클럽이 해체되거나, 연합이 풀리면 안내를 남긴다.
  * roomId를 주면 그 방의 일만 받고, 안내를 남긴 뒤 onExit을 부른다.
  */
 export function useClubRoomExit(
@@ -29,14 +37,14 @@ export function useClubRoomExit(
 
       const handle = (exit: Exit) => {
         const { reason } = exit;
-        if (reason !== "CLUB_KICKED" && reason !== "CLUB_DISBANDED") return;
+        if (!isReason(reason)) return;
         if (roomId !== undefined && exit.roomId !== roomId) return;
         const room =
           queryClient.getQueryData<ChatRoom>(["room", exit.roomId]) ??
           queryClient
             .getQueryData<ChatRoom[]>(["rooms"])
             ?.find((r) => r.roomId === exit.roomId);
-        show({ reason, clubName: room?.title || "클럽" });
+        show({ reason, roomTitle: room?.title || REASONS[reason] });
         queryClient.invalidateQueries({ queryKey: ["rooms"] });
         onExit?.();
       };

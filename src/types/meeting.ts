@@ -112,6 +112,8 @@ export interface PostDetail extends PostSummary {
   participants: Participant[];
   myParticipation: MyParticipation | null;
   joinable: Joinable;
+  /** 멤버만 글인데 연합 클럽 멤버라서 참가할 자격이 있으면 true */
+  viaAlliance?: boolean;
   chatRoomId: number | null;
   createdAt: string;
 }

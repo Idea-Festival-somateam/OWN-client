@@ -17,7 +17,7 @@ export function ClubGate({
   need,
   children,
 }: {
-  need: "member" | "staff";
+  need: "member" | "staff" | "leader";
   children: (club: ClubDetail) => ReactNode;
 }) {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
@@ -54,7 +54,11 @@ export function ClubGate({
     );
   const role = club.data.myRole;
   const allowed =
-    need === "staff" ? canEditClub(role) : role !== null && role !== "NONE";
+    need === "leader"
+      ? role === "LEADER"
+      : need === "staff"
+        ? canEditClub(role)
+        : role !== null && role !== "NONE";
   if (!allowed) return <Redirect href={`/clubs/${id}`} />;
   return <>{children(club.data)}</>;
 }
