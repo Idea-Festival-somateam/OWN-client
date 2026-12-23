@@ -60,7 +60,7 @@ export default function EditProfileScreen() {
 function EditForm({ me }: { me: MyProfile }) {
   const queryClient = useQueryClient();
   const { options: sportOptions, isPending, isError } = useSportOptions();
-  // 성별·나이대 공개 여부는 이 화면에서 바꾸지 않는다. 저장할 때 기존 값을 그대로 보낸다.
+  // 공개 여부는 개인정보 공개 설정에서만 바꾼다. 여기서 같이 보내면 방금 바꾼 값을 예전 값으로 되돌릴 수 있다.
   const [form, setForm] = useState<ProfileUpdate>({
     nickname: me.nickname,
     bio: me.bio,
@@ -68,8 +68,6 @@ function EditForm({ me }: { me: MyProfile }) {
     sports: me.sports,
     preferredDays: me.preferredDays,
     preferredTimes: me.preferredTimes,
-    genderPublic: me.genderPublic,
-    agePublic: me.agePublic,
   });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
