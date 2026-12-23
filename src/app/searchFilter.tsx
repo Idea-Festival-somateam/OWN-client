@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Svg, Path } from "react-native-svg";
 
 import { useRegions } from "@/hooks/useRegions";
+import { useSession } from "@/stores/session";
 
 const COLORS = {
   black: "#111111",
@@ -40,6 +41,7 @@ export default function SearchFilter() {
   const sports = options?.length
     ? ["전체", ...options.map((item) => item.name)]
     : fallbackSports;
+  const loggedIn = useSession((s) => s.isLoggedIn);
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -84,7 +86,7 @@ export default function SearchFilter() {
 
   const applyFilters = () => {
     router.replace({
-      pathname: "/explore",
+      pathname: loggedIn ? "/explore" : "/unUser/explore",
       params: {
         category,
         date,

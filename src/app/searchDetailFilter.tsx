@@ -13,6 +13,7 @@ import { Svg, Path } from "react-native-svg";
 
 import { LEVELS } from "@/constants/options";
 import { useRegions } from "@/hooks/useRegions";
+import { useSession } from "@/stores/session";
 
 const COLORS = {
   black: "#111111",
@@ -26,6 +27,7 @@ const levels = ["누구나", ...LEVELS.map((level) => level.label)];
 const sorts = ["최신순", "마감 임박순"];
 
 export default function SearchDetailFilter() {
+  const loggedIn = useSession((s) => s.isLoggedIn);
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -50,7 +52,7 @@ export default function SearchDetailFilter() {
 
   const applyFilters = () => {
     router.replace({
-      pathname: "/explore",
+      pathname: loggedIn ? "/explore" : "/unUser/explore",
       params: {
         category: params.category || "전체",
         date: params.date || "전체",
