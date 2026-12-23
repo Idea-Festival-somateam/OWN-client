@@ -10,7 +10,7 @@ export default function ParticipationCheckScreen() {
   };
 
   const handleFindMeetings = () => {
-    router.replace("/meetings/manage");
+    router.replace("/explore");
   };
 
   return (

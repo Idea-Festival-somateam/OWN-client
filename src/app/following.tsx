@@ -79,7 +79,7 @@ export default function Following() {
           <Pressable
             key={post.postId}
             style={styles.card}
-            onPress={() => router.push(`/meetings/${post.postId}` as const)}
+            onPress={() => router.push(`/users/${post.author.userId}`)}
           >
             <View style={styles.profile}>
               <Text style={styles.emoji}>{sportIcon(post.sport)}</Text>

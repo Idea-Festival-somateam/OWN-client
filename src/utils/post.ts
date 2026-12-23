@@ -101,11 +101,3 @@ export function isClosingSoon(
   const left = new Date(post.deadlineAt).getTime() - now;
   return post.status === "OPEN" && left > 0 && left <= DAY;
 }
-
-// 모임 상세(/meetings/[id])는 아직 고정 데이터라 진짜 모집글을 열 수 없다 (이슈 #18).
-// 그 화면이 서버와 연결되면 여기만 `/meetings/${postId}`로 바꾼다.
-export const postDetailHref = (postId: number) =>
-  ({
-    pathname: "/meetings/manage/detail",
-    params: { postId: String(postId) },
-  }) as const;

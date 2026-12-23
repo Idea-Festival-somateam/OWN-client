@@ -25,7 +25,7 @@ export default function LoginRequired() {
           <Button
             variant="text"
             label="모임 둘러보기"
-            onPress={() => router.replace("/home")}
+            onPress={() => router.replace("/unUser/explore")}
           />
         </>
       }

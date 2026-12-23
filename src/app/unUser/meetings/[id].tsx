@@ -56,12 +56,12 @@ export default function MeetingDetail() {
   // 모집 인원 확인
   const isClosed = meeting.status !== "OPEN";
 
-  // 참여 버튼: 비회원은 로그인 페이지로 이동
+  // 참여 버튼: 로그인 안내를 거쳐, 로그인하면 같은 모임 상세(회원용)로 돌아온다.
   const handleJoin = () => {
     if (isClosed) return;
 
     router.push({
-      pathname: "/login",
+      pathname: "/login-required",
       params: { returnTo: "/meetings/" + id },
     });
   };
