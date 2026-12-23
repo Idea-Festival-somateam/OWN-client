@@ -30,6 +30,7 @@ import { isNetworkError } from "@/api/client";
 import { ListStatus } from "@/components/ListStatus";
 import { NetworkErrorBar } from "@/components/NetworkErrorBar";
 import { PostThumbnail } from "@/components/PostThumbnail";
+import { ExploreTabs } from "@/components/ExploreTabs";
 import { usePosts } from "@/hooks/usePosts";
 import {
   closedLabel,
@@ -223,6 +224,8 @@ export default function Explore() {
               운동 종류와 일정으로 딱 맞는 모임을 찾아요.
             </Text>
           </Animated.View>
+
+          <ExploreTabs active="meetings" />
 
           <View style={styles.searchBox}>
             <SearchIcon width={19} height={19} />
