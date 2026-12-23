@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
 import { toApiError } from "@/api/client";
+import { timeAgo } from "@/utils/chatTime";
 import {
   getNotifications,
   markNotificationRead,
@@ -133,11 +134,16 @@ export default function Notifications() {
               </View>
 
               <Text style={styles.notificationDescription}>
-                {notification.body}
+                {notification.aiGenerated ? "AI 작성 · " : ""}{notification.body}
               </Text>
 
+              {notification.type === "VIDEO_ANALYSIS_FINISHED" && (
+                <Text style={styles.notificationDescription}>
+                  AI 분석은 정확하지 않을 수 있어요. 참고만 해 주세요.
+                </Text>
+              )}
               <Text style={styles.notificationTime}>
-                {new Date(notification.createdAt).toLocaleString()}
+                {timeAgo(notification.createdAt)}
               </Text>
             </View>
           </Pressable>

@@ -1,6 +1,7 @@
 import { api, USE_MOCK } from "@/api/client";
 import { mockProfile } from "@/api/mockProfile";
 import type {
+  Attendance,
   DayOfWeek,
   Gender,
   MyProfile,
@@ -8,10 +9,12 @@ import type {
   ProfileUpdate,
   Region,
   SportLevel,
+  SportRecord,
   TimeSlot,
   UserPublic,
   Visibility,
 } from "@/types/user";
+import { photoForm } from "@/utils/photoForm";
 import { getAge } from "@/utils/validation";
 
 // 명세 '2. 프로필'(Spring)에 맞춘 경로다.
@@ -63,6 +66,8 @@ type ServerMe = {
   preferredTimes: PreferredTime[];
   followerCount?: number;
   followingCount?: number;
+  attendance?: Attendance;
+  sportRecords?: SportRecord[];
 };
 
 function toMyProfile(me: ServerMe): MyProfile {
@@ -82,6 +87,8 @@ function toMyProfile(me: ServerMe): MyProfile {
     regionPublic: me.visibility.regionPublic,
     followerCount: me.followerCount,
     followingCount: me.followingCount,
+    attendance: me.attendance,
+    sportRecords: me.sportRecords,
   };
 }
 
@@ -139,16 +146,12 @@ export async function updateVisibility(patch: Partial<Visibility>) {
 
 export async function uploadProfileImage(file: { uri: string; type: string }) {
   if (USE_MOCK) return mockProfile.update({ profileImageUrl: file.uri });
-  const form = new FormData();
   const name = file.type === "image/png" ? "profile.png" : "profile.jpg";
-  // React Native의 FormData는 파일을 { uri, name, type } 모양으로 받는다.
-  form.append("file", {
-    uri: file.uri,
-    name,
-    type: file.type,
-  } as unknown as Blob);
+  const form = await photoForm({ ...file, name });
   await api.post("/v1/me/profile-image", form, {
     headers: { "Content-Type": "multipart/form-data" },
+    // 사진은 최대 5MB라 느린 통신에서는 기본 10초로 모자란다
+    timeout: 60000,
   });
 }
 

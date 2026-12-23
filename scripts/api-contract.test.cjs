@@ -4,7 +4,7 @@ const ts = require("typescript");
 const fs = require("node:fs");
 const axios = require("axios");
 // Inject an offline adapter and in-memory session instead of loading Expo native modules.
-function setup() {
+function setup(os = "ios") {
   let token = "old";
   const calls = [];
   const state = {
@@ -46,16 +46,25 @@ function setup() {
     axios: { ...axios, create: (o) => axios.create({ ...o, adapter }) },
     "@/api/tokenStorage": { tokenStorage: { get: async () => token } },
     "@/stores/session": { useSession: { getState: () => state } },
+    "react-native": { Platform: { OS: os } },
   };
-  for (const name of ["client", "meetings", "auth", "chat"]) {
-    const source = fs.readFileSync("src/api/" + name + ".ts", "utf8");
+  for (const name of [
+    "utils/photoForm",
+    "api/client",
+    "api/meetings",
+    "api/auth",
+    "api/chat",
+    "api/profile",
+    "api/clubs",
+  ]) {
+    const source = fs.readFileSync("src/" + name + ".ts", "utf8");
     const js = ts.transpileModule(source, {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
         target: ts.ScriptTarget.ES2022,
       },
     }).outputText;
-    const out = (deps["@/api/" + name] = {});
+    const out = (deps["@/" + name] = {});
     new Function("require", "exports", "process", js)(
       (key) => deps[key] ?? {},
       out,
@@ -71,6 +80,8 @@ function setup() {
     ...deps["@/api/meetings"],
     ...deps["@/api/auth"],
     ...deps["@/api/chat"],
+    uploadProfileImage: deps["@/api/profile"].uploadProfileImage,
+    uploadClubImage: deps["@/api/clubs"].uploadClubImage,
     reissueToken: deps["@/api/client"].reissueToken,
     calls,
     state,
@@ -164,6 +175,33 @@ test("multipart includes file", async () => {
   assert.equal(s.calls[0].url, "/v1/posts/images");
   assert.ok(s.calls[0].data.has("file"));
   assert.equal(image.imageUrl, "/example.png");
+});
+test("web uploads send the real file, not the native file object", async (t) => {
+  t.mock.method(globalThis, "fetch", async (uri) => {
+    assert.equal(uri, "blob:local");
+    return new Response(new Blob(["photo bytes"], { type: "image/png" }));
+  });
+  const s = setup("web");
+  s.state.accessToken = "fresh";
+  const photo = { uri: "blob:local", type: "image/png" };
+  await s.uploadMeetingImage({ ...photo, name: "meeting.png" });
+  await s.uploadProfileImage(photo);
+  await s.uploadClubImage(photo);
+  const sent = s.calls.map((c) => [c.url, c.data.get("file")]);
+  for (const [, file] of sent) {
+    assert.ok(file instanceof File);
+    assert.equal(await file.text(), "photo bytes");
+    assert.equal(file.type, "image/png");
+  }
+  assert.deepEqual(
+    sent.map(([url, file]) => url + " " + file.name),
+    [
+      "/v1/posts/images meeting.png",
+      "/v1/me/profile-image profile.png",
+      "/v1/clubs/images club.png",
+    ],
+  );
+  assert.ok(s.calls.every((c) => c.timeout === 60000));
 });
 
 test("late unauthorized response cannot replay a join on a different account", async () => {

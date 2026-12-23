@@ -4,7 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -27,13 +27,34 @@ import {
 } from "@/api/chat";
 import { isRetryableChatError, newClientMessageId } from "@/api/chatSocket";
 import { isNetworkError, toApiError, USE_CHAT_MOCK } from "@/api/client";
+import { getMeetingDetail } from "@/api/meetings";
 import { getMyProfile } from "@/api/profile";
+import { useClock } from "@/api/useClock";
+import { BottomSheet, SheetBody, SheetTitle } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { InfoBox } from "@/components/InfoBox";
 import { RetryBar } from "@/components/RetryBar";
 import { colors } from "@/constants/theme";
 import { useChatRoomLive } from "@/hooks/useChatRoomLive";
+import { useClubRoomExit } from "@/hooks/useClubRoomExit";
+import { useMyModeration } from "@/hooks/useMyModeration";
 import { useSession } from "@/stores/session";
 import type { ChatMessage, SendBlocked } from "@/types/chat";
 import { formatDate, formatTime } from "@/utils/chatTime";
+import {
+  categoryText,
+  remainingText,
+  strikeNotice,
+  timeoutLength,
+} from "@/utils/moderation";
+import { formatDeadline } from "@/utils/post";
+
+const MEMBER_LABEL = {
+  GROUP: "참가자",
+  CLUB: "클럽 · 멤버",
+  ALLIANCE: "연합 · 클럽장과 운영진",
+  DIRECT: "",
+};
 
 type FailedSend = { content: string; clientMessageId: string };
 
@@ -73,6 +94,25 @@ export default function ChatRoomScreen() {
   });
   const live = useChatRoomLive(id, isLoggedIn);
   const members = live.members;
+  const now = useClock();
+  const moderation = useMyModeration();
+  // 모임방은 어느 클럽의 모집글인지 모른다. 타임아웃 안내에 필요할 때만 모집글에서 찾는다.
+  const postId = room.data?.type === "GROUP" ? room.data.postId : null;
+  const post = useQuery({
+    queryKey: ["post", String(postId), "chat"],
+    queryFn: () => getMeetingDetail(postId!),
+    enabled:
+      isLoggedIn && !!postId && !!(moderation.data?.timeout ?? live.timeoutUntil),
+    retry: false,
+  });
+  // 가려진 메시지 안내를 어디까지 봤는지
+  const [seenHidden, setSeenHidden] = useState(0);
+  // 보고 있는 클럽방에서 강퇴되거나 클럽이 해체되면 목록으로 나가서 안내한다.
+  const goToClubTab = useCallback(
+    () => router.dismissTo({ pathname: "/chats", params: { tab: "CLUB" } }),
+    [],
+  );
+  useClubRoomExit(isLoggedIn, id, goToClubTab);
   const [text, setText] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
@@ -143,7 +183,14 @@ export default function ChatRoomScreen() {
         setFailed(message);
       } else {
         setFailed(null);
-        setError(toApiError(e).message);
+        const { code, message: reason } = toApiError(e);
+        setError(reason);
+        // 방을 보는 사이에 타임아웃을 받았으면 입력창을 막는다.
+        if (code === "USER_TIMED_OUT") {
+          setError("");
+          live.reconnect();
+          queryClient.invalidateQueries({ queryKey: ["moderation"] });
+        }
       }
     } finally {
       sendingRef.current = false;
@@ -186,10 +233,11 @@ export default function ChatRoomScreen() {
     isNetworkError(room.error) ||
     isNetworkError(messages.error);
   const reconnecting = live.reconnecting || room.isFetching || messages.isFetching;
-  const headerId = info?.type === "GROUP" ? info.postId : info?.partnerId;
+  const headerId = info?.postId ?? info?.clubId ?? info?.partnerId;
   const openHeader = () => {
     if (!headerId || headerId < 1) return;
     if (info?.type === "GROUP") router.push(`/meetings/${headerId}`);
+    else if (info?.type === "CLUB") router.push(`/clubs/${headerId}`);
     else router.push(`/users/${headerId}`);
   };
   // 목록 응답에는 참가자 수가 없어서, 방에 들어가 받은 멤버 수를 쓴다.
@@ -225,7 +273,7 @@ export default function ChatRoomScreen() {
     return (
       <View>
         {newDay && <Text style={styles.day}>{formatDate(item.sentAt)}</Text>}
-        {!mine && info?.type === "GROUP" && item.senderId > 0 ? (
+        {!mine && info && info.type !== "DIRECT" && item.senderId > 0 ? (
           <Pressable
             accessibilityRole="link"
             hitSlop={4}
@@ -244,7 +292,7 @@ export default function ChatRoomScreen() {
             onLongPress={() => setSelected(item.messageId)}
             style={[styles.bubble, mine && styles.bubbleMine]}
           >
-            <Text style={[styles.content, item.deleted && styles.deleted]}>
+            <Text style={[styles.content, (item.deleted || item.hidden) && styles.deleted]}>
               {item.deleted ? "삭제된 메시지" : item.content}
             </Text>
           </Pressable>
@@ -272,6 +320,42 @@ export default function ChatRoomScreen() {
 
   const shownError = error || olderError;
 
+  // 이 방에서 막혔는지는 채팅 서버가 알려준다. 시간이 지나면 앱이 스스로 푼다.
+  const timedOut =
+    !!live.timeoutUntil && Date.parse(live.timeoutUntil) > now
+      ? live.timeoutUntil
+      : null;
+  const timeout = moderation.data?.timeout;
+  // 클럽장은 클럽방과 클럽 모집글의 방만 풀 수 있다.
+  const releasable =
+    info?.type === "CLUB"
+      ? { clubId: info.clubId, name: info.title }
+      : info?.type === "GROUP"
+        ? post.data?.club
+        : null;
+  const released =
+    !timedOut &&
+    !!timeout &&
+    Date.parse(timeout.until) > now &&
+    !!releasable?.clubId &&
+    timeout.releasedClubIds.includes(releasable.clubId);
+  // 방을 보는 동안 내 메시지가 가려지면 이유를 알려준다.
+  const newlyHidden = live.hiddenIds.slice(seenHidden);
+  const hiddenMine =
+    !moderation.isFetching &&
+    newestFirst.some(
+      (m) =>
+        newlyHidden.includes(m.messageId) && m.senderId === me.data?.userId,
+    );
+  const closeHidden = () => setSeenHidden(live.hiddenIds.length);
+  const reasons = categoryText(moderation.data?.lastFlagged ?? []);
+  const warning = timeout
+    ? {
+        title: `${timeoutLength(timeout.startedAt, timeout.until)} 타임아웃을 받았어요`,
+        body: `${formatDeadline(timeout.until)}까지 댓글과 채팅을 쓸 수 없어요.`,
+      }
+    : moderation.data && strikeNotice(moderation.data);
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -295,8 +379,10 @@ export default function ChatRoomScreen() {
             <Text style={styles.title} numberOfLines={1}>
               {info?.title}
             </Text>
-            {info?.type === "GROUP" && memberCount > 0 && (
-              <Text style={styles.time}>참가자 {memberCount}명</Text>
+            {info && info.type !== "DIRECT" && memberCount > 0 && (
+              <Text style={styles.time}>
+                {MEMBER_LABEL[info.type]} {memberCount}명
+              </Text>
             )}
           </Pressable>
         </View>
@@ -342,8 +428,38 @@ export default function ChatRoomScreen() {
             />
           )
         )}
+        {released && (
+          <View style={styles.timeout}>
+            <InfoBox
+              title="클럽장이 타임아웃을 풀었어요"
+              body={`${releasable.name} 안에서만 다시 쓸 수 있어요.\n다른 곳은 ${formatDeadline(timeout.until)}까지 쓸 수 없어요.`}
+            />
+          </View>
+        )}
         {info?.sendBlocked ? (
           <Text style={styles.notice}>{BLOCKED[info.sendBlocked]}</Text>
+        ) : info && timedOut ? (
+          <View style={styles.timeout}>
+            <InfoBox
+              title={`${timeout ? `${timeoutLength(timeout.startedAt, timeout.until)} ` : ""}타임아웃 중이에요 · ${remainingText(timedOut, now)}`}
+              body={`${info.type === "DIRECT" ? "1:1 채팅은 클럽장이 풀 수 없어요. " : ""}${formatDeadline(timedOut)}에 풀려요.`}
+            />
+            {!!releasable?.clubId && (
+              <Pressable
+                accessibilityRole="link"
+                hitSlop={8}
+                onPress={() =>
+                  router.push({
+                    pathname: "/moderation",
+                    params: { clubId: String(releasable.clubId) },
+                  })
+                }
+              >
+                <Text style={styles.release}>클럽장에게 해제 요청하기 ›</Text>
+              </Pressable>
+            )}
+            <Text style={styles.locked}>지금은 메시지를 보낼 수 없어요</Text>
+          </View>
         ) : (
           info && (
             <View style={styles.inputRow}>
@@ -377,6 +493,20 @@ export default function ChatRoomScreen() {
           )
         )}
       </KeyboardAvoidingView>
+      <BottomSheet
+        visible={hiddenMine}
+        onClose={closeHidden}
+      >
+        <SheetTitle>메시지가 가려졌어요</SheetTitle>
+        <SheetBody>
+          {reasons ? `${reasons}에 해당하는 말이 있어서` : "AI 검사에 걸려서"}
+          {"\n"}모두에게 가려진 메시지로 보여요.
+        </SheetBody>
+        {warning && (
+          <InfoBox accent title={warning.title} body={warning.body} />
+        )}
+        <Button label="확인" onPress={closeHidden} />
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -457,6 +587,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     fontSize: 14,
     color: colors.text,
+  },
+  timeout: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
+  release: { fontSize: 12, fontWeight: "700", color: colors.text },
+  locked: {
+    padding: 14,
+    borderRadius: 16,
+    overflow: "hidden",
+    fontSize: 14,
+    color: colors.subText,
+    backgroundColor: colors.line,
   },
   retryBar: { marginHorizontal: 16, marginTop: 8 },
   send: { fontSize: 14, fontWeight: "700", color: colors.accent },

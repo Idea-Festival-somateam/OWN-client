@@ -27,6 +27,10 @@ type ServerRoom = {
     status: string;
   } | null;
   club: { clubId: number; name: string; imageUrl: string | null } | null;
+  alliance?: {
+    allianceId: number;
+    clubs: { clubId: number; name: string }[];
+  } | null;
   peer: {
     userId: number;
     nickname: string;
@@ -34,8 +38,10 @@ type ServerRoom = {
   } | null;
   lastMessage: {
     messageId: number;
-    content: string;
+    /** 가려진 메시지면 null */
+    content: string | null;
     senderNickname: string;
+    hidden?: boolean;
     createdAt: string;
   } | null;
   unreadCount: number;
@@ -57,8 +63,12 @@ type ServerMessage = {
   };
   content: string | null;
   deleted: boolean;
+  hidden?: boolean;
   createdAt: string;
 };
+
+/** AI 검사에 걸리면 서버가 내용 없이 준다 */
+export const HIDDEN_TEXT = "가려진 메시지";
 
 function sendBlockedOf(room: ServerRoom): SendBlocked | null {
   if (room.closed) return "DIRECT_CLOSED";
@@ -69,22 +79,27 @@ function sendBlockedOf(room: ServerRoom): SendBlocked | null {
 
 export function toRoom(room: ServerRoom): ChatRoom {
   const last = room.lastMessage;
+  const content = last?.hidden ? HIDDEN_TEXT : (last?.content ?? "");
   return {
     roomId: room.roomId,
     type: room.type,
     title:
       room.type !== "DIRECT"
-        ? (room.post?.title ?? room.club?.name ?? "")
+        ? (room.post?.title ??
+          room.club?.name ??
+          room.alliance?.clubs.map((c) => c.name).join(" · ") ??
+          "")
         : (room.peer?.nickname ?? ""),
     postId: room.post?.postId ?? null,
+    clubId: room.club?.clubId ?? null,
     partnerId: room.peer?.userId ?? null,
     memberCount: 0,
     sendBlocked: sendBlockedOf(room),
     lastMessage: !last
       ? ""
       : room.type !== "DIRECT"
-        ? `${last.senderNickname}: ${last.content}`
-        : last.content,
+        ? `${last.senderNickname}: ${content}`
+        : content,
     lastMessageAt: last?.createdAt ?? null,
     unreadCount: room.unreadCount,
   };
@@ -96,8 +111,9 @@ export function toMessage(message: ServerMessage): ChatMessage {
     clientMessageId: message.clientMessageId,
     senderId: message.sender.userId ?? 0,
     senderName: message.sender.nickname,
-    content: message.content ?? "",
+    content: message.hidden ? HIDDEN_TEXT : (message.content ?? ""),
     deleted: message.deleted,
+    hidden: message.hidden,
     sentAt: message.createdAt,
     // 안 읽은 사람 수는 방 멤버의 읽은 위치로 화면이 계산한다. (hooks/useChatRoomLive.ts)
     unreadCount: 0,
@@ -201,13 +217,4 @@ export async function sendMessage(
 export async function deleteMessage(roomId: number, messageId: number) {
   if (USE_CHAT_MOCK) return mockChat.remove(roomId, messageId);
   await socketDelete(roomId, messageId);
-}
-
-/** 1:1은 '메시지 요청'을 보내서 시작한다. 요청 화면이 생기기 전까지는 막아 둔다. */
-export async function openDirectRoom(userId: number): Promise<number> {
-  if (USE_CHAT_MOCK) return mockChat.openDirect(userId);
-  throw new ApiError(
-    "CHAT_REQUEST_NOT_READY",
-    "1:1 채팅은 메시지 요청으로 시작해요. 준비 중이에요.",
-  );
 }

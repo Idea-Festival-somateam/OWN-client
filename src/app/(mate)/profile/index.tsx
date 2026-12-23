@@ -15,6 +15,7 @@ import { getMyParticipations, getMyPosts } from "@/api/meetings";
 import { getMyProfile } from "@/api/profile";
 import { Button } from "@/components/Button";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
+import { PairButton } from "@/components/PairButton";
 import { ProfileView } from "@/components/ProfileView";
 import { Screen } from "@/components/Screen";
 import { colors } from "@/constants/theme";
@@ -104,40 +105,35 @@ export default function MyProfileScreen() {
           ]}
           actions={
             <View style={styles.buttons}>
-              <Pressable
-                accessibilityRole="button"
+              <PairButton
+                dark
+                label="프로필 수정"
                 onPress={() => router.push("/profile/edit")}
-                style={[styles.button, styles.primary]}
-              >
-                <Text style={styles.primaryLabel}>프로필 수정</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
+              />
+              <PairButton
+                label="내 모임"
                 onPress={() => router.push("/meetings/manage")}
-                style={[styles.button, styles.secondary]}
-              >
-                <Text style={styles.secondaryLabel}>내 모임</Text>
-              </Pressable>
+              />
             </View>
           }
         />
+      )}
+      {me.data && (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.video}
+          onPress={() => router.push("/video-grade")}
+        >
+          <Text style={styles.videoLabel}>AI 영상 등급 · 영상 분석하기　›</Text>
+        </Pressable>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  video: { paddingVertical: 14 },
+  videoLabel: { fontWeight: "700", color: colors.text },
   more: { fontSize: 24, lineHeight: 28, color: colors.text },
   buttons: { flexDirection: "row", gap: 10 },
-  button: {
-    flex: 1,
-    height: 52,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primary: { backgroundColor: colors.text },
-  secondary: { backgroundColor: colors.surface },
-  primaryLabel: { fontSize: 15, fontWeight: "700", color: colors.white },
-  secondaryLabel: { fontSize: 15, fontWeight: "700", color: colors.text },
 });
