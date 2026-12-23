@@ -47,7 +47,7 @@ async function findAddress(): Promise<MyLocation> {
 
 /**
  * 사용자의 현재 동네 이름. 화면에 보여주기만 하고 서버로 보내지 않는다.
- * 권한이 막힌 채 휴대폰 설정에 다녀오면, 앱으로 돌아왔을 때 권한을 다시 확인한다.
+ * 권한이 막힌 채 휴대폰 설정에서 허용하고 돌아오면 위치를 다시 찾는다.
  */
 export function useMyLocation() {
   const query = useQuery({
@@ -61,9 +61,14 @@ export function useMyLocation() {
   const { refetch } = query;
   useEffect(() => {
     if (!denied) return;
-    const subscription = AppState.addEventListener("change", (state) => {
+    const subscription = AppState.addEventListener("change", async (state) => {
+      if (state !== "active") return;
+      // 여기서는 묻지 않고 상태만 읽는다. 다시 물으면 Android에서 앱으로 돌아올 때마다 권한 창이 뜬다.
+      const permission = await Location.getForegroundPermissionsAsync().catch(
+        () => null,
+      );
       // 여러 화면이 같이 써도 요청은 한 번만 가게 진행 중인 요청을 취소하지 않는다.
-      if (state === "active") refetch({ cancelRefetch: false });
+      if (permission?.granted) refetch({ cancelRefetch: false });
     });
     return () => subscription.remove();
   }, [denied, refetch]);
