@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyProfile } from "@/api/profile";
 import { useSession } from "@/stores/session";
 import { usePost } from "@/api/usePosts";
+import { useRefetchOnFocus } from "@/hooks/usePosts";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -25,10 +26,20 @@ import { joinMeeting } from "@/api/meetings";
 
 import CalendarIcon from "../../../image/calendar.svg";
 import ClockIcon from "../../../image/clock.svg";
+import MatePurple from "../../../image/mate purple.svg";
 import MateYellow from "../../../image/mate Yellow.svg";
 import PinIcon from "../../../image/pin.svg";
 import RepresentCommon from "../../../image/representCommon.svg";
 import UsersIcon from "../../../image/users.svg";
+
+// 응답을 받지 못해 참가가 됐는지 알 수 없는 경우. 참가 상태 확인 화면으로 보낸다.
+const JOIN_UNKNOWN = new Set(["NETWORK", "SERVER", "JOIN_UNKNOWN"]);
+// 그사이 마감되거나 정원이 찬 경우. 모집 마감 안내를 보여준다 (피그마 30).
+const JOIN_CLOSED = new Set([
+  "POST_NOT_OPEN",
+  "DEADLINE_PASSED",
+  "CAPACITY_FULL",
+]);
 
 const COLORS = {
   black: "#111111",
@@ -56,8 +67,12 @@ export default function MeetingDetail() {
   const cache = useQueryClient();
   const [confirmed, setConfirmed] = useState(false);
   const [chatRoomId, setChatRoomId] = useState<number | null>(null);
+  // 마감 안내를 띄운 모집글 번호. 같은 화면에서 다른 모임으로 바뀌면 안내가 남지 않게 번호로 비교한다.
+  const [closedNoticeId, setClosedNoticeId] = useState<string | null>(null);
 
   const { meeting, query } = usePost(id);
+  // 참가 결과를 모른 채 상태 확인 화면에 다녀오면, 서버에 저장된 참가 상태로 다시 보여준다.
+  useRefetchOnFocus(query.refetch);
   const loggedIn = useSession((s) => s.isLoggedIn);
   const generation = useSession((s) => s.generation);
   const profile = useQuery({
@@ -154,7 +169,18 @@ export default function MeetingDetail() {
       void query.refetch();
     } catch (error) {
       setJoinSheetVisible(false);
-      Alert.alert("참가 신청 실패", toApiError(error).message);
+      const apiError = toApiError(error);
+      if (JOIN_UNKNOWN.has(apiError.code)) {
+        // 서버에는 저장됐을 수 있으니 다시 신청하기 전에 내 모임에서 확인하게 한다.
+        void cache.invalidateQueries({ queryKey: ["posts"] });
+        router.push("/meetings/manage/participation-check");
+      } else if (JOIN_CLOSED.has(apiError.code)) {
+        void cache.invalidateQueries({ queryKey: ["posts"] });
+        void query.refetch();
+        setClosedNoticeId(id);
+      } else {
+        Alert.alert("참가 신청 실패", apiError.message);
+      }
     } finally {
       lock.current = false;
       setJoining(false);
@@ -232,6 +258,62 @@ export default function MeetingDetail() {
   }
 
   // =================================
+  // 모집 마감 안내 (신청하는 사이 마감됐을 때)
+  // =================================
+
+  if (closedNoticeId === id) {
+    return (
+      <View
+        style={[
+          styles.successScreen,
+          {
+            paddingTop: insets.top + 24,
+            paddingBottom: Math.max(insets.bottom, 16),
+          },
+        ]}
+      >
+        <StatusBar barStyle="dark-content" />
+
+        <View style={styles.successContent}>
+          <View style={styles.successImageArea}>
+            <MatePurple width={158} height={158} />
+          </View>
+
+          <Text style={styles.successTitle}>아쉽지만 모집이 마감되었어요.</Text>
+
+          <Text style={styles.successDescription}>
+            다른 모임을 찾아 함께 운동해 봐요.
+          </Text>
+
+          <View style={styles.successMeeting}>
+            <Text style={styles.successMeetingTitle}>{meeting.title}</Text>
+
+            <Text style={styles.successMeetingInfo}>
+              모집 완료 · {meeting.members}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.successActions}>
+          <Pressable
+            style={styles.successButton}
+            onPress={() => router.replace("/explore")}
+          >
+            <Text style={styles.successButtonText}>다른 모임 찾아보기</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.successHomeButton}
+            onPress={() => setClosedNoticeId(null)}
+          >
+            <Text style={styles.successHomeText}>모임 정보로 돌아가기</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  // =================================
   // 기존 모임 상세 화면
   // =================================
 
@@ -301,7 +383,11 @@ export default function MeetingDetail() {
         <View style={styles.divider} />
 
         {/* 작성자 */}
-        <Pressable style={styles.hostRow}>
+        <Pressable
+          style={styles.hostRow}
+          disabled={authorId == null}
+          onPress={() => router.push(`/users/${authorId}`)}
+        >
           <View style={styles.hostAvatar}>
             <Text style={styles.hostAvatarText}>{meeting.host.charAt(0)}</Text>
           </View>

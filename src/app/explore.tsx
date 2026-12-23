@@ -22,7 +22,9 @@ import BottomNavigation from "@/components/navigation/BottomNavigation";
 import MateBlue from "../../image/mate blue.svg";
 
 import { MyLocation } from "@/components/MyLocation";
+import { isNetworkError } from "@/api/client";
 import { ListStatus } from "@/components/ListStatus";
+import { NetworkErrorBar } from "@/components/NetworkErrorBar";
 import { PostThumbnail } from "@/components/PostThumbnail";
 import { usePosts } from "@/hooks/usePosts";
 import {
@@ -134,6 +136,11 @@ export default function Explore() {
     ...dateRange(selectedDate, now),
   });
 
+  // 서버에 닿지 못했으면 아래에 연결 오류 안내를 띄운다. 재시도는 지금 조건 그대로 다시 받는다.
+  const offline = isNetworkError(meetings.error);
+  const retrying = meetings.isFetching;
+  const retryList = () => meetings.refetch();
+
   // 목록이 사라지면 스크롤 위치도 초기화되므로, 접힌 제목을 다시 펼친다.
   const hasPosts = meetings.posts.length > 0;
   useEffect(() => {
@@ -161,6 +168,19 @@ export default function Explore() {
         search: searchText,
       },
     } as any);
+  };
+
+  // 결과가 없을 때 조건과 검색어를 처음 값으로 되돌린다.
+  const resetFilters = () => {
+    Keyboard.dismiss();
+    router.setParams({
+      category: "전체",
+      date: "전체",
+      status: "모집 중",
+      level: "누구나",
+      sort: "최신순",
+      search: "",
+    });
   };
 
   const handleMeetingPress = (postId: number) => {
@@ -253,7 +273,8 @@ export default function Explore() {
           </View>
         </View>
 
-        {!hasPosts && listHeader}
+        {/* 불러오지 못했을 때 '모임 0개'를 보이면 결과가 없는 것처럼 읽힌다 */}
+        {!hasPosts && !meetings.isError && listHeader}
 
         {hasPosts ? (
           <Animated.FlatList
@@ -333,6 +354,7 @@ export default function Explore() {
             error={meetings.error}
             emptyText=""
             onRetry={meetings.refetch}
+            networkErrorBar
           />
         ) : (
           <View style={styles.emptyState}>
@@ -343,7 +365,19 @@ export default function Explore() {
             <Text style={styles.emptyDescription}>
               필터를 바꾸거나 새로운 모임을 만들어보세요.
             </Text>
+
+            <Pressable style={styles.resetButton} onPress={resetFilters}>
+              <Text style={styles.resetButtonText}>필터 초기화</Text>
+            </Pressable>
           </View>
+        )}
+
+        {!keyboardVisible && offline && (
+          <NetworkErrorBar
+            onRetry={retryList}
+            retrying={retrying}
+            style={{ bottom: Math.max(insets.bottom, 6) + 72 }}
+          />
         )}
 
         {!keyboardVisible && (
@@ -534,5 +568,19 @@ const styles = StyleSheet.create({
     color: COLORS.subText,
     marginTop: 17,
     textAlign: "center",
+  },
+  resetButton: {
+    marginTop: 20,
+    paddingHorizontal: 22,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.black,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resetButtonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: "700",
   },
 });

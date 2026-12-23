@@ -1,6 +1,6 @@
 import { useSession } from "@/stores/session";
 import { useSports } from "@/api/usePosts";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 
 import {
@@ -11,6 +11,7 @@ import {
   ScrollView,
   Linking,
   Alert,
+  Modal,
 } from "react-native";
 
 import { StatusBar } from "expo-status-bar";
@@ -19,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
 
 import { ListStatus } from "@/components/ListStatus";
+import { useMyLocation } from "@/hooks/useMyLocation";
 import { usePosts } from "@/hooks/usePosts";
 import { useRegions } from "@/hooks/useRegions";
 import type { PostSummary } from "@/types/meeting";
@@ -63,6 +65,35 @@ export default function MapScreen() {
   });
 
   const offset = meetings.posts.length > page ? page : 0;
+
+  // 위치 권한이 막혀 있으면 이유를 알려준다 (피그마 G-07). 확인을 누르면 닫고 지도는 그대로 볼 수 있다.
+  const location = useMyLocation();
+  const locationStatus = location.data?.status;
+  // 닫은 결과를 기억해 둔다. 다시 확인해서 또 거부되면(결과 시각이 바뀌면) 다시 띄운다.
+  const [dismissedAt, setDismissedAt] = useState(0);
+  const permissionNotice =
+    locationStatus === "denied" && location.dataUpdatedAt !== dismissedAt;
+  const closeNotice = () => setDismissedAt(location.dataUpdatedAt);
+
+  // 거부했다가 허용하면 (설정에서 돌아온 경우 포함) 앱을 다시 켜지 않아도 주변 모임을 새로 받는다.
+  const lastStatus = useRef(locationStatus);
+  const { refetch: refetchMeetings } = meetings;
+  useEffect(() => {
+    if (lastStatus.current === "denied" && locationStatus === "ok")
+      refetchMeetings();
+    lastStatus.current = locationStatus;
+  }, [locationStatus, refetchMeetings]);
+
+  // 내 위치를 누르면 권한을 다시 묻고, 다시 물을 수 없으면 휴대폰 설정을 연다.
+  const handleMyLocation = async () => {
+    const { data, dataUpdatedAt } = await location.refetch();
+    if (data?.status === "denied" && !data.canAskAgain) {
+      // 설정으로 보내는 경우에는 안내를 다시 띄우지 않는다.
+      setDismissedAt(dataUpdatedAt);
+      await Linking.openSettings();
+    }
+  };
+
   const handleGoogleMaps = async (address: string) => {
     const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
       address,
@@ -164,10 +195,18 @@ export default function MapScreen() {
         </View>
 
         {/* 내 위치 */}
-        <View style={styles.myLocation}>
+        <Pressable
+          style={styles.myLocation}
+          onPress={handleMyLocation}
+          disabled={location.isFetching}
+          accessibilityRole="button"
+          accessibilityLabel="내 위치 다시 확인"
+        >
           <View style={styles.myLocationDot} />
-          <Text style={styles.myLocationText}>내 위치</Text>
-        </View>
+          <Text style={styles.myLocationText}>
+            {location.isFetching ? "위치 확인 중" : "내 위치"}
+          </Text>
+        </Pressable>
 
         {/* 모임 핀 */}
         {meetings.posts
@@ -289,6 +328,31 @@ export default function MapScreen() {
           </View>
         )}
       </View>
+
+      {/* 위치 권한 안내 */}
+      <Modal
+        visible={permissionNotice}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={closeNotice}
+      >
+        <View style={styles.noticeOverlay}>
+          <View style={styles.noticeBox} accessibilityRole="alert">
+            <Text style={styles.noticeTitle}>위치 권한이 필요해요</Text>
+            <Text style={styles.noticeText}>
+              주변 모임을 보려면 위치 접근을 허용해 주세요.
+            </Text>
+            <Pressable
+              style={styles.noticeButton}
+              onPress={closeNotice}
+              accessibilityRole="button"
+            >
+              <Text style={styles.noticeButtonText}>확인</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       {/* 공통 하단 내비게이션 */}
       <BottomNavigation activeTab="map" floating />
@@ -537,6 +601,48 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     color: "#333333",
+  },
+
+  noticeOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.35)",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+
+  noticeBox: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    paddingHorizontal: 24,
+    paddingTop: 26,
+    paddingBottom: 20,
+  },
+
+  noticeTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#111111",
+  },
+
+  noticeText: {
+    fontSize: 13,
+    color: "#555B66",
+    marginTop: 10,
+  },
+
+  noticeButton: {
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#111111",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 22,
+  },
+
+  noticeButtonText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF",
   },
 
   myLocation: {

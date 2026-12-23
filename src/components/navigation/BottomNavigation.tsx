@@ -49,19 +49,19 @@ export default function BottomNavigation({
 
     switch (tab) {
       case "home":
-        router.replace(loggedIn ? "/home" : "/unUser/home");
+        router.dismissTo(loggedIn ? "/home" : "/unUser/home");
         break;
       case "search":
-        router.replace(loggedIn ? "/explore" : "/unUser/explore");
+        router.dismissTo(loggedIn ? "/explore" : "/unUser/explore");
         break;
       case "map":
-        router.replace("/map");
+        router.dismissTo("/map");
         break;
       case "chat":
-        router.replace("/chats");
+        router.dismissTo("/chats");
         break;
       case "my":
-        router.replace("/profile");
+        router.dismissTo("/profile");
         break;
     }
   };
