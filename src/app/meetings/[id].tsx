@@ -1,5 +1,6 @@
 import { InfoBox } from "@/components/InfoBox";
 import { PostInfo } from "@/components/PostOptions";
+import { PromotionActions } from "@/components/promotion/Actions";
 import { canManagePost } from "@/utils/postOptions";
 import { usePostRole } from "@/api/postClubs";
 import { Image } from "expo-image";
@@ -389,6 +390,9 @@ export default function MeetingDetail() {
 
         {/* 제목 및 소개 */}
         <PostInfo post={query.data} detail />
+        {loggedIn && query.data && role === "STAFF" && !manager && (
+          <PromotionActions post={query.data} manager={false} role={role} />
+        )}
         {manager && !isAuthor && (
           <Pressable
             style={styles.joinButton}

@@ -11,6 +11,10 @@ export type NotificationType =
   | "POST_CLOSED"
   | "SCHEDULE_CHANGED"
   | "POST_CANCELLED"
+  | "POST_SHORTAGE"
+  | "PROMOTED_POST"
+  | "PROMOTION_SENT"
+  | "CLUB_PROMOTED"
   | "MESSAGE_REQUEST_RECEIVED"
   | "MESSAGE_REQUEST_ACCEPTED"
   | "CLUB_JOIN_REQUESTED"
@@ -35,6 +39,7 @@ export type AppNotification = {
   type: NotificationType | (string & {});
   title: string;
   body: string;
+  aiGenerated?: boolean;
   postId: number | null;
   requestId: number | null;
   clubId: number | null;
@@ -207,6 +212,17 @@ export async function notificationHref(
       return n.postId
         ? meetingHref("/meetings/manage/my-detail", n.postId)
         : null;
+    case "POST_SHORTAGE":
+      return n.postId
+        ? {
+            pathname: "/meetings/manage/promotion",
+            params: { postId: String(n.postId), step: "shortage" },
+          }
+        : null;
+    case "PROMOTED_POST":
+    case "PROMOTION_SENT":
+    case "CLUB_PROMOTED":
+      return n.postId ? `/meetings/${n.postId}` : null;
     case "MESSAGE_REQUEST_RECEIVED":
       return n.requestId
         ? `/message-requests/${n.requestId}`
