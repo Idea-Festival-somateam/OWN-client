@@ -94,6 +94,4 @@ export type ProfileUpdate = Pick<
   | "sports"
   | "preferredDays"
   | "preferredTimes"
-  | "genderPublic"
-  | "agePublic"
 >;

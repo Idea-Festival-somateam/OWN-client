@@ -1,4 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -16,7 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   deleteMessage,
-  getMessages,
+  getMessagePage,
   getRoom,
   markRead,
   sendMessage,
@@ -52,9 +56,14 @@ export default function ChatRoomScreen() {
     enabled: isLoggedIn,
     refetchInterval: USE_CHAT_MOCK ? 5000 : false,
   });
-  const messages = useQuery({
+  // 메시지는 한 캐시에서 페이지 단위로 관리한다. 첫 페이지가 가장 최근 50개이고,
+  // 위로 스크롤하면 이전 페이지가 뒤에 붙는다. 새로 받아도 불러온 페이지가 모두 이어진다.
+  const messages = useInfiniteQuery({
     queryKey: ["messages", id],
-    queryFn: () => getMessages(id),
+    queryFn: ({ pageParam }) => getMessagePage(id, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) =>
+      last.hasNext && last.nextCursor ? last.nextCursor : undefined,
     enabled: isLoggedIn,
     refetchInterval: USE_CHAT_MOCK ? 3000 : false,
   });
@@ -64,7 +73,18 @@ export default function ChatRoomScreen() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  const lastId = messages.data?.at(-1)?.messageId;
+  // inverted 목록은 최신 메시지가 앞에 있어야 한다. 겹치는 메시지는 한 번만 쓴다.
+  const seen = new Set<number>();
+  const newestFirst: ChatMessage[] = [];
+  for (const page of messages.data?.pages ?? []) {
+    for (const m of [...page.messages].reverse()) {
+      if (seen.has(m.messageId)) continue;
+      seen.add(m.messageId);
+      newestFirst.push(m);
+    }
+  }
+
+  const lastId = newestFirst[0]?.messageId;
   useEffect(() => {
     if (!isLoggedIn || lastId === undefined) return;
     markRead(id, lastId)
@@ -110,6 +130,16 @@ export default function ChatRoomScreen() {
     await run(() => deleteMessage(id, messageId));
   };
 
+  // 목록 맨 위(가장 오래된 메시지)까지 올리면 이전 페이지를 받는다.
+  // 받는 중에 또 불려도 같은 요청을 다시 보내지 않는다.
+  const loadOlder = () => {
+    if (!messages.hasNextPage || messages.isFetchingNextPage) return;
+    messages.fetchNextPage({ cancelRefetch: false });
+  };
+  const olderError = messages.isFetchNextPageError
+    ? toApiError(messages.error).message
+    : "";
+
   const info = room.data;
   // 목록 응답에는 참가자 수가 없어서, 방에 들어가 받은 멤버 수를 쓴다.
   const memberCount = info?.memberCount || members.length;
@@ -121,8 +151,6 @@ export default function ChatRoomScreen() {
           (x) =>
             x.userId !== m.senderId && (x.lastReadMessageId ?? 0) < m.messageId,
         ).length;
-  // inverted 목록은 최신 메시지가 앞에 있어야 한다.
-  const newestFirst = [...(messages.data ?? [])].reverse();
 
   const renderItem = ({
     item,
@@ -132,9 +160,10 @@ export default function ChatRoomScreen() {
     index: number;
   }) => {
     const mine = item.senderId === me.data?.userId;
-    const older = newestFirst[index + 1];
+    const olderMessage = newestFirst[index + 1];
     const newDay =
-      !older || formatDate(older.sentAt) !== formatDate(item.sentAt);
+      !olderMessage ||
+      formatDate(olderMessage.sentAt) !== formatDate(item.sentAt);
     const unread = item.deleted ? 0 : unreadOf(item);
     const meta = (
       <View style={mine ? styles.metaMine : styles.metaOther}>
@@ -179,6 +208,8 @@ export default function ChatRoomScreen() {
     );
   };
 
+  const shownError = error || olderError;
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -220,10 +251,17 @@ export default function ChatRoomScreen() {
             extraData={[selected, members]}
             keyExtractor={(m) => String(m.messageId)}
             renderItem={renderItem}
+            onEndReached={loadOlder}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={
+              messages.isFetchingNextPage ? (
+                <ActivityIndicator style={styles.older} />
+              ) : undefined
+            }
           />
         )}
 
-        {!!error && <Text style={styles.error}>{error}</Text>}
+        {!!shownError && <Text style={styles.error}>{shownError}</Text>}
         {info?.sendBlocked ? (
           <Text style={styles.notice}>{BLOCKED[info.sendBlocked]}</Text>
         ) : (
@@ -279,6 +317,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: "800", color: colors.text },
   list: { flex: 1, backgroundColor: colors.surface },
   listContent: { padding: 16, gap: 10 },
+  older: { paddingVertical: 12 },
   day: {
     textAlign: "center",
     fontSize: 12,

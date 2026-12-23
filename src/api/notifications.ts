@@ -1,0 +1,200 @@
+import type { Href } from "expo-router";
+
+import { api, ApiError, chatApi, USE_CHAT_MOCK, USE_MOCK } from "@/api/client";
+
+export type NotificationType =
+  | "PARTICIPATION_CONFIRMED"
+  | "PARTICIPATION_CANCELLED"
+  | "POST_CLOSED"
+  | "SCHEDULE_CHANGED"
+  | "POST_CANCELLED"
+  | "MESSAGE_REQUEST_RECEIVED"
+  | "MESSAGE_REQUEST_ACCEPTED"
+  | "CLUB_JOIN_REQUESTED"
+  | "CLUB_JOIN_APPROVED"
+  | "CLUB_JOIN_REJECTED"
+  | "CLUB_KICKED"
+  | "CLUB_ROLE_CHANGED";
+
+export type AppNotification = {
+  notificationId: number;
+  // 앱이 모르는 새 종류가 와도 목록은 보여준다.
+  type: NotificationType | (string & {});
+  title: string;
+  body: string;
+  postId: number | null;
+  requestId: number | null;
+  clubId: number | null;
+  read: boolean;
+  createdAt: string;
+};
+
+export type NotificationPage = {
+  content: AppNotification[];
+  nextCursor: string | null;
+  hasNext?: boolean;
+};
+
+// 서버 주소가 없을 때 쓰는 예시 알림. 목업 모임 번호(1: 참가한 모임, 5: 내가 만든 모임)와
+// 목업 클럽 번호(1: 가입한 클럽, 5: 가입할 수 있는 클럽)를 가리킨다.
+const minutesAgo = (m: number) =>
+  new Date(Date.now() - m * 60 * 1000).toISOString();
+const mockList: AppNotification[] = [
+  {
+    notificationId: 7,
+    type: "CLUB_JOIN_APPROVED",
+    title: "클럽 가입이 승인됐어요",
+    body: "상무 러닝크루의 멤버가 됐어요.",
+    postId: null,
+    requestId: null,
+    clubId: 1,
+    read: false,
+    createdAt: minutesAgo(2),
+  },
+  {
+    notificationId: 6,
+    type: "CLUB_JOIN_REJECTED",
+    title: "클럽 가입이 거절됐어요",
+    body: "풍암호수 러너스에 다시 신청할 수 있어요.",
+    postId: null,
+    requestId: null,
+    clubId: 5,
+    read: true,
+    createdAt: minutesAgo(60 * 20),
+  },
+  {
+    notificationId: 5,
+    type: "PARTICIPATION_CONFIRMED",
+    title: "참가가 확정되었어요",
+    body: "주말 저녁 러닝에 새 메이트가 참가했어요.",
+    postId: 5,
+    requestId: null,
+    clubId: null,
+    read: false,
+    createdAt: minutesAgo(5),
+  },
+  {
+    notificationId: 4,
+    type: "MESSAGE_REQUEST_RECEIVED",
+    title: "새 메시지 요청",
+    body: "달리기좋아 님이 메시지를 보내고 싶어 해요.",
+    postId: null,
+    requestId: 501,
+    clubId: null,
+    read: false,
+    createdAt: minutesAgo(40),
+  },
+  {
+    notificationId: 3,
+    type: "SCHEDULE_CHANGED",
+    title: "일정이 바뀌었어요",
+    body: "퇴근 후 가볍게 3km 일정이 바뀌었어요.",
+    postId: 1,
+    requestId: null,
+    clubId: null,
+    read: false,
+    createdAt: minutesAgo(180),
+  },
+  {
+    notificationId: 2,
+    type: "POST_CLOSED",
+    title: "모집이 마감되었어요",
+    body: "주말 저녁 러닝의 모집이 끝났어요.",
+    postId: 5,
+    requestId: null,
+    clubId: null,
+    read: true,
+    createdAt: minutesAgo(60 * 26),
+  },
+];
+
+/** 알림 목록 (최신순, 커서로 이어 받기) */
+export async function getNotifications(
+  cursor: string | null,
+): Promise<NotificationPage> {
+  if (USE_MOCK)
+    return {
+      content: mockList.map((n) => ({ ...n })),
+      nextCursor: null,
+      hasNext: false,
+    };
+  const response = await api.get<NotificationPage>("/v1/notifications", {
+    params: { cursor },
+  });
+  return response.data;
+}
+
+export async function getUnreadNotificationCount(): Promise<number> {
+  if (USE_MOCK) return mockList.filter((n) => !n.read).length;
+  const response = await api.get<{ count: number }>(
+    "/v1/notifications/unread-count",
+  );
+  return response.data.count;
+}
+
+export async function markNotificationRead(notificationId: number) {
+  if (USE_MOCK) {
+    const found = mockList.find((n) => n.notificationId === notificationId);
+    if (found) found.read = true;
+    return;
+  }
+  await api.patch(`/v1/notifications/${notificationId}/read`);
+}
+
+/** 메시지 요청 하나. 수락됐을 때만 roomId가 있다. */
+async function getMessageRequestRoomId(requestId: number) {
+  if (USE_CHAT_MOCK)
+    throw new ApiError("REQUEST_NOT_FOUND", "메시지 요청을 찾을 수 없어요.");
+  const response = await chatApi.get<{ roomId: number | null }>(
+    `/v1/chat/message-requests/${requestId}`,
+  );
+  return response.data.roomId;
+}
+
+const meetingHref = (
+  pathname: "/meetings/manage/detail" | "/meetings/manage/my-detail",
+  postId: number,
+): Href => ({ pathname, params: { postId: String(postId) } });
+
+/**
+ * 알림을 눌렀을 때 열 화면. 열 화면이 없으면 null이다.
+ * - 참가 확정·참가 취소·모집 마감은 작성자가 받으므로 내가 만든 모임 상세로 간다.
+ * - 일정 변경·모집 취소는 참가자가 받으므로 참가한 모임 상세로 간다.
+ * - 메시지 요청은 요청함이 있는 채팅 탭으로, 수락 알림은 열린 1:1 방으로 간다.
+ * - 클럽 알림은 클럽 상세로 간다.
+ */
+export async function notificationHref(
+  n: AppNotification,
+): Promise<Href | null> {
+  switch (n.type) {
+    case "PARTICIPATION_CONFIRMED":
+    case "PARTICIPATION_CANCELLED":
+    case "POST_CLOSED":
+      return n.postId ? meetingHref("/meetings/manage/detail", n.postId) : null;
+    case "SCHEDULE_CHANGED":
+    case "POST_CANCELLED":
+      return n.postId
+        ? meetingHref("/meetings/manage/my-detail", n.postId)
+        : null;
+    case "MESSAGE_REQUEST_RECEIVED":
+      return "/chats";
+    case "MESSAGE_REQUEST_ACCEPTED": {
+      if (!n.requestId) return "/chats";
+      // 방 번호를 못 받으면 채팅 목록에서 찾을 수 있게 한다.
+      const roomId = await getMessageRequestRoomId(n.requestId).catch(
+        () => null,
+      );
+      return roomId ? `/chats/${roomId}` : "/chats";
+    }
+    // 클럽 알림은 클럽 상세로 간다. 가입 신청 목록과 출석 화면이 생기면
+    // CLUB_JOIN_REQUESTED와 대리인 지정(postId가 있는 CLUB_ROLE_CHANGED)은 그쪽으로 보낸다.
+    case "CLUB_JOIN_REQUESTED":
+    case "CLUB_JOIN_APPROVED":
+    case "CLUB_JOIN_REJECTED":
+    case "CLUB_KICKED":
+    case "CLUB_ROLE_CHANGED":
+      return n.clubId ? `/clubs/${n.clubId}` : null;
+    default:
+      return null;
+  }
+}

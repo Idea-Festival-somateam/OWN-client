@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client";
+import { mockProfile } from "@/api/mockProfile";
 import type { BlockedUser, NotificationSettings } from "@/types/settings";
 
 // 가짜 서버의 설정. 앱을 새로고침하면 초기화된다.
@@ -31,6 +33,22 @@ export const mockSettings = {
     nextCursor: null,
     hasNext: false,
   }),
+  block: async (userId: number): Promise<BlockedUser> => {
+    const existing = blocked.find((user) => user.userId === userId);
+    if (existing) return { ...existing };
+    if (userId === mockProfile.currentId())
+      throw new ApiError("CANNOT_BLOCK_SELF", "나 자신은 차단할 수 없어요.");
+    // 목업 모임의 작성자는 프로필이 없을 수 있어 이름만 지어서 넣는다.
+    const user = await mockProfile.user(userId).catch(() => null);
+    const added: BlockedUser = {
+      userId,
+      nickname: user?.nickname ?? `메이트 ${userId}`,
+      profileImageUrl: user?.profileImageUrl ?? null,
+      blockedAt: new Date().toISOString(),
+    };
+    blocked = [added, ...blocked];
+    return { ...added };
+  },
   unblock: async (userId: number) => {
     blocked = blocked.filter((user) => user.userId !== userId);
   },
