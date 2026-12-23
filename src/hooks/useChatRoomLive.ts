@@ -1,7 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { type InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { toMessage } from "@/api/chat";
+import { type MessagePage, toMessage } from "@/api/chat";
 import {
   joinRoom,
   leaveRoom,
@@ -10,7 +10,8 @@ import {
   type RoomMember,
 } from "@/api/chatSocket";
 import { USE_CHAT_MOCK } from "@/api/client";
-import type { ChatMessage } from "@/types/chat";
+
+type MessagesCache = InfiniteData<MessagePage, string | null>;
 
 // 서버 이벤트 payload의 정확한 모양은 own-docs contracts/api/06-chat.md로 확인해야 한다.
 // 여기서는 { message } 또는 message 자체, { messageId }, { userId, lastReadMessageId }로 가정한다.
@@ -46,26 +47,41 @@ export function useChatRoomLive(roomId: number, enabled: boolean) {
         const raw = p?.message ?? p;
         if (!raw || raw.roomId !== roomId) return;
         const message = toMessage(raw);
-        queryClient.setQueryData<ChatMessage[]>(
-          ["messages", roomId],
-          (old = []) =>
-            old.some((m) => m.messageId === message.messageId)
-              ? old
-              : [...old, message],
-        );
+        // 새 메시지는 가장 최근 페이지(첫 페이지) 끝에 붙인다.
+        queryClient.setQueryData<MessagesCache>(["messages", roomId], (old) => {
+          if (!old || old.pages.length === 0) return old;
+          const exists = old.pages.some((page) =>
+            page.messages.some((m) => m.messageId === message.messageId),
+          );
+          if (exists) return old;
+          const [first, ...rest] = old.pages;
+          return {
+            ...old,
+            pages: [
+              { ...first, messages: [...first.messages, message] },
+              ...rest,
+            ],
+          };
+        });
         queryClient.invalidateQueries({ queryKey: ["rooms"] });
       }),
       onChat<any>("message:deleted", (p) => {
         if (!sameRoom(p)) return;
-        queryClient.setQueryData<ChatMessage[]>(
-          ["messages", roomId],
-          (old = []) =>
-            old.map((m) =>
-              m.messageId === p?.messageId
-                ? { ...m, deleted: true, content: "" }
-                : m,
-            ),
-        );
+        // 삭제된 메시지가 어느 페이지에 있든 반영한다.
+        queryClient.setQueryData<MessagesCache>(["messages", roomId], (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              messages: page.messages.map((m) =>
+                m.messageId === p?.messageId
+                  ? { ...m, deleted: true, content: "" }
+                  : m,
+              ),
+            })),
+          };
+        });
       }),
       onChat<any>("room:read", (p) => {
         if (!sameRoom(p)) return;

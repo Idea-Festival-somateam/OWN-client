@@ -1,4 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -16,8 +20,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   deleteMessage,
-  getMessages,
-  getOlderMessages,
+  getMessagePage,
   getRoom,
   markRead,
   sendMessage,
@@ -53,9 +56,14 @@ export default function ChatRoomScreen() {
     enabled: isLoggedIn,
     refetchInterval: USE_CHAT_MOCK ? 5000 : false,
   });
-  const messages = useQuery({
+  // 메시지는 한 캐시에서 페이지 단위로 관리한다. 첫 페이지가 가장 최근 50개이고,
+  // 위로 스크롤하면 이전 페이지가 뒤에 붙는다. 새로 받아도 불러온 페이지가 모두 이어진다.
+  const messages = useInfiniteQuery({
     queryKey: ["messages", id],
-    queryFn: () => getMessages(id),
+    queryFn: ({ pageParam }) => getMessagePage(id, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) =>
+      last.hasNext && last.nextCursor ? last.nextCursor : undefined,
     enabled: isLoggedIn,
     refetchInterval: USE_CHAT_MOCK ? 3000 : false,
   });
@@ -64,13 +72,19 @@ export default function ChatRoomScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  // 위로 스크롤해서 불러온 이전 메시지(오래된 것부터). 최근 50개는 messages 캐시에 있다.
-  const [older, setOlder] = useState<ChatMessage[]>([]);
-  const [olderCursor, setOlderCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
-  const [loadingOlder, setLoadingOlder] = useState(false);
 
-  const lastId = messages.data?.at(-1)?.messageId;
+  // inverted 목록은 최신 메시지가 앞에 있어야 한다. 겹치는 메시지는 한 번만 쓴다.
+  const seen = new Set<number>();
+  const newestFirst: ChatMessage[] = [];
+  for (const page of messages.data?.pages ?? []) {
+    for (const m of [...page.messages].reverse()) {
+      if (seen.has(m.messageId)) continue;
+      seen.add(m.messageId);
+      newestFirst.push(m);
+    }
+  }
+
+  const lastId = newestFirst[0]?.messageId;
   useEffect(() => {
     if (!isLoggedIn || lastId === undefined) return;
     markRead(id, lastId)
@@ -116,21 +130,15 @@ export default function ChatRoomScreen() {
     await run(() => deleteMessage(id, messageId));
   };
 
-  // 목록 맨 위(가장 오래된 메시지)까지 올리면 더 이전 메시지를 받아 앞에 붙인다.
-  const loadOlder = async () => {
-    if (loadingOlder || !hasMore || messages.isPending) return;
-    setLoadingOlder(true);
-    try {
-      const page = await getOlderMessages(id, olderCursor);
-      setOlder((prev) => [...page.messages, ...prev]);
-      setOlderCursor(page.nextCursor);
-      setHasMore(page.hasNext);
-    } catch (e) {
-      setError(toApiError(e).message);
-    } finally {
-      setLoadingOlder(false);
-    }
+  // 목록 맨 위(가장 오래된 메시지)까지 올리면 이전 페이지를 받는다.
+  // 받는 중에 또 불려도 같은 요청을 다시 보내지 않는다.
+  const loadOlder = () => {
+    if (!messages.hasNextPage || messages.isFetchingNextPage) return;
+    messages.fetchNextPage({ cancelRefetch: false });
   };
+  const olderError = messages.isFetchNextPageError
+    ? toApiError(messages.error).message
+    : "";
 
   const info = room.data;
   // 목록 응답에는 참가자 수가 없어서, 방에 들어가 받은 멤버 수를 쓴다.
@@ -143,12 +151,6 @@ export default function ChatRoomScreen() {
           (x) =>
             x.userId !== m.senderId && (x.lastReadMessageId ?? 0) < m.messageId,
         ).length;
-  // 이전 메시지와 최근 메시지를 합친다. 같은 메시지가 겹치면 최근 쪽을 쓴다.
-  const recent = messages.data ?? [];
-  const recentIds = new Set(recent.map((m) => m.messageId));
-  const all = [...older.filter((m) => !recentIds.has(m.messageId)), ...recent];
-  // inverted 목록은 최신 메시지가 앞에 있어야 한다.
-  const newestFirst = [...all].reverse();
 
   const renderItem = ({
     item,
@@ -206,6 +208,8 @@ export default function ChatRoomScreen() {
     );
   };
 
+  const shownError = error || olderError;
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -250,14 +254,14 @@ export default function ChatRoomScreen() {
             onEndReached={loadOlder}
             onEndReachedThreshold={0.3}
             ListFooterComponent={
-              loadingOlder ? (
+              messages.isFetchingNextPage ? (
                 <ActivityIndicator style={styles.older} />
               ) : undefined
             }
           />
         )}
 
-        {!!error && <Text style={styles.error}>{error}</Text>}
+        {!!shownError && <Text style={styles.error}>{shownError}</Text>}
         {info?.sendBlocked ? (
           <Text style={styles.notice}>{BLOCKED[info.sendBlocked]}</Text>
         ) : (
