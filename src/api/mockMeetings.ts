@@ -1,6 +1,7 @@
 import type {
   CancelParticipationResponse,
   CreatePostRequest,
+  JoinPostResponse,
   MyParticipationItem,
   MyParticipationsParams,
   MyPostsParams,
@@ -592,6 +593,57 @@ export const mockMeetings = {
     };
 
     return copy(post);
+  },
+
+  // 참가 신청. 서버처럼 검증하고 통과하면 바로 확정한다.
+  async joinMeeting(postId: number): Promise<JoinPostResponse> {
+    await delay();
+
+    const post = findPost(postId);
+
+    // 이미 확정된 사람이 다시 요청하면 기존 참가 정보를 준다 (재시도해도 안전)
+    if (post.myParticipation !== "CONFIRMED") {
+      if (post.author.userId === me.userId) {
+        throw new ApiError("OWN_POST", "내가 만든 모임에는 참가할 수 없어요.");
+      }
+      if (post.status !== "OPEN") {
+        throw new ApiError("POST_NOT_OPEN", "모집 중인 모임이 아니에요.");
+      }
+      if (new Date(post.deadlineAt).getTime() <= Date.now()) {
+        throw new ApiError("DEADLINE_PASSED", "모집 마감 시간이 지났어요.");
+      }
+      if (post.confirmedCount >= post.capacity) {
+        throw new ApiError("CAPACITY_FULL", "정원이 다 찼어요.");
+      }
+
+      post.myParticipation = "CONFIRMED";
+      post.confirmedCount += 1;
+      post.participants = [
+        ...post.participants.filter((p) => p.userId !== me.userId),
+        me,
+      ];
+      post.chatRoomId ??= nextChatRoomId++;
+
+      // 이번 참가로 정원이 다 차면 마감한다
+      if (post.confirmedCount >= post.capacity) {
+        post.status = "CLOSED";
+        post.closedReason = "CAPACITY";
+      }
+      post.joinable = { available: false, reason: "ALREADY_JOINED" };
+    }
+
+    return copy({
+      participationId: post.postId,
+      status: "CONFIRMED",
+      post: {
+        postId: post.postId,
+        status: post.status,
+        closedReason: post.closedReason,
+        confirmedCount: post.confirmedCount,
+        capacity: post.capacity,
+      },
+      chatRoomId: post.chatRoomId,
+    });
   },
 
   // 참가 취소
