@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,14 +20,24 @@ import {
   leaveClub,
 } from "@/api/clubs";
 import { toApiError } from "@/api/client";
+import {
+  BottomSheet,
+  MenuRow,
+  SheetBody,
+  SheetText,
+  SheetTitle,
+} from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { clubTileColor, joinTypeLabel } from "@/components/ClubCard";
+import { InfoBox } from "@/components/InfoBox";
 import { colors } from "@/constants/theme";
+import { useClubList } from "@/hooks/useClubManage";
 import { useRegions } from "@/hooks/useRegions";
 import { useSession } from "@/stores/session";
 import type { ClubDetail, ClubJoinResult } from "@/types/club";
 import { sportLabel } from "@/utils/post";
 import { canEditClub } from "@/utils/clubForm";
+import { monthDay } from "@/utils/clubManage";
 
 type Sheet = "more" | "leave" | "leader" | "cancel";
 
@@ -148,6 +157,8 @@ export default function ClubDetailScreen() {
   });
 
   const member = !!data?.myRole && data.myRole !== "NONE";
+  const manager = !!data && canEditClub(data.myRole);
+  const waiting = useClubList(id, "requests", manager).total;
   const pending = data?.myJoinRequest?.status === "PENDING";
   // 신청한 뒤 '바로 가입'으로 바뀐 클럽은 신청 중이어도 서버가 joinable을 준다. 가입을 누르면 바로 멤버가 된다.
   const canJoin = !!data?.joinable?.available;
@@ -266,7 +277,7 @@ export default function ClubDetailScreen() {
           </View>
 
           <View style={styles.badges}>
-            {member && <Badge label="가입한 클럽" dark />}
+            {member && <Badge label={MY_BADGE[data.myRole!]} dark />}
             {pending && <Badge label="신청 중" dark />}
             {full && <Badge label="정원 마감" />}
             <Badge label={sportLabel(data.sport, data.sportOther)} accent />
@@ -307,66 +318,68 @@ export default function ClubDetailScreen() {
             <InfoRow label="가입 방식" value={joinTypeLabel(data)} />
           </View>
 
-          {pending && data.myJoinRequest && (
-            <Notice
-              tone="accent"
-              title="가입 신청을 보냈어요"
-              body={
-                canJoin
-                  ? "이제 바로 가입할 수 있는 클럽이에요.\n가입하기를 누르면 바로 멤버가 돼요."
-                  : `${formatDay(data.myJoinRequest.expiresAt)}까지 처리되지 않으면 만료돼요.\n결과는 알림으로 알려 드려요.`
-              }
-            />
+          {member && (
+            <View style={styles.menu}>
+              {manager && (
+                <MenuRow
+                  label="클럽 관리"
+                  value={waiting ? `신청 ${waiting}` : undefined}
+                  onPress={() => router.push(`/clubs/${id}/manage`)}
+                />
+              )}
+              <MenuRow
+                label="멤버 보기"
+                value={`${data.memberCount}명`}
+                onPress={() => router.push(`/clubs/${id}/members`)}
+              />
+            </View>
           )}
-          {kicked && (
-            <Notice
-              title="이 클럽에 가입할 수 없어요"
-              body="클럽장이나 운영진이 강퇴 목록에서 풀어 주면 다시 가입할 수 있어요."
-            />
-          )}
+
+          <View style={styles.notice}>
+            {pending && data.myJoinRequest && (
+              <InfoBox
+                accent
+                title="가입 신청을 보냈어요"
+                body={
+                  canJoin
+                    ? "이제 바로 가입할 수 있는 클럽이에요.\n가입하기를 누르면 바로 멤버가 돼요."
+                    : `${monthDay(data.myJoinRequest.expiresAt)}까지 처리되지 않으면 만료돼요.\n결과는 알림으로 알려 드려요.`
+                }
+              />
+            )}
+            {kicked && (
+              <InfoBox
+                title="이 클럽에 가입할 수 없어요"
+                body="클럽장이나 운영진이 강퇴 목록에서 풀어 주면 다시 가입할 수 있어요."
+              />
+            )}
+          </View>
         </ScrollView>
       )}
 
       {footer}
 
       {/* 시트는 Modal 하나에서 내용만 바꾼다. Modal을 따로 두면 iOS에서 앞의 것이 닫히는 동안 다음 것이 뜨지 않는다. */}
-      <ActionSheet visible={sheetOpen} onClose={closeSheet}>
+      <BottomSheet visible={sheetOpen} onClose={closeSheet}>
         {sheet === "more" && (
           <>
-            <Text style={styles.sheetTitle}>더보기</Text>
-            {data && canEditClub(data.myRole) && (
-              <Pressable
-                accessibilityRole="button"
-                style={styles.menuRow}
-                onPress={() => {
-                  closeSheet();
-                  router.push(`/clubs/${id}/edit`);
-                }}
-              >
-                <Text style={styles.menuText}>클럽 정보 수정</Text>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              style={styles.menuRow}
+            <SheetTitle>더보기</SheetTitle>
+            <MenuRow
+              label="클럽 나가기"
               onPress={() =>
                 openSheet(data?.myRole === "LEADER" ? "leader" : "leave")
               }
-            >
-              <Text style={styles.menuText}>클럽 나가기</Text>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>
+            />
             <SheetText label="닫기" onPress={closeSheet} />
           </>
         )}
         {sheet === "leave" && (
           <>
-            <Text style={styles.sheetTitle}>{data?.name}에서 나갈까요?</Text>
-            <Text style={styles.sheetBody}>
+            <SheetTitle>{data?.name}에서 나갈까요?</SheetTitle>
+            <SheetBody>
               클럽 채팅방에서도 나가고 이전 대화는 볼 수 없어요.{"\n"}나간
               뒤에도 다시 가입할 수 있어요.
-            </Text>
+            </SheetBody>
             <Button
               label="클럽 나가기"
               loading={leave.isPending}
@@ -377,20 +390,25 @@ export default function ClubDetailScreen() {
         )}
         {sheet === "leader" && (
           <>
-            <Text style={styles.sheetTitle}>클럽장은 바로 나갈 수 없어요</Text>
-            <Text style={styles.sheetBody}>
+            <SheetTitle>클럽장은 바로 나갈 수 없어요</SheetTitle>
+            <SheetBody>
               다른 멤버에게 클럽장을 넘긴 뒤에 나가거나,{"\n"}클럽을 해체해
               주세요.
-            </Text>
+            </SheetBody>
+            <Button
+              label="클럽 관리로 가기"
+              onPress={() => {
+                closeSheet();
+                router.push(`/clubs/${id}/manage`);
+              }}
+            />
             <SheetText label="닫기" onPress={closeSheet} />
           </>
         )}
         {sheet === "cancel" && (
           <>
-            <Text style={styles.sheetTitle}>가입 신청을 취소할까요?</Text>
-            <Text style={styles.sheetBody}>
-              취소한 뒤에도 다시 신청할 수 있어요.
-            </Text>
+            <SheetTitle>가입 신청을 취소할까요?</SheetTitle>
+            <SheetBody>취소한 뒤에도 다시 신청할 수 있어요.</SheetBody>
             <Button
               label="신청 취소하기"
               loading={cancel.isPending}
@@ -399,7 +417,7 @@ export default function ClubDetailScreen() {
             <SheetText label="계속 기다리기" onPress={closeSheet} />
           </>
         )}
-      </ActionSheet>
+      </BottomSheet>
     </View>
   );
 }
@@ -414,9 +432,10 @@ function membersText(club: ClubDetail, member: boolean) {
   return member || left <= 0 ? base : `${base} · ${left}자리 남음`;
 }
 
-const formatDay = (iso: string) => {
-  const date = new Date(iso);
-  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+const MY_BADGE: Record<string, string> = {
+  LEADER: "내가 클럽장",
+  STAFF: "내가 운영진",
+  MEMBER: "가입한 클럽",
 };
 
 function Badge({
@@ -457,70 +476,6 @@ function InfoRow({ label, value }: { label: string; value: string }) {
         {value}
       </Text>
     </View>
-  );
-}
-
-function Notice({
-  title,
-  body,
-  tone,
-}: {
-  title: string;
-  body: string;
-  tone?: "accent";
-}) {
-  return (
-    <View style={[styles.notice, tone === "accent" && styles.noticeAccent]}>
-      <Text style={styles.noticeTitle}>{title}</Text>
-      <Text style={styles.noticeBody}>{body}</Text>
-    </View>
-  );
-}
-
-function ActionSheet({
-  visible,
-  onClose,
-  children,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const insets = useSafeAreaInsets();
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          accessibilityLabel="닫기"
-          onPress={onClose}
-        />
-        <View
-          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 20) }]}
-        >
-          {children}
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-function SheetText({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      hitSlop={8}
-      style={styles.sheetText}
-      onPress={onPress}
-    >
-      <Text style={styles.sheetTextLabel}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -604,6 +559,8 @@ const styles = StyleSheet.create({
   leaderRole: { fontSize: 12, color: colors.subText, marginTop: 2 },
   chevron: { fontSize: 20, color: colors.subText },
   rows: { paddingVertical: 8 },
+  menu: { marginTop: 8 },
+  notice: { marginTop: 16 },
   infoRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -618,16 +575,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.text,
   },
-  notice: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 16,
-    gap: 6,
-  },
-  noticeAccent: { backgroundColor: colors.accentSoft },
-  noticeTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
-  noticeBody: { fontSize: 12, lineHeight: 18, color: colors.subText },
   footer: { paddingHorizontal: 20, paddingTop: 8, gap: 8 },
   message: { fontSize: 13, color: colors.subText, textAlign: "center" },
   secondary: {
@@ -638,35 +585,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   secondaryText: { fontSize: 15, fontWeight: "700", color: colors.text },
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0, 0, 0, 0.35)",
-  },
-  sheet: {
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 24,
-    paddingTop: 28,
-    gap: 12,
-  },
-  sheetTitle: { fontSize: 19, fontWeight: "800", color: colors.text },
-  sheetBody: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.subText,
-    marginBottom: 8,
-  },
-  menuRow: {
-    minHeight: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
-  menuText: { fontSize: 15, color: colors.text },
-  sheetText: { alignItems: "center", paddingVertical: 12 },
-  sheetTextLabel: { fontSize: 14, color: colors.subText },
 });

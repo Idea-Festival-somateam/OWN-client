@@ -36,10 +36,21 @@ export type NotificationPage = {
 };
 
 // 서버 주소가 없을 때 쓰는 예시 알림. 목업 모임 번호(1: 참가한 모임, 5: 내가 만든 모임)와
-// 목업 클럽 번호(1: 가입한 클럽, 5: 가입할 수 있는 클럽)를 가리킨다.
+// 목업 클럽 번호(1: 가입한 클럽, 2: 내가 클럽장인 클럽, 5: 가입할 수 있는 클럽)를 가리킨다.
 const minutesAgo = (m: number) =>
   new Date(Date.now() - m * 60 * 1000).toISOString();
 const mockList: AppNotification[] = [
+  {
+    notificationId: 8,
+    type: "CLUB_JOIN_REQUESTED",
+    title: "새 가입 신청",
+    body: "민턴초보 님이 북구 셔틀콕에 가입하고 싶어 해요.",
+    postId: null,
+    requestId: null,
+    clubId: 2,
+    read: false,
+    createdAt: minutesAgo(1),
+  },
   {
     notificationId: 7,
     type: "CLUB_JOIN_APPROVED",
@@ -161,7 +172,7 @@ const meetingHref = (
  * - 참가 확정·참가 취소·모집 마감은 작성자가 받으므로 내가 만든 모임 상세로 간다.
  * - 일정 변경·모집 취소는 참가자가 받으므로 참가한 모임 상세로 간다.
  * - 메시지 요청은 요청함이 있는 채팅 탭으로, 수락 알림은 열린 1:1 방으로 간다.
- * - 클럽 알림은 클럽 상세로 간다.
+ * - 가입 신청 알림은 클럽장·운영진이 받으므로 가입 신청 목록으로, 다른 클럽 알림은 클럽 상세로 간다.
  */
 export async function notificationHref(
   n: AppNotification,
@@ -186,9 +197,9 @@ export async function notificationHref(
       );
       return roomId ? `/chats/${roomId}` : "/chats";
     }
-    // 클럽 알림은 클럽 상세로 간다. 가입 신청 목록과 출석 화면이 생기면
-    // CLUB_JOIN_REQUESTED와 대리인 지정(postId가 있는 CLUB_ROLE_CHANGED)은 그쪽으로 보낸다.
     case "CLUB_JOIN_REQUESTED":
+      return n.clubId ? `/clubs/${n.clubId}/join-requests` : null;
+    // 출석 화면이 생기면 대리인 지정(postId가 있는 CLUB_ROLE_CHANGED)은 그쪽으로 보낸다.
     case "CLUB_JOIN_APPROVED":
     case "CLUB_JOIN_REJECTED":
     case "CLUB_KICKED":

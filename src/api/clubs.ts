@@ -3,11 +3,14 @@ import { mockClubs } from "@/api/mockClubs";
 import { Platform } from "react-native";
 import type { Photo } from "@/utils/pickPhoto";
 import type {
+  ClubApplicant,
   ClubDetail,
   ClubJoinResult,
   ClubListParams,
+  ClubMember,
   ClubSummary,
   CreateClubRequest,
+  KickedMember,
   UpdateClubRequest,
   MyClubItem,
 } from "@/types/club";
@@ -136,4 +139,100 @@ export async function uploadClubImage(photo: Photo) {
     },
   );
   return data.imageUrl;
+}
+
+// 아래는 클럽 관리. 권한은 서버가 요청마다 다시 확인한다.
+
+/** 멤버 목록. 클럽장, 운영진, 멤버 순 (클럽 멤버) */
+export async function getClubMembers(
+  clubId: number,
+  page = 0,
+  size = 50,
+): Promise<PageResponse<ClubMember>> {
+  if (USE_MOCK) return mockClubs.members(clubId, page, size);
+  const { data } = await api.get<PageResponse<ClubMember>>(
+    `/v1/clubs/${clubId}/members`,
+    { params: { page, size } },
+  );
+  return data;
+}
+
+/** 강퇴. 운영진은 일반 멤버만, 클럽장은 운영진도 내보낸다 */
+export async function kickClubMember(clubId: number, userId: number) {
+  if (USE_MOCK) return mockClubs.kick(clubId, userId);
+  await api.delete(`/v1/clubs/${clubId}/members/${userId}`);
+}
+
+/** 대기 중인 가입 신청. 먼저 신청한 순 (클럽장·운영진) */
+export async function getClubJoinRequests(
+  clubId: number,
+  page = 0,
+  size = 50,
+): Promise<PageResponse<ClubApplicant>> {
+  if (USE_MOCK) return mockClubs.joinRequests(clubId, page, size);
+  const { data } = await api.get<PageResponse<ClubApplicant>>(
+    `/v1/clubs/${clubId}/join-requests`,
+    { params: { page, size } },
+  );
+  return data;
+}
+
+/** 가입 승인. 정원이 차 있으면 CLUB_FULL이고 신청은 그대로 남는다 */
+export async function approveClubJoinRequest(
+  clubId: number,
+  requestId: number,
+): Promise<{ requestId: number; memberCount: number }> {
+  if (USE_MOCK) return mockClubs.approve(clubId, requestId);
+  const { data } = await api.post<{ requestId: number; memberCount: number }>(
+    `/v1/clubs/${clubId}/join-requests/${requestId}/approve`,
+  );
+  return data;
+}
+
+export async function rejectClubJoinRequest(clubId: number, requestId: number) {
+  if (USE_MOCK) return mockClubs.reject(clubId, requestId);
+  await api.post(`/v1/clubs/${clubId}/join-requests/${requestId}/reject`);
+}
+
+/** 강퇴 목록. 최근에 강퇴한 순 (클럽장·운영진) */
+export async function getKickedMembers(
+  clubId: number,
+  page = 0,
+  size = 50,
+): Promise<PageResponse<KickedMember>> {
+  if (USE_MOCK) return mockClubs.kickedMembers(clubId, page, size);
+  const { data } = await api.get<PageResponse<KickedMember>>(
+    `/v1/clubs/${clubId}/kicked-members`,
+    { params: { page, size } },
+  );
+  return data;
+}
+
+/** 강퇴 목록에서 풀기. 바로 멤버가 되지는 않는다 */
+export async function releaseKickedMember(clubId: number, userId: number) {
+  if (USE_MOCK) return mockClubs.release(clubId, userId);
+  await api.delete(`/v1/clubs/${clubId}/kicked-members/${userId}`);
+}
+
+/** 운영진 지정(staff true) 또는 해제 (클럽장) */
+export async function setClubStaff(
+  clubId: number,
+  userId: number,
+  staff: boolean,
+) {
+  if (USE_MOCK) return mockClubs.setStaff(clubId, userId, staff);
+  const path = `/v1/clubs/${clubId}/staff/${userId}`;
+  await (staff ? api.put(path) : api.delete(path));
+}
+
+/** 클럽장 넘기기. 나는 일반 멤버가 된다 (클럽장) */
+export async function transferClubLeader(clubId: number, userId: number) {
+  if (USE_MOCK) return mockClubs.transfer(clubId, userId);
+  await api.put(`/v1/clubs/${clubId}/leader`, { userId });
+}
+
+/** 해체. 끝나지 않은 모집글이나 출석·평가 기한이 남았으면 막힌다 (클럽장) */
+export async function disbandClub(clubId: number) {
+  if (USE_MOCK) return mockClubs.disband(clubId);
+  await api.delete(`/v1/clubs/${clubId}`);
 }

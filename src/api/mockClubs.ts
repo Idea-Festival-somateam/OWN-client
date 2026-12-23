@@ -1,11 +1,15 @@
 import { ApiError } from "@/api/client";
 import { useSession } from "@/stores/session";
 import type {
+  ClubApplicant,
   ClubDetail,
   ClubJoinResult,
   ClubListParams,
+  ClubMember,
+  ClubRole,
   ClubSummary,
   CreateClubRequest,
+  KickedMember,
   UpdateClubRequest,
   MyClubItem,
 } from "@/types/club";
@@ -207,6 +211,86 @@ export function findMockClub(clubId: number) {
   return club;
 }
 
+const MY_ID = 100;
+const NAMES =
+  "하이클리어 네트앞 드라이브 주말민턴 푸시장인 백핸드 스매시왕 새벽공기 오늘도5km 러닝메이트 천천히뛰기".split(
+    " ",
+  );
+const ROLES: ClubRole[] = ["LEADER", "STAFF", "MEMBER"];
+
+// 멤버 목록은 처음 볼 때 멤버 수에 맞춰 만든다. 그 뒤로 인원은 이 목록의 길이다.
+const memberLists = new Map<number, ClubMember[]>();
+function membersOf(club: ClubDetail) {
+  const found = memberLists.get(club.clubId);
+  if (found) return found;
+  const me = club.myRole === "MEMBER" || club.myRole === "STAFF";
+  const list: ClubMember[] = [
+    { ...club.leader, role: "LEADER", joinedAt: club.createdAt },
+  ];
+  for (let i = 0; list.length < club.memberCount - (me ? 1 : 0); i++)
+    list.push({
+      userId: club.clubId * 1000 + i,
+      nickname: NAMES[i] ?? `메이트${i + 1}`,
+      profileImageUrl: null,
+      role: i < 2 ? "STAFF" : "MEMBER",
+      joinedAt: new Date(
+        Date.parse(club.createdAt) + (i + 1) * 60 * 60 * 1000,
+      ).toISOString(),
+    });
+  if (me) list.push(myMember(club.myRole as ClubRole));
+  memberLists.set(club.clubId, list);
+  return list;
+}
+const myMember = (role: ClubRole): ClubMember => ({
+  ...leader(MY_ID, "나"),
+  role,
+  joinedAt: new Date().toISOString(),
+});
+
+const applicants = new Map<number, ClubApplicant[]>([
+  [
+    2,
+    ["민턴초보", "라켓왕", "스매시"].map((nickname, i) => ({
+      requestId: 71 + i,
+      user: leader(401 + i, nickname),
+      createdAt: daysFromNow(-2 + i),
+      expiresAt: daysFromNow(5 + i),
+    })),
+  ],
+]);
+const kickedLists = new Map<number, KickedMember[]>([
+  [2, [{ ...leader(410, "노쇼왕"), kickedAt: daysFromNow(-3) }]],
+]);
+
+function managedClub(clubId: number, leaderOnly = false) {
+  const club = findMockClub(clubId);
+  if (leaderOnly && club.myRole !== "LEADER")
+    throw new ApiError("NOT_CLUB_LEADER", "클럽장만 할 수 있어요.");
+  if (club.myRole !== "LEADER" && club.myRole !== "STAFF")
+    throw new ApiError("NOT_CLUB_STAFF", "클럽장과 운영진만 할 수 있어요.");
+  return club;
+}
+
+function targetMember(club: ClubDetail, userId: number) {
+  const target = membersOf(club).find((m) => m.userId === userId);
+  if (!target)
+    throw new ApiError("CLUB_MEMBER_NOT_FOUND", "클럽 멤버가 아니에요.");
+  if (target.role === "LEADER")
+    throw new ApiError("CANNOT_TARGET_LEADER", "클럽장에게는 할 수 없어요.");
+  return target;
+}
+
+function takeApplicant(clubId: number, requestId: number) {
+  const list = applicants.get(clubId) ?? [];
+  const index = list.findIndex((a) => a.requestId === requestId);
+  if (index < 0)
+    throw new ApiError(
+      "CLUB_JOIN_REQUEST_NOT_PENDING",
+      "이미 처리된 신청이에요.",
+    );
+  return list.splice(index, 1)[0];
+}
+
 function checkName(name: string, exceptId?: number) {
   const key = (value: string) => value.replaceAll(" ", "").toLowerCase();
   if (clubs.some((c) => c.clubId !== exceptId && key(c.name) === key(name))) {
@@ -326,14 +410,18 @@ export const mockClubs = {
     // 이미 멤버거나 신청 중이면 지금 상태를 그대로 준다. 다시 눌러도 안전하다.
     if (club.myRole !== "NONE" && club.myRole !== null) return result();
     // 신청한 뒤 '바로 가입'으로 바뀐 클럽이면 다시 눌렀을 때 바로 가입된다.
-    if (club.myJoinRequest?.status === "PENDING" && club.joinType === "APPROVAL")
+    if (
+      club.myJoinRequest?.status === "PENDING" &&
+      club.joinType === "APPROVAL"
+    )
       return result();
     if (kicked.has(clubId))
       throw new ApiError("CLUB_KICKED", "이 클럽에 가입할 수 없어요.");
     if (club.joinType === "INSTANT") {
       if (club.memberCount >= club.capacity)
         throw new ApiError("CLUB_FULL", "정원이 다 찼어요.");
-      club.memberCount += 1;
+      membersOf(club).push(myMember("MEMBER"));
+      club.memberCount = membersOf(club).length;
       club.myRole = "MEMBER";
       club.myJoinRequest = null;
     } else {
@@ -357,7 +445,11 @@ export const mockClubs = {
       );
     if (club.myRole === "NONE" || club.myRole === null)
       throw new ApiError("NOT_CLUB_MEMBER", "클럽 멤버가 아니에요.");
-    club.memberCount -= 1;
+    memberLists.set(
+      clubId,
+      membersOf(club).filter((m) => m.userId !== MY_ID),
+    );
+    club.memberCount = membersOf(club).length;
     club.myRole = "NONE";
   },
 
@@ -370,5 +462,102 @@ export const mockClubs = {
         "기다리는 가입 신청이 없어요.",
       );
     club.myJoinRequest = null;
+  },
+
+  async members(clubId: number, page?: number, size?: number) {
+    await delay();
+    const club = findMockClub(clubId);
+    if (club.myRole === "NONE" || club.myRole === null)
+      throw new ApiError("NOT_CLUB_MEMBER", "클럽 멤버만 볼 수 있어요.");
+    const list = [...membersOf(club)].sort(
+      (a, b) =>
+        ROLES.indexOf(a.role) - ROLES.indexOf(b.role) ||
+        Date.parse(a.joinedAt) - Date.parse(b.joinedAt),
+    );
+    return copy(paginate(list, page, size));
+  },
+
+  async kick(clubId: number, userId: number) {
+    await delay();
+    const club = managedClub(clubId);
+    const target = targetMember(club, userId);
+    if (target.role === "STAFF" && club.myRole !== "LEADER")
+      throw new ApiError(
+        "NOT_CLUB_LEADER",
+        "운영진은 클럽장만 내보낼 수 있어요.",
+      );
+    const list = membersOf(club);
+    list.splice(list.indexOf(target), 1);
+    club.memberCount = list.length;
+    const { role: _role, joinedAt: _joinedAt, ...user } = target;
+    kickedLists.set(clubId, [
+      { ...user, kickedAt: new Date().toISOString() },
+      ...(kickedLists.get(clubId) ?? []),
+    ]);
+  },
+
+  async joinRequests(clubId: number, page?: number, size?: number) {
+    await delay();
+    managedClub(clubId);
+    return copy(paginate(applicants.get(clubId) ?? [], page, size));
+  },
+
+  async approve(clubId: number, requestId: number) {
+    await delay();
+    const club = managedClub(clubId);
+    if (club.memberCount >= club.capacity)
+      throw new ApiError("CLUB_FULL", "정원이 다 찼어요.");
+    const { user } = takeApplicant(clubId, requestId);
+    membersOf(club).push({
+      ...user,
+      role: "MEMBER",
+      joinedAt: new Date().toISOString(),
+    });
+    club.memberCount = membersOf(club).length;
+    return { requestId, memberCount: club.memberCount };
+  },
+
+  async reject(clubId: number, requestId: number) {
+    await delay();
+    managedClub(clubId);
+    takeApplicant(clubId, requestId);
+  },
+
+  async kickedMembers(clubId: number, page?: number, size?: number) {
+    await delay();
+    managedClub(clubId);
+    return copy(paginate(kickedLists.get(clubId) ?? [], page, size));
+  },
+
+  async release(clubId: number, userId: number) {
+    await delay();
+    managedClub(clubId);
+    kickedLists.set(
+      clubId,
+      (kickedLists.get(clubId) ?? []).filter((m) => m.userId !== userId),
+    );
+  },
+
+  async setStaff(clubId: number, userId: number, staff: boolean) {
+    await delay();
+    targetMember(managedClub(clubId, true), userId).role = staff
+      ? "STAFF"
+      : "MEMBER";
+  },
+
+  async transfer(clubId: number, userId: number) {
+    await delay();
+    const club = managedClub(clubId, true);
+    const target = targetMember(club, userId);
+    for (const member of membersOf(club))
+      if (member.role === "LEADER") member.role = "MEMBER";
+    target.role = "LEADER";
+    club.leader = leader(target.userId, target.nickname);
+    club.myRole = "MEMBER";
+  },
+
+  async disband(clubId: number) {
+    await delay();
+    clubs.splice(clubs.indexOf(managedClub(clubId, true)), 1);
   },
 };
