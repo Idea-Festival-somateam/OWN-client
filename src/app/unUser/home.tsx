@@ -130,7 +130,7 @@ export default function Home() {
           <Text style={styles.mainTitle}>운동은 같이하면 더 즐거워요</Text>
 
           <Text style={styles.subtitle}>
-            오늘 내 주변에서 열리는 모임을 찾아봐요.
+            전국에서 모집 중인 모임을 찾아봐요.
           </Text>
         </Pressable>
 

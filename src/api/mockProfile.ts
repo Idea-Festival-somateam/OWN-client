@@ -7,7 +7,7 @@ const MATE: UserPublic = {
   nickname: "달리기좋아",
   profileImageUrl: null,
   bio: "퇴근 후에는 러닝, 주말엔 가끔 농구",
-  regions: ["SEO_GU"],
+  regions: ["12240"],
   sports: [
     { sport: "RUNNING", level: "BEGINNER" },
     { sport: "BASKETBALL", level: "ENTRY" },

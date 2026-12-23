@@ -1,6 +1,7 @@
 import { toApiError } from "@/api/client";
 import { getMyParticipations, getMyPosts } from "@/api/meetings";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
+import { useRegions } from "@/hooks/useRegions";
 import type { PageResponse, PostSummary, Region } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -25,7 +26,9 @@ interface Meeting {
   id: number;
   title: string;
   date: string;
-  location: string;
+  // 시·군·구 코드. 그릴 때 서버 지역 이름(예: 광주 북구)으로 바꾼다
+  region: Region;
+  place: string;
   sport: string;
   participants: string;
   status: MeetingStatus;
@@ -90,15 +93,6 @@ const SPORT_INFO: Record<
   },
 };
 
-// 지역 코드 변환
-const REGION_NAMES: Record<Region, string> = {
-  DONG_GU: "동구",
-  SEO_GU: "서구",
-  NAM_GU: "남구",
-  BUK_GU: "북구",
-  GWANGSAN_GU: "광산구",
-};
-
 // 날짜 변환
 function formatDate(value: string) {
   const date = new Date(value);
@@ -149,7 +143,8 @@ function toMeeting(
     id: post.postId,
     title: post.title,
     date: formatDate(post.startAt),
-    location: `광주 ${REGION_NAMES[post.region] ?? post.region} ${post.place}`,
+    region: post.region,
+    place: post.place,
     sport: post.sport === "OTHER" ? post.sportOther || "기타" : sportInfo.name,
     participants: `${post.confirmedCount}/${post.capacity}명`,
     status,
@@ -273,6 +268,7 @@ async function fetchMeetings(tab: MeetingStatus): Promise<Meeting[]> {
 
 export default function MyMeetingsScreen() {
   const router = useRouter();
+  const { labelOf } = useRegions();
 
   const [activeTab, setActiveTab] = useState<MeetingStatus>("참가한 모임");
 
@@ -335,7 +331,7 @@ export default function MyMeetingsScreen() {
         postId: String(meeting.id),
         title: meeting.title,
         date: meeting.date,
-        location: meeting.location,
+        location: `${labelOf(meeting.region)} ${meeting.place}`.trim(),
         sport: meeting.sport,
         participants: meeting.participants,
         status: meeting.status,
@@ -446,7 +442,8 @@ export default function MyMeetingsScreen() {
                 <Text style={styles.meetingDate}>{meeting.date}</Text>
 
                 <Text style={styles.meetingLocation}>
-                  {meeting.sport} · {meeting.location}
+                  {meeting.sport} ·{" "}
+                  {`${labelOf(meeting.region)} ${meeting.place}`.trim()}
                 </Text>
 
                 <Text style={styles.participantText}>

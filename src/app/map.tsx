@@ -24,7 +24,6 @@ import UserIcon from "../../image/Icon user.svg";
 
 import { ListStatus } from "@/components/ListStatus";
 import { usePosts } from "@/hooks/usePosts";
-import { useMyLocation } from "@/hooks/useMyLocation";
 import { useRegions } from "@/hooks/useRegions";
 import type { PostSummary } from "@/types/meeting";
 import {
@@ -58,8 +57,6 @@ export default function MapScreen() {
     null,
   );
   const { labelOf } = useRegions();
-  const myLocation = useMyLocation().data;
-  const myArea = myLocation?.status === "ok" ? myLocation.label : "현재 위치";
 
   const [page, setOffset] = useState(0);
   const meetings = usePosts({
@@ -111,7 +108,7 @@ export default function MapScreen() {
 
           <Pressable
             style={styles.googleButton}
-            onPress={() => handleGoogleMaps(myArea)}
+            onPress={() => handleGoogleMaps("내 주변 운동장")}
           >
             <Text style={styles.googleButtonText}>Google 지도 ↗</Text>
           </Pressable>
@@ -295,7 +292,7 @@ export default function MapScreen() {
                 style={styles.mapButton}
                 onPress={() =>
                   handleGoogleMaps(
-                    `광주 ${labelOf(selectedMeeting.region)} ${selectedMeeting.place}`,
+                    `${labelOf(selectedMeeting.region)} ${selectedMeeting.place}`,
                   )
                 }
               >
