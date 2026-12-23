@@ -7,12 +7,12 @@ import {
   Text,
   TextInput,
   Pressable,
-  FlatList,
   StyleSheet,
   ScrollView,
   StatusBar,
   Keyboard,
   TouchableWithoutFeedback,
+  Animated,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -64,6 +64,26 @@ export default function Explore() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  const [scrollY] = useState(() => new Animated.Value(0));
+
+  const titleHeight = scrollY.interpolate({
+    inputRange: [0, 68],
+    outputRange: [68, 0],
+    extrapolate: "clamp",
+  });
+
+  const titleOpacity = scrollY.interpolate({
+    inputRange: [0, 35],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+
+  const titleTranslateY = scrollY.interpolate({
+    inputRange: [0, 55],
+    outputRange: [0, -12],
+    extrapolate: "clamp",
+  });
+
   const params = useLocalSearchParams<{
     category?: string;
     date?: string;
@@ -85,12 +105,13 @@ export default function Explore() {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", () =>
-      setKeyboardVisible(true),
-    );
-    const hide = Keyboard.addListener("keyboardDidHide", () =>
-      setKeyboardVisible(false),
-    );
+    const show = Keyboard.addListener("keyboardDidShow", () => {
+      setKeyboardVisible(true);
+    });
+
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      setKeyboardVisible(false);
+    });
 
     return () => {
       show.remove();
@@ -117,6 +138,12 @@ export default function Explore() {
     sort: SORTS[selectedSort as keyof typeof SORTS] ?? "LATEST",
     ...dateRange(selectedDate, now),
   });
+
+  // 목록이 사라지면 스크롤 위치도 초기화되므로, 접힌 제목을 다시 펼친다.
+  const hasPosts = meetings.posts.length > 0;
+  useEffect(() => {
+    if (!hasPosts) scrollY.setValue(0);
+  }, [hasPosts, scrollY]);
 
   const openConditions = () => {
     Keyboard.dismiss();
@@ -157,10 +184,20 @@ export default function Explore() {
         <StatusBar barStyle="dark-content" />
 
         <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-          <Text style={styles.title}>모임 찾아보기</Text>
-          <Text style={styles.subtitle}>
-            운동 종류와 일정으로 딱 맞는 모임을 찾아요.
-          </Text>
+          <Animated.View
+            style={{
+              height: titleHeight,
+              opacity: titleOpacity,
+              transform: [{ translateY: titleTranslateY }],
+              overflow: "hidden",
+            }}
+          >
+            <Text style={styles.title}>모임 찾아보기</Text>
+
+            <Text style={styles.subtitle}>
+              운동 종류와 일정으로 딱 맞는 모임을 찾아요.
+            </Text>
+          </Animated.View>
 
           <View style={styles.searchBox}>
             <SearchIcon width={19} height={19} />
@@ -218,7 +255,6 @@ export default function Explore() {
               <Text style={styles.locationText}>
                 광주 {selectedRegion ? labelOf(selectedRegion) : "전체"}
               </Text>
-              <Text style={styles.locationArrow}>▾</Text>
             </Pressable>
 
             <Pressable style={styles.conditionButton} onPress={openConditions}>
@@ -233,11 +269,22 @@ export default function Explore() {
         </View>
 
         {meetings.posts.length > 0 ? (
-          <FlatList
+          <Animated.FlatList
             style={styles.scrollArea}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            onScroll={Animated.event(
+              [
+                {
+                  nativeEvent: {
+                    contentOffset: { y: scrollY },
+                  },
+                },
+              ],
+              { useNativeDriver: false },
+            )}
+            scrollEventThrottle={16}
             data={meetings.posts}
             keyExtractor={(meeting) => String(meeting.postId)}
             onEndReached={() => {
@@ -264,7 +311,9 @@ export default function Explore() {
                     <Text style={styles.meetingMetaText}>
                       {sportLabel(meeting.sport, meeting.sportOther)}
                     </Text>
+
                     <Text style={styles.metaDot}>·</Text>
+
                     <Text style={styles.meetingMetaText}>
                       {membersLabel(meeting)}
                     </Text>
@@ -281,9 +330,13 @@ export default function Explore() {
               </Pressable>
             )}
             ListFooterComponent={
-              <Text style={styles.guideText}>
-                좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
-              </Text>
+              <>
+                <Text style={styles.guideText}>
+                  좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
+                </Text>
+
+                <View style={{ height: 100 }} />
+              </>
             }
           />
         ) : meetings.isPending || meetings.isError ? (
@@ -328,6 +381,7 @@ export default function Explore() {
                   onPress={() => navigate(item.route)}
                 >
                   <IconComponent width={23} height={23} />
+
                   {index === 1 && <View style={styles.activeDot} />}
                 </Pressable>
               );
@@ -420,10 +474,6 @@ const styles = StyleSheet.create({
   },
   locationText: {
     fontSize: 13,
-    color: COLORS.text,
-  },
-  locationArrow: {
-    fontSize: 12,
     color: COLORS.text,
   },
   conditionButton: {
