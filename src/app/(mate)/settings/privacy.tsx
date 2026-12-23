@@ -12,11 +12,10 @@ import {
   settingsColors,
 } from "@/components/SettingsLayout";
 import { colors } from "@/constants/theme";
-import { showAlert } from "@/utils/dialog";
 
-// 닉네임·한 줄 소개·관심 운동은 서버에서 항상 공개된다.
-// 활동 지역·성별·나이대는 이 화면에서 공개 여부를 정한다.
-const ALWAYS_PUBLIC = ["닉네임", "한 줄 소개", "관심 운동"];
+// 닉네임은 항상 공개라서 목록에 보여주지 않는다.
+// TODO: 한 줄 소개·관심 운동은 서버(PATCH /v1/me/visibility)에 아직 값이 없어 저장되지 않는다.
+//       서버에 추가되면 bioPublic·sportsPublic을 me.data에서 읽고 save.mutate에 함께 보낸다.
 
 type Option = { label: string; value: boolean };
 
@@ -32,6 +31,8 @@ const PUBLIC_OPTIONS: Option[] = [
 export default function PrivacySettingsScreen() {
   const cache = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: getMyProfile });
+  const [bioPublic, setBioPublic] = useState(true);
+  const [sportsPublic, setSportsPublic] = useState(true);
   const [regionChange, setRegionChange] = useState<boolean>();
   const [genderChange, setGenderChange] = useState<boolean>();
   const [ageChange, setAgeChange] = useState<boolean>();
@@ -78,20 +79,18 @@ export default function PrivacySettingsScreen() {
         <>
           <View>
             <Text style={styles.heading}>프로필 공개</Text>
-            {ALWAYS_PUBLIC.map((title) => (
-              <Pressable
-                key={title}
-                accessibilityRole="button"
-                accessibilityLabel={`${title} 공개`}
-                style={[styles.item, styles.row]}
-                onPress={() =>
-                  showAlert(title, "운동 메이트에게 항상 공개되는 정보예요.")
-                }
-              >
-                <Text style={styles.label}>{title}</Text>
-                <Text style={styles.value}>공개 ▾</Text>
-              </Pressable>
-            ))}
+            <VisibilityRow
+              label="한 줄 소개"
+              value={bioPublic}
+              options={PUBLIC_OPTIONS}
+              onChange={setBioPublic}
+            />
+            <VisibilityRow
+              label="관심 운동"
+              value={sportsPublic}
+              options={PUBLIC_OPTIONS}
+              onChange={setSportsPublic}
+            />
             <VisibilityRow
               label="활동 지역"
               value={regionPublic}
