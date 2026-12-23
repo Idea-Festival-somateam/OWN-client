@@ -6,6 +6,7 @@ import {
   updateMeetingSchedule,
 } from "@/api/meetings";
 
+import { useRegions } from "@/hooks/useRegions";
 import type { PostDetail, Region } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -30,17 +31,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 type PickerType = "date" | "start" | "end" | null;
 
-const REGION_OPTIONS: {
-  code: Region;
-  name: string;
-}[] = [
-  { code: "DONG_GU", name: "동구" },
-  { code: "SEO_GU", name: "서구" },
-  { code: "NAM_GU", name: "남구" },
-  { code: "BUK_GU", name: "북구" },
-  { code: "GWANGSAN_GU", name: "광산구" },
-];
-
 export default function MeetingEditScreen() {
   const cache = useQueryClient();
   const router = useRouter();
@@ -61,7 +51,7 @@ export default function MeetingEditScreen() {
   const [description, setDescription] = useState("");
   const [capacity, setCapacity] = useState("4");
 
-  const [region, setRegion] = useState<Region>("DONG_GU");
+  const [region, setRegion] = useState<Region>("");
   const [place, setPlace] = useState("");
 
   const [startDate, setStartDate] = useState<Date | null>(null);
@@ -70,6 +60,10 @@ export default function MeetingEditScreen() {
 
   const [picker, setPicker] = useState<PickerType>(null);
   const [regionModalVisible, setRegionModalVisible] = useState(false);
+  const { regions, labelOf } = useRegions();
+  const regionOptions = regions.filter((item) =>
+    item.code.startsWith(region.slice(0, 2)),
+  );
 
   // 기존 모임 정보 불러오기
   useEffect(() => {
@@ -453,10 +447,7 @@ export default function MeetingEditScreen() {
             style={styles.selectButton}
             onPress={() => setRegionModalVisible(true)}
           >
-            <Text style={styles.selectText}>
-              {REGION_OPTIONS.find((item) => item.code === region)?.name ??
-                region}
-            </Text>
+            <Text style={styles.selectText}>{labelOf(region) || region}</Text>
 
             <Ionicons name="chevron-down" size={18} color="#777777" />
           </Pressable>
@@ -568,22 +559,25 @@ export default function MeetingEditScreen() {
 
             <Text style={styles.sheetTitle}>활동 지역 선택</Text>
 
-            {REGION_OPTIONS.map((item) => (
-              <Pressable
-                key={item.code}
-                style={styles.regionItem}
-                onPress={() => {
-                  setRegion(item.code);
-                  setRegionModalVisible(false);
-                }}
-              >
-                <Text style={styles.regionText}>{item.name}</Text>
+            {/* 서버 지역 목록 중 지금 지역과 같은 시·도(코드 앞 2자리)의 시·군·구 */}
+            <ScrollView style={styles.regionScroll}>
+              {regionOptions.map((item) => (
+                <Pressable
+                  key={item.code}
+                  style={styles.regionItem}
+                  onPress={() => {
+                    setRegion(item.code);
+                    setRegionModalVisible(false);
+                  }}
+                >
+                  <Text style={styles.regionText}>{item.label}</Text>
 
-                {region === item.code && (
-                  <Ionicons name="checkmark" size={20} color="#111111" />
-                )}
-              </Pressable>
-            ))}
+                  {region === item.code && (
+                    <Ionicons name="checkmark" size={20} color="#111111" />
+                  )}
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -756,6 +750,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#141619",
     marginBottom: 18,
+  },
+
+  regionScroll: {
+    maxHeight: 360,
   },
 
   regionItem: {
