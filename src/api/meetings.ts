@@ -176,9 +176,7 @@ export async function deleteMeeting(postId: number): Promise<void> {
 export const joinMeeting = async (
   postId: number,
 ): Promise<JoinPostResponse> => {
-  if (USE_MOCK) {
-    throw new Error("참가 신청 Mock API는 아직 구현되지 않았습니다.");
-  }
+  if (USE_MOCK) return mockMeetings.joinMeeting(postId);
 
   const response = await meetingApi.post<JoinPostResponse>(
     `/v1/posts/${postId}/participations`,
