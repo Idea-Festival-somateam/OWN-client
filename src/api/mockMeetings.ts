@@ -490,6 +490,21 @@ export const mockMeetings = {
     return copy(paginate(items, params?.page, params?.size));
   },
 
+  // 그 사람이 주최한 모임 조회 (모집 취소된 글은 뺀다)
+  async getHostedPosts(
+    userId: number,
+    params: Pick<PostListParams, "page" | "size"> = {},
+  ): Promise<PageResponse<PostSummary>> {
+    await delay();
+
+    const items = posts
+      .filter((post) => post.author.userId === userId)
+      .filter((post) => post.status !== "CANCELLED")
+      .map(toSummary);
+
+    return copy(paginate(items, params.page, params.size));
+  },
+
   // 내가 참가한 모임 조회
   async getMyParticipations(
     params?: MyParticipationsParams,

@@ -301,7 +301,11 @@ export default function MeetingDetail() {
         <View style={styles.divider} />
 
         {/* 작성자 */}
-        <Pressable style={styles.hostRow}>
+        <Pressable
+          style={styles.hostRow}
+          disabled={authorId == null}
+          onPress={() => router.push(`/users/${authorId}`)}
+        >
           <View style={styles.hostAvatar}>
             <Text style={styles.hostAvatarText}>{meeting.host.charAt(0)}</Text>
           </View>

@@ -326,7 +326,7 @@ export default function Home() {
             disabled={!followingPost && !following.error}
             onPress={() =>
               followingPost
-                ? handleMeetingPress(followingPost.postId)
+                ? router.push(`/users/${followingPost.author.userId}`)
                 : following.refetch()
             }
           >

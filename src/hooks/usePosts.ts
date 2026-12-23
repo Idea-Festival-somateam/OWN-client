@@ -6,7 +6,7 @@ import {
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef } from "react";
 
-import { getFollowingPosts, getPosts } from "@/api/meetings";
+import { getFollowingPosts, getHostedPosts, getPosts } from "@/api/meetings";
 import { useSession } from "@/stores/session";
 import type { PostListParams } from "@/types/meeting";
 
@@ -54,4 +54,20 @@ export function useFollowingPosts(size: number) {
   useRefetchOnFocus(query.refetch);
 
   return { ...query, posts: query.data?.content ?? [] };
+}
+
+/** 그 사람이 주최한 모임. 끝까지 내리면 fetchNextPage로 다음 쪽을 이어 받는다 */
+export function useHostedPosts(userId: number) {
+  const query = useInfiniteQuery({
+    queryKey: ["posts", "hosted", userId],
+    queryFn: ({ pageParam }) => getHostedPosts(userId, { page: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    enabled: Number.isInteger(userId),
+  });
+
+  const all = query.data?.pages.flatMap((page) => page.content) ?? [];
+  const posts = [...new Map(all.map((post) => [post.postId, post])).values()];
+
+  return { ...query, posts };
 }
