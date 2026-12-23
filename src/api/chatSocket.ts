@@ -1,6 +1,6 @@
 import { io, type Socket } from "socket.io-client";
 
-import { ApiError, CHAT_URL, reissueToken } from "@/api/client";
+import { ApiError, CHAT_URL, reissueToken, toApiError } from "@/api/client";
 import { useSession } from "@/stores/session";
 
 // 채팅 서버(Nest)의 Socket.IO. 네임스페이스는 /chat, 연결할 때 auth: { token }.
@@ -20,6 +20,20 @@ const ERROR_TEXT: Record<string, string> = {
   UNAUTHORIZED: "다시 로그인해 주세요.",
   TOKEN_EXPIRED: "다시 로그인해 주세요.",
 };
+
+// 연결이나 일시적인 서버 문제라 다시 하면 될 수 있는 오류. 나머지는 서버가 거절한 것이라(참가자가 아님, 닫힌 방, 차단 등)
+// 다시 해도 결과가 같다.
+const RETRYABLE = new Set([
+  "NETWORK",
+  "CHAT_CONNECT",
+  "CHAT_TIMEOUT",
+  "SERVER",
+  "INTERNAL_ERROR",
+]);
+
+export function isRetryableChatError(error: unknown) {
+  return RETRYABLE.has(toApiError(error).code);
+}
 
 let socket: Socket | null = null;
 let authRetries = 0;

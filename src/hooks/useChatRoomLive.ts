@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { toMessage } from "@/api/chat";
 import {
+  isRetryableChatError,
   joinRoom,
   leaveRoom,
   onChat,
@@ -18,7 +19,7 @@ import type { ChatMessage } from "@/types/chat";
 /**
  * 채팅방 화면에서 실시간으로 받은 이벤트를 메시지 목록에 반영하고,
  * 방 멤버별 '마지막으로 읽은 메시지'를 돌려준다. (가짜 서버에서는 아무 일도 하지 않는다.)
- * 방에 들어가지 못했거나 연결이 끊기면 connectionLost가 true가 되고,
+ * 연결 문제로 방에 들어가지 못했거나 연결이 끊기면 connectionLost가 true가 되고,
  * reconnect로 같은 방에 다시 들어갈 수 있다.
  */
 export function useChatRoomLive(roomId: number, enabled: boolean) {
@@ -40,8 +41,9 @@ export function useChatRoomLive(roomId: number, enabled: boolean) {
           setMembers(r.members);
           setConnectionLost(false);
         })
-        .catch(() => {
-          if (active) setConnectionLost(true);
+        .catch((error) => {
+          // 서버가 입장을 거절했으면 다시 들어가도 같으므로 재시도 안내를 띄우지 않는다. 이유는 방 정보 조회가 알려준다.
+          if (active) setConnectionLost(isRetryableChatError(error));
         })
         .finally(() => {
           if (active) setReconnecting(false);

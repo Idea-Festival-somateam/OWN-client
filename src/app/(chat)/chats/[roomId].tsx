@@ -21,7 +21,7 @@ import {
   markRead,
   sendMessage,
 } from "@/api/chat";
-import { newClientMessageId } from "@/api/chatSocket";
+import { isRetryableChatError, newClientMessageId } from "@/api/chatSocket";
 import { isNetworkError, toApiError, USE_CHAT_MOCK } from "@/api/client";
 import { getMyProfile } from "@/api/profile";
 import { RetryBar } from "@/components/RetryBar";
@@ -30,9 +30,6 @@ import { useChatRoomLive } from "@/hooks/useChatRoomLive";
 import { useSession } from "@/stores/session";
 import type { ChatMessage, SendBlocked } from "@/types/chat";
 import { formatDate, formatTime } from "@/utils/chatTime";
-
-// 연결이나 응답 문제로 못 보낸 경우만 다시 보내기를 권한다. 서버가 거절한 경우(차단·끝난 모임 등)는 문구만 보여준다.
-const RETRYABLE = new Set(["NETWORK", "CHAT_CONNECT", "CHAT_TIMEOUT", "SERVER"]);
 
 type FailedSend = { content: string; clientMessageId: string };
 
@@ -121,12 +118,12 @@ export default function ChatRoomScreen() {
       setText((current) => (current.trim() === message.content ? "" : current));
       await refresh();
     } catch (e) {
-      const apiError = toApiError(e);
-      if (RETRYABLE.has(apiError.code)) {
+      // 연결이나 응답 문제로 못 보낸 경우만 다시 보내기를 권한다. 서버가 거절한 경우(차단·끝난 모임 등)는 문구만 보여준다.
+      if (isRetryableChatError(e)) {
         setFailed(message);
       } else {
         setFailed(null);
-        setError(apiError.message);
+        setError(toApiError(e).message);
       }
     } finally {
       sendingRef.current = false;
