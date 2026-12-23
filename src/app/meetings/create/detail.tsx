@@ -1,9 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import * as ImagePicker from "expo-image-picker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
-  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -14,10 +12,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// 운동 수준 목록
-const LEVELS = ["누구나", "초급", "중급"] as const;
+import { LEVELS as LEVEL_OPTIONS } from "@/constants/options";
+import { useMeetingPhoto } from "@/stores/meetingPhoto";
+import { pickPhoto } from "@/utils/pickPhoto";
 
-type Level = (typeof LEVELS)[number];
+// 운동 수준 목록
+const LEVELS = ["누구나", ...LEVEL_OPTIONS.map((level) => level.label)];
 
 export default function DetailInfoScreen() {
   const router = useRouter();
@@ -25,8 +25,11 @@ export default function DetailInfoScreen() {
   // 기본 정보 화면에서 전달받은 데이터
   const basicInfo = useLocalSearchParams<{
     sport: string;
+    sportName: string;
+    sportOther: string;
     title: string;
     region: string;
+    regionName: string;
     date: string;
     startTime: string;
     endTime: string;
@@ -36,14 +39,13 @@ export default function DetailInfoScreen() {
   const [capacity, setCapacity] = useState("");
 
   // 운동 수준
-  const [level, setLevel] = useState<Level>("누구나");
+  const [level, setLevel] = useState("누구나");
 
   // 상세 설명
   const [description, setDescription] = useState("");
 
   // 선택한 사진
-  const [mime, setMime] = useState("");
-  const [photo, setPhoto] = useState<string | null>(null);
+  const { photo, setPhoto } = useMeetingPhoto();
 
   // 모집 인원 숫자만 입력
   const handleCapacityChange = (value: string) => {
@@ -52,35 +54,8 @@ export default function DetailInfoScreen() {
 
   // 사진 선택
   const handlePickImage = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: false,
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets.length > 0) {
-        const asset = result.assets[0];
-        const type =
-          asset.mimeType ||
-          (/\.png$/i.test(asset.uri)
-            ? "image/png"
-            : /\.jpe?g$/i.test(asset.uri)
-              ? "image/jpeg"
-              : "");
-        if (
-          !["image/jpeg", "image/png"].includes(type) ||
-          (asset.fileSize ?? 0) > 5 * 1024 * 1024
-        ) {
-          Alert.alert("5MB 이하의 JPG 또는 PNG 사진을 선택해 주세요.");
-          return;
-        }
-        setMime(type);
-        setPhoto(asset.uri);
-      }
-    } catch {
-      Alert.alert("사진을 불러오지 못했어요", "잠시 후 다시 시도해 주세요.");
-    }
+    const picked = await pickPhoto();
+    if (picked) setPhoto(picked);
   };
 
   // 사진 삭제
@@ -88,13 +63,9 @@ export default function DetailInfoScreen() {
     setPhoto(null);
   };
 
-  // 모집 인원 유효성 검사
-  const isValid =
-    capacity.trim() !== "" &&
-    Number.isSafeInteger(Number(capacity)) &&
-    Number(capacity) >= 2 &&
-    Number(capacity) <= 50 &&
-    !!description.trim();
+  // 모집 인원은 만든 사람을 포함해 2~50명이고, 설명은 서버가 꼭 받는다
+  const isCapacityValid = Number(capacity) >= 2 && Number(capacity) <= 50;
+  const isValid = isCapacityValid && description.trim().length > 0;
 
   // 다음 버튼
   const handleNext = () => {
@@ -107,8 +78,6 @@ export default function DetailInfoScreen() {
         capacity: String(capacity),
         level: level,
         description: description.trim(),
-        mime,
-        photo: photo ?? "",
       },
     });
   };
@@ -152,11 +121,18 @@ export default function DetailInfoScreen() {
               value={capacity}
               onChangeText={handleCapacityChange}
               keyboardType="number-pad"
+              maxLength={2}
               accessibilityLabel="모집 인원"
             />
 
             {capacity.length > 0 && <Text style={styles.capacityUnit}>명</Text>}
           </View>
+
+          {capacity.length > 0 && !isCapacityValid && (
+            <Text style={styles.capacityHint}>
+              나를 포함해 2~50명으로 입력해 주세요.
+            </Text>
+          )}
         </View>
 
         {/* 운동 수준 */}
@@ -193,15 +169,15 @@ export default function DetailInfoScreen() {
 
         {/* 상세 설명 */}
         <View style={styles.descriptionSection}>
-          <Text style={styles.label}>상세 설명 (필수)</Text>
+          <Text style={styles.label}>상세 설명</Text>
 
           <TextInput
             style={styles.descriptionInput}
             placeholder={"함께할 모임에 대해 자유롭게 작성해 주세요."}
             placeholderTextColor="#777777"
-            maxLength={1000}
             value={description}
             onChangeText={setDescription}
+            maxLength={1000}
             multiline
             textAlignVertical="top"
             accessibilityLabel="상세 설명"
@@ -220,7 +196,10 @@ export default function DetailInfoScreen() {
                   accessibilityLabel="사진 변경"
                   accessibilityRole="button"
                 >
-                  <Image source={{ uri: photo }} style={styles.previewImage} />
+                  <Image
+                    source={{ uri: photo.uri }}
+                    style={styles.previewImage}
+                  />
                 </Pressable>
 
                 <Pressable
@@ -341,12 +320,19 @@ const styles = StyleSheet.create({
     color: "#141619",
   },
 
+  capacityHint: {
+    fontSize: 12,
+    color: "#E5484D",
+    marginTop: 8,
+  },
+
   levelSection: {
     marginBottom: 44,
   },
 
   levelRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 12,
     marginTop: 8,
   },

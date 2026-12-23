@@ -1,5 +1,5 @@
-import { usePosts } from "@/api/usePosts";
 import { useSession } from "@/stores/session";
+import { useSports } from "@/api/usePosts";
 import React, { useState } from "react";
 import { useRouter } from "expo-router";
 
@@ -22,16 +22,51 @@ import MapIcon from "../../image/Icon map.svg";
 import ChatIcon from "../../image/Icon chat.svg";
 import UserIcon from "../../image/Icon user.svg";
 
+import { ListStatus } from "@/components/ListStatus";
+import { usePosts } from "@/hooks/usePosts";
+import { useRegions } from "@/hooks/useRegions";
+import type { PostSummary } from "@/types/meeting";
+import {
+  formatStart,
+  membersLabel,
+  sportCodeOf,
+  sportLabel,
+} from "@/utils/post";
+
+// 서버는 좌표를 주지 않는다. 그림 지도 위의 정해진 자리에 모임을 차례로 놓는다.
+const PINS = [
+  { top: 25, left: 65, color: "#F18B68" },
+  { top: 16, left: 12, color: "#80A9E8" },
+  { top: 55, left: 70, color: "#80CDBA" },
+  { top: 62, left: 14, color: "#B6A0E5" },
+];
+
+const fallbackSports = ["전체", "러닝", "농구", "배드민턴"];
+
 export default function MapScreen() {
+  const options = useSports().data;
+  const categories = options?.length
+    ? ["전체", ...options.map((item) => item.name)]
+    : fallbackSports;
   const loggedIn = useSession((s) => s.isLoggedIn);
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
   const [selectedCategory, setSelectedCategory] = useState("전체");
-  const { feed, filteredMeetings, categories } = usePosts("", selectedCategory);
-  const [selectedMeeting, setSelectedMeeting] = useState<
-    (typeof filteredMeetings)[number] | null
-  >(null);
+  const [selectedMeeting, setSelectedMeeting] = useState<PostSummary | null>(
+    null,
+  );
+  const { labelOf } = useRegions();
+
+  const [page, setOffset] = useState(0);
+  const meetings = usePosts({
+    sport:
+      options?.find((item) => item.name === selectedCategory)?.code ??
+      sportCodeOf(selectedCategory),
+    size: PINS.length,
+  });
+
+  const offset = meetings.posts.length > page ? page : 0;
   const handleGoogleMaps = async (address: string) => {
     const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
       address,
@@ -44,15 +79,12 @@ export default function MapScreen() {
     }
   };
 
-  const handleDetail = (id: string) => {
-    router.push(`${loggedIn ? "" : "/unUser"}/meetings/${id}` as any);
+  const handleDetail = (postId: number) => {
+    router.push(`${loggedIn ? "" : "/unUser"}/meetings/${postId}` as const);
   };
 
   const navigate = (page: string) => {
-    if (!loggedIn && page === "home") {
-      router.replace("/unUser/home");
-      return;
-    }
+    if (!loggedIn && page === "home") return router.replace("/unUser/home");
     if (page === "home") {
       router.replace("/home" as any);
     } else {
@@ -68,15 +100,15 @@ export default function MapScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
         <View style={styles.titleRow}>
           <View>
-            <Text style={styles.title}>운동 모임 장소</Text>
+            <Text style={styles.title}>주변 운동 모임</Text>
             <Text style={styles.subtitle}>
-              모임을 선택하면 지도에서 장소를 검색할 수 있어요.
+              지도에서 내 근처 운동 메이트를 찾아봐요.
             </Text>
           </View>
 
           <Pressable
             style={styles.googleButton}
-            onPress={() => handleGoogleMaps("광주광역시")}
+            onPress={() => handleGoogleMaps("광주광역시 서구 치평동")}
           >
             <Text style={styles.googleButtonText}>Google 지도 ↗</Text>
           </Pressable>
@@ -97,6 +129,7 @@ export default function MapScreen() {
               ]}
               onPress={() => {
                 setSelectedCategory(category);
+                setOffset(0);
                 setSelectedMeeting(null);
               }}
             >
@@ -132,43 +165,101 @@ export default function MapScreen() {
           <View style={[styles.building, styles.building3]} />
           <View style={[styles.building, styles.building4]} />
           <View style={[styles.building, styles.building5]} />
+
+          <Text style={styles.areaText}>치평동</Text>
+          <Text style={[styles.areaText, styles.areaText2]}>상무지구</Text>
         </View>
-        <ScrollView
-          style={{ margin: 16, marginBottom: selectedMeeting ? 245 : 95 }}
-        >
-          {filteredMeetings.map((m) => (
+
+        {/* 주변 모임 표시 */}
+        <View style={styles.nearbyLabel}>
+          <View style={styles.blueDot} />
+          <Text style={styles.nearbyText}>내 주변 모임</Text>
+        </View>
+
+        {/* 내 위치 */}
+        <View style={styles.myLocation}>
+          <View style={styles.myLocationDot} />
+          <Text style={styles.myLocationText}>내 위치</Text>
+        </View>
+
+        {/* 모임 핀 */}
+        {meetings.posts
+          .slice(offset, offset + PINS.length)
+          .map((meeting, index) => (
             <Pressable
-              style={{
-                backgroundColor: "white",
-                borderRadius: 16,
-                padding: 16,
-                marginBottom: 10,
-              }}
-              key={m.id}
-              onPress={() => setSelectedMeeting(m)}
+              key={meeting.postId}
+              style={[
+                styles.pin,
+                {
+                  top: `${PINS[index].top}%`,
+                  left: `${PINS[index].left}%`,
+                },
+              ]}
+              onPress={() => setSelectedMeeting(meeting)}
             >
-              <Text style={{ fontWeight: "700" }}>{m.title}</Text>
-              <Text>
-                {m.location} · {m.date}
-              </Text>
+              <View
+                style={[
+                  styles.pinHead,
+                  { backgroundColor: PINS[index].color },
+                  selectedMeeting?.postId === meeting.postId &&
+                    styles.selectedPin,
+                ]}
+              >
+                <View style={styles.pinInner} />
+              </View>
+
+              <View style={styles.pinLabel}>
+                <Text style={styles.pinLabelText}>
+                  {sportLabel(meeting.sport, meeting.sportOther)}
+                </Text>
+              </View>
             </Pressable>
           ))}
-          {feed.isFetching && <Text>불러오는 중이에요.</Text>}
-          {feed.isError && (
-            <Text onPress={() => feed.refetch()}>조회 실패 · 다시 시도</Text>
-          )}
-          {feed.isSuccess && !filteredMeetings.length && (
-            <Text>모임이 없어요.</Text>
-          )}
-          {feed.hasNextPage && (
-            <Text
-              disabled={feed.isFetching}
-              onPress={() => feed.fetchNextPage()}
-            >
-              더 보기
-            </Text>
-          )}
-        </ScrollView>
+
+        {/* 안내 문구 */}
+        {!selectedMeeting && (
+          <View style={styles.guide}>
+            {meetings.posts.length > 0 ? (
+              <>
+                <Text style={styles.guideText}>
+                  핀을 눌러 장소를 확인하세요. 핀 위치는 실제와 달라요.
+                </Text>
+                {offset > 0 && (
+                  <Text onPress={() => setOffset(offset - PINS.length)}>
+                    이전 모임
+                  </Text>
+                )}
+                {(meetings.hasNextPage ||
+                  meetings.posts.length > offset + PINS.length) && (
+                  <Text
+                    disabled={meetings.isFetching}
+                    onPress={async () => {
+                      const next = offset + PINS.length;
+                      if (
+                        meetings.posts.length > next ||
+                        ((await meetings.fetchNextPage()).data?.pages.flatMap(
+                          (p) => p.content,
+                        ).length ?? 0) > next
+                      )
+                        setOffset(next);
+                    }}
+                  >
+                    다음 모임
+                  </Text>
+                )}
+              </>
+            ) : (
+              <ListStatus
+                loading={meetings.isPending}
+                error={meetings.error}
+                emptyText="모집 중인 모임이 없어요."
+                onRetry={meetings.refetch}
+              />
+            )}
+          </View>
+        )}
+
+        {/* 선택한 모임 카드 */}
         {selectedMeeting && (
           <View style={styles.selectedCard}>
             <View style={styles.cardHeader}>
@@ -182,17 +273,17 @@ export default function MapScreen() {
             <Text style={styles.cardTitle}>{selectedMeeting.title}</Text>
 
             <Text style={styles.cardInfo}>
-              {selectedMeeting.time} · {selectedMeeting.location}
+              {formatStart(selectedMeeting.startAt)} · {selectedMeeting.place}
             </Text>
 
             <Text style={styles.cardMembers}>
-              참여 인원 {selectedMeeting.members}
+              참여 인원 {membersLabel(selectedMeeting)}
             </Text>
 
             <View style={styles.cardButtons}>
               <Pressable
                 style={styles.detailButton}
-                onPress={() => handleDetail(selectedMeeting.id)}
+                onPress={() => handleDetail(selectedMeeting.postId)}
               >
                 <Text style={styles.detailButtonText}>자세히 보기</Text>
               </Pressable>
@@ -200,7 +291,9 @@ export default function MapScreen() {
               <Pressable
                 style={styles.mapButton}
                 onPress={() =>
-                  handleGoogleMaps("광주광역시 " + selectedMeeting.location)
+                  handleGoogleMaps(
+                    `광주 ${labelOf(selectedMeeting.region)} ${selectedMeeting.place}`,
+                  )
                 }
               >
                 <Text style={styles.mapButtonText}>Google 지도에서 보기</Text>

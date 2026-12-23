@@ -16,11 +16,10 @@ export default function RootLayout() {
   const restore = useSession((s) => s.restore);
   const isLoggedIn = useSession((s) => s.isLoggedIn);
 
-  // 로그아웃하면 이전 사용자의 캐시 초기화
+  // 로그아웃하면 이전 사용자의 캐시를 지운다.
+  // removeQueries로 지우면 보고 있는 화면이 다시 불러오지 않아 계속 로딩으로 남는다.
   useEffect(() => {
-    if (!isLoggedIn) {
-      queryClient.removeQueries();
-    }
+    if (!isLoggedIn) void queryClient.resetQueries();
   }, [isLoggedIn]);
 
   // 로그인 상태 복원
@@ -28,11 +27,9 @@ export default function RootLayout() {
     restore();
   }, [restore]);
 
-  // 세션 확인이 끝나면 스플래시 화면 종료
+  // 세션 확인이 끝나면 시작 화면을 표시한다.
   useEffect(() => {
-    if (ready) {
-      SplashScreen.hideAsync();
-    }
+    if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
   if (!ready) return null;
@@ -40,7 +37,6 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <StatusBar style="dark" />
-
       <Stack
         screenOptions={{
           headerShown: false,

@@ -1,8 +1,9 @@
+import { useMeetingPhoto } from "@/stores/meetingPhoto";
 import { getSports } from "@/api/meetings";
 import type { SportOption } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useRouter, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 
 import {
@@ -24,52 +25,59 @@ const SPORT_ITEMS = [
   {
     name: "러닝",
     aliases: ["RUNNING", "러닝"],
-    image: require("../../../../example/assets/images/sports/running.png"),
+    image: require("../../../../assets/images/sports/running.png"),
   },
   {
     name: "농구",
     aliases: ["BASKETBALL", "농구"],
-    image: require("../../../../example/assets/images/sports/basketball.png"),
+    image: require("../../../../assets/images/sports/basketball.png"),
   },
   {
     name: "배드민턴",
     aliases: ["BADMINTON", "배드민턴"],
-    image: require("../../../../example/assets/images/sports/badminton.png"),
+    image: require("../../../../assets/images/sports/badminton.png"),
   },
   {
     name: "축구",
     aliases: ["SOCCER", "축구"],
-    image: require("../../../../example/assets/images/sports/soccer.png"),
+    image: require("../../../../assets/images/sports/soccer.png"),
   },
   {
     name: "테니스",
     aliases: ["TENNIS", "테니스"],
-    image: require("../../../../example/assets/images/sports/tennis.png"),
+    image: require("../../../../assets/images/sports/tennis.png"),
   },
   {
     name: "탁구",
     aliases: ["TABLE_TENNIS", "탁구"],
-    image: require("../../../../example/assets/images/sports/table-tennis.png"),
+    image: require("../../../../assets/images/sports/table-tennis.png"),
   },
   {
     name: "헬스",
     aliases: ["FITNESS", "헬스"],
-    image: require("../../../../example/assets/images/sports/fitness.png"),
+    image: require("../../../../assets/images/sports/fitness.png"),
   },
   {
     name: "등산",
     aliases: ["HIKING", "등산"],
-    image: require("../../../../example/assets/images/sports/hiking.png"),
+    image: require("../../../../assets/images/sports/hiking.png"),
   },
   {
     name: "기타",
     aliases: ["OTHER", "기타"],
-    image: require("../../../../example/assets/images/sports/other.png"),
+    image: require("../../../../assets/images/sports/other.png"),
   },
 ];
 
 export default function SportSelectionScreen() {
   const router = useRouter();
+  const { change } = useLocalSearchParams<{ change?: string }>();
+
+  // 새로 만들기를 시작할 때 지난번에 고른 사진을 비운다
+  const setPhoto = useMeetingPhoto((s) => s.setPhoto);
+  useEffect(() => {
+    if (!change) setPhoto(null);
+  }, [change, setPhoto]);
 
   const [search, setSearch] = useState("");
   const [sports, setSports] = useState<SportOption[]>([]);
@@ -153,14 +161,18 @@ export default function SportSelectionScreen() {
       return;
     }
 
-    router.push({
+    const basic = {
       pathname: "/meetings/create/basic",
       params: {
         sport: selectedSport.code,
-        sportName: selectedSport.name,
+        sportName: isOther ? sportOther.trim() : selectedSport.name,
         sportOther: isOther ? sportOther.trim() : "",
       },
-    });
+    } as const;
+
+    // dismissTo는 아래에 있는 화면을 그대로 살려서, 적어 둔 제목·지역·날짜가 남는다
+    if (change) router.dismissTo(basic);
+    else router.push(basic);
   };
 
   const isDisabled =
@@ -174,7 +186,9 @@ export default function SportSelectionScreen() {
 
       <Pressable
         style={styles.backButton}
-        onPress={() => router.replace("/home")}
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace("/home")
+        }
       >
         <Ionicons name="chevron-back" size={25} color="#171717" />
       </Pressable>

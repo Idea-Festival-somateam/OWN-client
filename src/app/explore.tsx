@@ -1,14 +1,15 @@
-import { useSession } from "@/stores/session";
 import { useClock } from "@/api/useClock";
-import { usePosts } from "@/api/usePosts";
+import { useSession } from "@/stores/session";
+import { useSports } from "@/api/usePosts";
 import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
   TextInput,
   Pressable,
-  ScrollView,
+  FlatList,
   StyleSheet,
+  ScrollView,
   StatusBar,
   Keyboard,
   TouchableWithoutFeedback,
@@ -24,6 +25,20 @@ import ChatIcon from "../../image/Icon chat.svg";
 import UserIcon from "../../image/Icon user.svg";
 import MateBlue from "../../image/mate blue.svg";
 
+import { ListStatus } from "@/components/ListStatus";
+import { PostThumbnail } from "@/components/PostThumbnail";
+import { usePosts } from "@/hooks/usePosts";
+import { useRegions } from "@/hooks/useRegions";
+import {
+  closedLabel,
+  dateRange,
+  formatStart,
+  levelCodeOf,
+  membersLabel,
+  sportCodeOf,
+  sportLabel,
+} from "@/utils/post";
+
 const COLORS = {
   black: "#111111",
   white: "#FFFFFF",
@@ -33,8 +48,18 @@ const COLORS = {
   border: "#EAECEF",
 };
 
+const fallbackSports = ["전체", "러닝", "농구", "배드민턴"];
+
+const SORTS = {
+  최신순: "LATEST",
+  "마감 임박순": "DEADLINE_SOON",
+} as const;
+
 export default function Explore() {
-  const clock = useClock();
+  const options = useSports().data;
+  const categories = options?.length
+    ? ["전체", ...options.map((item) => item.name)]
+    : fallbackSports;
   const loggedIn = useSession((s) => s.isLoggedIn);
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -45,15 +70,18 @@ export default function Explore() {
     status?: string;
     level?: string;
     sort?: string;
+    region?: string;
     search?: string;
   }>();
 
-  const selectedCategory = params.category || "전체",
-    selectedDate = params.date || "이번 주",
-    selectedStatus = params.status || "모집 중",
-    selectedLevel = params.level || "전체",
-    selectedSort = params.sort || "최신순";
-  const [searchText, setSearchText] = useState(params.search || "");
+  const selectedCategory = params.category || "전체";
+  const selectedDate = params.date || "전체";
+  const selectedStatus = params.status || "모집 중";
+  const selectedLevel = params.level || "누구나";
+  const selectedSort = params.sort || "최신순";
+  const selectedRegion = params.region || "";
+  const { labelOf } = useRegions();
+  const searchText = params.search || "";
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -70,32 +98,26 @@ export default function Explore() {
     };
   }, []);
 
-  const now = new Date(clock + 9 * 3600000);
-  const day = (offset: number) =>
-    new Date(now.getTime() + offset * 86400000).toISOString().slice(0, 10);
-  const sunday = (7 - now.getUTCDay()) % 7;
-  const { feed, categories, filteredMeetings } = usePosts(
-    searchText,
-    selectedCategory,
-    {
-      dateFrom:
-        selectedDate === "전체"
-          ? undefined
-          : day(selectedDate === "주말" ? Math.max(0, sunday - 1) : 0),
-      dateTo:
-        selectedDate === "전체"
-          ? undefined
-          : day(selectedDate === "오늘" ? 0 : sunday),
-      status: selectedStatus === "모두" ? "ALL" : "OPEN",
-      level: (
-        { 초급: "BEGINNER", 중급: "INTERMEDIATE", 상급: "ADVANCED" } as Record<
-          string,
-          string
-        >
-      )[selectedLevel],
-      sort: selectedSort === "마감 임박순" ? "DEADLINE_SOON" : "LATEST",
-    },
-  );
+  // 글자를 칠 때마다 부르지 않고, 잠깐 멈췄을 때 한 번만 검색한다.
+  const [query, setQuery] = useState(searchText.trim());
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+
+  const now = useClock();
+  const meetings = usePosts({
+    q: query || undefined,
+    sport:
+      options?.find((item) => item.name === selectedCategory)?.code ??
+      sportCodeOf(selectedCategory),
+    region: selectedRegion || undefined,
+    level: levelCodeOf(selectedLevel),
+    status: selectedStatus === "모두" ? "ALL" : "OPEN",
+    sort: SORTS[selectedSort as keyof typeof SORTS] ?? "LATEST",
+    ...dateRange(selectedDate, now),
+  });
+
   const openConditions = () => {
     Keyboard.dismiss();
 
@@ -107,21 +129,19 @@ export default function Explore() {
         status: selectedStatus,
         level: selectedLevel,
         sort: selectedSort,
+        region: selectedRegion,
         search: searchText,
       },
     } as any);
   };
 
-  const handleMeetingPress = (id: string) => {
+  const handleMeetingPress = (postId: number) => {
     Keyboard.dismiss();
-    router.push(`${loggedIn ? "" : "/unUser"}/meetings/${id}` as any);
+    router.push(`${loggedIn ? "" : "/unUser"}/meetings/${postId}` as const);
   };
 
   const navigate = (page: string) => {
-    if (!loggedIn && page === "home") {
-      router.replace("/unUser/home");
-      return;
-    }
+    if (!loggedIn && page === "home") return router.replace("/unUser/home");
     Keyboard.dismiss();
 
     if (page === "explore") {
@@ -147,10 +167,10 @@ export default function Explore() {
 
             <TextInput
               style={styles.searchInput}
-              placeholder="운동명, 지역, 모임 이름 검색"
+              placeholder="운동명, 모임 이름 검색"
               placeholderTextColor="#A2A8B1"
               value={searchText}
-              onChangeText={setSearchText}
+              onChangeText={(search) => router.setParams({ search })}
               keyboardType="default"
               autoCapitalize="none"
               autoCorrect={false}
@@ -162,7 +182,6 @@ export default function Explore() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            style={{ flexGrow: 0 }}
             contentContainerStyle={styles.categoryRow}
           >
             {categories.map((category) => {
@@ -194,10 +213,12 @@ export default function Explore() {
           </ScrollView>
 
           <View style={styles.filterRow}>
-            <Pressable style={styles.locationButton} onPress={Keyboard.dismiss}>
+            <Pressable style={styles.locationButton} onPress={openConditions}>
               <Text style={styles.locationIcon}>⌖</Text>
-              <Text style={styles.locationText}>광주 전체</Text>
-              <Text style={styles.locationArrow}></Text>
+              <Text style={styles.locationText}>
+                광주 {selectedRegion ? labelOf(selectedRegion) : "전체"}
+              </Text>
+              <Text style={styles.locationArrow}>▾</Text>
             </Pressable>
 
             <Pressable style={styles.conditionButton} onPress={openConditions}>
@@ -208,71 +229,75 @@ export default function Explore() {
         </View>
 
         <View style={styles.listHeader}>
-          <Text style={styles.listTitle}>
-            모임 {feed.data?.pages[0]?.totalElements ?? 0}개
-          </Text>
+          <Text style={styles.listTitle}>모임 {meetings.total}개</Text>
         </View>
 
-        {filteredMeetings.length > 0 ? (
-          <ScrollView
+        {meetings.posts.length > 0 ? (
+          <FlatList
             style={styles.scrollArea}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-          >
-            {filteredMeetings.map((meeting) => (
+            data={meetings.posts}
+            keyExtractor={(meeting) => String(meeting.postId)}
+            onEndReached={() => {
+              if (meetings.hasNextPage && !meetings.isFetchingNextPage)
+                meetings.fetchNextPage();
+            }}
+            renderItem={({ item: meeting }) => (
               <Pressable
-                key={meeting.id}
                 style={styles.meetingCard}
-                onPress={() => handleMeetingPress(meeting.id)}
+                onPress={() => handleMeetingPress(meeting.postId)}
               >
-                <View style={styles.meetingImage} />
+                <PostThumbnail post={meeting} style={styles.meetingImage} />
 
                 <View style={styles.meetingInfo}>
                   <Text style={styles.meetingTitle} numberOfLines={1}>
                     {meeting.title}
                   </Text>
 
-                  <Text style={styles.meetingDate}>
-                    {meeting.date} · {meeting.location}
+                  <Text style={styles.meetingDate} numberOfLines={1}>
+                    {formatStart(meeting.startAt)} · {meeting.place}
                   </Text>
 
                   <View style={styles.meetingMeta}>
                     <Text style={styles.meetingMetaText}>
-                      {meeting.category}
+                      {sportLabel(meeting.sport, meeting.sportOther)}
                     </Text>
                     <Text style={styles.metaDot}>·</Text>
                     <Text style={styles.meetingMetaText}>
-                      {meeting.members}
+                      {membersLabel(meeting)}
                     </Text>
+                    {closedLabel(meeting.status) && (
+                      <>
+                        <Text style={styles.metaDot}>·</Text>
+                        <Text style={styles.meetingMetaText}>
+                          {closedLabel(meeting.status)}
+                        </Text>
+                      </>
+                    )}
                   </View>
                 </View>
               </Pressable>
-            ))}
-
-            <Text style={styles.guideText}>
-              {feed.hasNextPage && (
-                <Text
-                  disabled={feed.isFetching}
-                  onPress={() => feed.fetchNextPage()}
-                >
-                  더 보기
-                </Text>
-              )}
-            </Text>
-            <View style={{ height: 100 }} />
-          </ScrollView>
+            )}
+            ListFooterComponent={
+              <Text style={styles.guideText}>
+                좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
+              </Text>
+            }
+          />
+        ) : meetings.isPending || meetings.isError ? (
+          <ListStatus
+            loading={meetings.isPending}
+            error={meetings.error}
+            emptyText=""
+            onRetry={meetings.refetch}
+          />
         ) : (
           <View style={styles.emptyState}>
             <MateBlue width={190} height={210} />
 
-            <Text style={styles.emptyTitle}>
-              {feed.isFetching
-                ? "불러오는 중이에요."
-                : feed.isError
-                  ? "모임을 불러오지 못했어요."
-                  : "조건에 맞는 모임이 없어요."}
-            </Text>
+            <Text style={styles.emptyTitle}>조건에 맞는 모임이 없어요.</Text>
 
             <Text style={styles.emptyDescription}>
               필터를 바꾸거나 새로운 모임을 만들어보세요.

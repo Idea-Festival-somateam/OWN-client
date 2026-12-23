@@ -1,21 +1,54 @@
-import { usePosts } from "@/api/usePosts";
 import React from "react";
 import {
-  ScrollView,
   View,
   Text,
   Pressable,
+  ScrollView,
   StyleSheet,
   StatusBar,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ListStatus } from "@/components/ListStatus";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { getFollowingPosts } from "@/api/meetings";
+import { useSession } from "@/stores/session";
+import { formatStart, seatsLeft, sportIcon, sportLabel } from "@/utils/post";
 
 export default function Following() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const signedIn = useSession((s) => s.isLoggedIn);
+  const {
+    data,
+    isLoading,
+    error,
+    refetch,
+    hasNextPage,
+    isFetching,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["posts", "following", "pages"],
+    enabled: signedIn,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      getFollowingPosts({ page: pageParam, size: 50 }),
+    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+  });
+  useFocusEffect(
+    React.useCallback(() => {
+      if (signedIn) void refetch();
+    }, [signedIn, refetch]),
+  );
+  const posts = [
+    ...new Map(
+      data?.pages.flatMap((p) =>
+        p.content.map((post) => [post.postId, post] as const),
+      ),
+    ).values(),
+  ];
 
-  const { feed, filteredMeetings } = usePosts("", "전체", {}, true);
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
@@ -28,39 +61,46 @@ export default function Following() {
         <Text style={styles.title}>팔로잉 메이트의 모임</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {filteredMeetings.map((m) => (
-          <Pressable
-            key={m.id}
-            onPress={() => router.push(`/meetings/${m.id}` as any)}
-          >
-            <View style={styles.card}>
-              <View style={styles.profile}>
-                <Text style={styles.emoji}>{m.author.charAt(0)}</Text>
-              </View>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+      >
+        {posts.length === 0 && (
+          <ListStatus
+            loading={isLoading}
+            error={error}
+            emptyText="새로운 모임을 기다리고 있어요."
+            onRetry={refetch}
+          />
+        )}
 
-              <View style={styles.info}>
-                <Text style={styles.name}>{m.author} 님이 만든 모임</Text>
-                <Text style={styles.description}>
-                  {m.title} · {m.remaining}
-                </Text>
-              </View>
+        {posts.map((post) => (
+          <Pressable
+            key={post.postId}
+            style={styles.card}
+            onPress={() => router.push(`/meetings/${post.postId}` as const)}
+          >
+            <View style={styles.profile}>
+              <Text style={styles.emoji}>{sportIcon(post.sport)}</Text>
+            </View>
+
+            <View style={styles.info}>
+              <Text style={styles.name} numberOfLines={1}>
+                {post.author.nickname} 님이 만든 모임
+              </Text>
+              <Text style={styles.description} numberOfLines={1}>
+                {formatStart(post.startAt)}{" "}
+                {sportLabel(post.sport, post.sportOther)} · {seatsLeft(post)}
+                자리 남음
+              </Text>
             </View>
           </Pressable>
         ))}
-        {feed.isFetching && <Text>불러오는 중이에요.</Text>}
-        {feed.isError && (
-          <Text onPress={() => feed.refetch()}>조회 실패 · 다시 시도</Text>
-        )}
-        {feed.hasNextPage && (
-          <Text disabled={feed.isFetching} onPress={() => feed.fetchNextPage()}>
+        {hasNextPage && (
+          <Text disabled={isFetching} onPress={() => fetchNextPage()}>
             더 보기
           </Text>
-        )}
-        {feed.isSuccess && !filteredMeetings.length && (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>새로운 모임을 기다리고 있어요.</Text>
-          </View>
         )}
       </ScrollView>
     </View>
@@ -92,6 +132,10 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 25,
   },
+  list: {
+    gap: 12,
+    paddingBottom: 40,
+  },
   card: {
     minHeight: 78,
     flexDirection: "row",
@@ -112,6 +156,7 @@ const styles = StyleSheet.create({
     fontSize: 23,
   },
   info: {
+    flex: 1,
     marginLeft: 13,
   },
   name: {
@@ -123,14 +168,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: "#777777",
     marginTop: 7,
-  },
-  empty: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyText: {
-    fontSize: 12,
-    color: "#969DA8",
   },
 });

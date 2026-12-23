@@ -1,15 +1,11 @@
-import { isAxiosError } from "axios";
-import { toApiError } from "@/api/client";
-import { useQueryClient } from "@tanstack/react-query";
-import { createMeeting, uploadMeetingImage } from "@/api/meetings";
-import type { CreatePostRequest, Level, Region } from "@/types/meeting";
-
 import { Ionicons } from "@expo/vector-icons";
-import * as ImagePicker from "expo-image-picker";
+import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
+  BackHandler,
   Image,
   Pressable,
   ScrollView,
@@ -20,32 +16,51 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { toApiError } from "@/api/client";
+import { createMeeting, uploadMeetingImage } from "@/api/meetings";
+import { useMeetingPhoto } from "@/stores/meetingPhoto";
+import type { Region } from "@/types/meeting";
+import { pickPhoto } from "@/utils/pickPhoto";
+import { levelCodeOf } from "@/utils/post";
+
 export default function LocationScreen() {
-  const cache = useQueryClient();
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   // 이전 화면에서 입력한 모임 정보
   const meetingInfo = useLocalSearchParams<{
     sport: string;
-    sportName?: string;
-    sportOther?: string;
+    sportName: string;
+    sportOther: string;
     title: string;
-    region: string;
+    region: Region;
+    regionName: string;
     date: string;
     startTime: string;
     endTime: string;
     capacity: string;
     level: string;
     description: string;
-    mime?: string;
-    photo: string;
   }>();
 
   // 만남 장소 및 대표 사진
   const [location, setLocation] = useState("");
-  const [mime, setMime] = useState(meetingInfo.mime ?? "");
-  const [photo, setPhoto] = useState<string | null>(meetingInfo.photo || null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { photo, setPhoto } = useMeetingPhoto();
+
+  // 등록 중 상태. 버튼을 빠르게 두 번 눌러도 한 번만 보내도록 ref로도 막는다
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const uploadedRef = useRef<{ uri: string; imageUrl: string } | null>(null);
+
+  // 등록 중에 나갔다가 다시 등록하면 모임이 두 개 생기므로 안드로이드 뒤로 키도 막는다
+  useEffect(() => {
+    if (!submitting) return;
+    const listener = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => true,
+    );
+    return () => listener.remove();
+  }, [submitting]);
 
   // 날짜 및 시간 표시
   const formatDateTime = () => {
@@ -67,46 +82,10 @@ export default function LocationScreen() {
     return `${month}/${day} (${weekday}) · ${hours}:${minutes}`;
   };
 
-  // 운동 종목 표시
-  const getSportName = () => {
-    if (meetingInfo.sport === "OTHER") {
-      return meetingInfo.sportOther?.trim() || "기타";
-    }
-
-    return meetingInfo.sportName || meetingInfo.sport || "-";
-  };
-
   // 대표 사진 선택
   const handlePickImage = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: false,
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets.length > 0) {
-        const asset = result.assets[0];
-        const type =
-          asset.mimeType ||
-          (/\.png$/i.test(asset.uri)
-            ? "image/png"
-            : /\.jpe?g$/i.test(asset.uri)
-              ? "image/jpeg"
-              : "");
-        if (
-          !["image/jpeg", "image/png"].includes(type) ||
-          (asset.fileSize ?? 0) > 5 * 1024 * 1024
-        ) {
-          Alert.alert("5MB 이하의 JPG 또는 PNG 사진을 선택해 주세요.");
-          return;
-        }
-        setMime(type);
-        setPhoto(asset.uri);
-      }
-    } catch {
-      Alert.alert("사진을 불러오지 못했어요", "잠시 후 다시 시도해 주세요.");
-    }
+    const picked = await pickPhoto();
+    if (picked) setPhoto(picked);
   };
 
   // 대표 사진 삭제
@@ -117,132 +96,61 @@ export default function LocationScreen() {
   // 필수 정보 입력 여부
   const isValid = location.trim().length > 0;
 
-  // 지역 코드 변환
-  // 현재 백엔드에서는 광주 5개 구 코드만 지원
-  const getRegionCode = (fullRegion: string): Region => {
-    const parts = fullRegion.trim().split(/\s+/);
-
-    const city = parts[0];
-    const district = parts[1];
-
-    if (city !== "광주광역시") {
-      throw new Error("현재 서버에서는 광주광역시 지역만 등록할 수 있어요.");
-    }
-
-    const map: Record<string, Region> = {
-      동구: "DONG_GU",
-      서구: "SEO_GU",
-      남구: "NAM_GU",
-      북구: "BUK_GU",
-      광산구: "GWANGSAN_GU",
-    };
-
-    const regionCode = map[district];
-
-    if (!regionCode) {
-      throw new Error("활동 지역을 다시 선택해 주세요.");
-    }
-
-    return regionCode;
-  };
-
-  // 운동 수준 코드 변환
-  const getLevel = (level: string): Level | null => {
-    const map: Record<string, Level> = {
-      입문: "ENTRY",
-      초급: "BEGINNER",
-      중급: "INTERMEDIATE",
-      고급: "ADVANCED",
-    };
-
-    return map[level] ?? null;
-  };
-
   // 모임 등록
   const handleSubmit = async () => {
-    if (!isValid || isSubmitting) return;
+    if (!isValid || submittingRef.current) return;
+
+    const start = Date.parse(meetingInfo.startTime),
+      end = Date.parse(meetingInfo.endTime);
+    const capacity = Number(meetingInfo.capacity);
+    if (
+      !meetingInfo.sport ||
+      (meetingInfo.sport === "OTHER" && !meetingInfo.sportOther?.trim()) ||
+      !meetingInfo.region ||
+      !Number.isInteger(capacity) ||
+      capacity < 2 ||
+      capacity > 50 ||
+      !(start > Date.now() && end > start)
+    ) {
+      Alert.alert(
+        "입력 확인",
+        "종목, 지역, 모집 인원과 운동 시간을 다시 확인해 주세요.",
+      );
+      return;
+    }
+    submittingRef.current = true;
+    setSubmitting(true);
 
     try {
-      setIsSubmitting(true);
-
-      // 운동 종목 확인
-      if (!meetingInfo.sport) {
-        throw new Error("운동 종목을 다시 선택해 주세요.");
-      }
-
-      // 기타 운동 이름 확인
-      const sportOther =
-        meetingInfo.sport === "OTHER"
-          ? meetingInfo.sportOther?.trim() || ""
-          : null;
-
-      if (
-        meetingInfo.sport === "OTHER" &&
-        (sportOther === null || sportOther.length < 2 || sportOther.length > 20)
-      ) {
-        throw new Error("기타 운동 이름은 2~20자로 입력해 주세요.");
-      }
-
-      // 지역 코드 확인
-      const regionCode = getRegionCode(meetingInfo.region);
-
-      // 날짜 및 시간 확인
-      const startAt = new Date(meetingInfo.startTime);
-      const endAt = new Date(meetingInfo.endTime);
-
-      if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
-        throw new Error("운동 날짜와 시간을 확인해 주세요.");
-      }
-
-      if (endAt <= startAt) {
-        throw new Error("종료 시간은 시작 시간보다 늦어야 해요.");
-      }
-
-      // 모집 인원 확인
-      const capacity = Number(meetingInfo.capacity);
-
-      if (!Number.isInteger(capacity) || capacity < 2 || capacity > 50) {
-        throw new Error("모집 인원을 다시 확인해 주세요.");
-      }
-
-      // 이미지 업로드
-      let imageUrls: string[] = [];
-
-      if (photo) {
-        const fileName = mime === "image/png" ? "meeting.png" : "meeting.jpg";
-
-        const uploaded = await uploadMeetingImage({
-          uri: photo,
-          name: fileName,
-          type: mime,
+      // 등록만 실패해서 다시 누르면 이미 올린 사진을 그대로 쓴다 (사진은 하루 30장까지다)
+      if (photo && uploadedRef.current?.uri !== photo.uri) {
+        const { imageUrl } = await uploadMeetingImage({
+          uri: photo.uri,
+          name: photo.type === "image/png" ? "meeting.png" : "meeting.jpg",
+          type: photo.type,
         });
-
-        imageUrls = [uploaded.imageUrl];
+        uploadedRef.current = { uri: photo.uri, imageUrl };
       }
+    } catch (error) {
+      Alert.alert("사진을 올리지 못했어요", toApiError(error).message);
+      submittingRef.current = false;
+      setSubmitting(false);
+      return;
+    }
 
-      // 운동 수준
-      const level = getLevel(meetingInfo.level);
+    try {
+      const level = levelCodeOf(meetingInfo.level) ?? null;
 
-      // API 요청 데이터
-      const requestData: CreatePostRequest = {
-        title: meetingInfo.title.trim(),
-
+      const created = await createMeeting({
+        title: meetingInfo.title,
         sport: meetingInfo.sport,
-
-        sportOther,
-
-        region: regionCode,
-
+        sportOther: meetingInfo.sportOther || null,
+        region: meetingInfo.region,
         place: location.trim(),
-
-        startAt: startAt.toISOString(),
-
-        endAt: endAt.toISOString(),
-
+        startAt: meetingInfo.startTime,
+        endAt: meetingInfo.endTime,
         deadlineAt: null,
-
-        capacity,
-
+        capacity: Number(meetingInfo.capacity),
         conditions: {
           levelMin: level,
           levelMax: level,
@@ -250,49 +158,51 @@ export default function LocationScreen() {
           ageMin: null,
           ageMax: null,
         },
+        imageUrls:
+          photo && uploadedRef.current ? [uploadedRef.current.imageUrl] : [],
+        description: meetingInfo.description,
+      });
 
-        imageUrls,
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
 
-        description: meetingInfo.description || "",
-      };
-
-      // 모집글 생성 API
-      const createdMeeting = await createMeeting(requestData);
-
-      void cache.invalidateQueries({ queryKey: ["posts"] });
-      router.replace({
+      // 작성 화면을 모두 닫아서, 뒤로 가도 다시 등록하지 못하게 한다
+      router.dismissTo("/home");
+      router.push({
         pathname: "/meetings/create/complete",
         params: {
-          title: createdMeeting.title,
-          sport: meetingInfo.sport,
-          sportName: getSportName(),
-          region: meetingInfo.region,
-          capacity: String(createdMeeting.capacity),
-          startTime: createdMeeting.startAt,
+          title: created.title,
+          sportName: meetingInfo.sportName,
+          regionName: meetingInfo.regionName,
+          capacity: String(created.capacity),
+          startTime: created.startAt,
         },
       });
     } catch (error) {
+      const { code, message } = toApiError(error);
+
       Alert.alert(
-        "등록 실패",
-        isAxiosError(error)
-          ? toApiError(error).message
-          : error instanceof Error
-            ? error.message
-            : "모임 등록에 실패했어요.",
+        "모임을 등록하지 못했어요",
+        code === "NETWORK"
+          ? `${message}\n이미 등록됐을 수도 있으니 내 모임을 먼저 확인해 주세요.`
+          : message,
       );
     } finally {
-      setIsSubmitting(false);
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <Stack.Screen options={{ headerShown: false }} />
+      <Stack.Screen
+        options={{ headerShown: false, gestureEnabled: !submitting }}
+      />
 
       {/* 뒤로 가기 */}
       <Pressable
         style={styles.backButton}
         onPress={() => router.back()}
+        disabled={submitting}
         accessibilityRole="button"
         accessibilityLabel="뒤로 가기"
       >
@@ -321,6 +231,7 @@ export default function LocationScreen() {
             placeholderTextColor="#777777"
             value={location}
             onChangeText={setLocation}
+            maxLength={100}
             accessibilityLabel="만남 장소"
           />
         </View>
@@ -333,7 +244,10 @@ export default function LocationScreen() {
             {photo ? (
               <View style={styles.photoWrapper}>
                 <Pressable onPress={handlePickImage}>
-                  <Image source={{ uri: photo }} style={styles.photoPreview} />
+                  <Image
+                    source={{ uri: photo.uri }}
+                    style={styles.photoPreview}
+                  />
                 </Pressable>
 
                 <Pressable
@@ -379,7 +293,7 @@ export default function LocationScreen() {
               <Text style={styles.summaryLabel}>운동 종목</Text>
 
               <Text style={styles.summaryValue}>
-                {getSportName()}
+                {meetingInfo.sportName || "-"}
                 {meetingInfo.level ? ` · ${meetingInfo.level}` : ""}
               </Text>
             </View>
@@ -396,25 +310,19 @@ export default function LocationScreen() {
       {/* 하단 등록 버튼 */}
       <View style={styles.footer}>
         <Pressable
-          style={[
-            styles.submitButton,
-            (!isValid || isSubmitting) && styles.disabledButton,
-          ]}
-          disabled={!isValid || isSubmitting}
+          style={[styles.submitButton, !isValid && styles.disabledButton]}
+          disabled={!isValid || submitting}
           onPress={handleSubmit}
           accessibilityRole="button"
-          accessibilityState={{
-            disabled: !isValid || isSubmitting,
-          }}
+          accessibilityState={{ disabled: !isValid || submitting }}
         >
-          <Text
-            style={[
-              styles.submitText,
-              (!isValid || isSubmitting) && styles.disabledText,
-            ]}
-          >
-            {isSubmitting ? "등록 중..." : "모임 등록하기"}
-          </Text>
+          {submitting ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={[styles.submitText, !isValid && styles.disabledText]}>
+              모임 등록하기
+            </Text>
+          )}
         </Pressable>
       </View>
     </SafeAreaView>

@@ -1,3 +1,4 @@
+import { useRegions } from "@/hooks/useRegions";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -34,7 +35,7 @@ export default function BasicInfoScreen() {
 
   // 기본 정보 관리
   const [title, setTitle] = useState("");
-  const [region, setRegion] = useState("");
+  const { regions, isError, refetch } = useRegions();
 
   // 3단계 지역 선택
   const [selectedCity, setSelectedCity] = useState<RegionItem | null>(null);
@@ -103,7 +104,6 @@ export default function BasicInfoScreen() {
     setSelectedCity(item);
     setSelectedDistrict(null);
     setSelectedDong(null);
-    setRegion("");
     setOpenDropdown(null);
   };
 
@@ -111,7 +111,6 @@ export default function BasicInfoScreen() {
   const handleDistrictSelect = (item: RegionItem) => {
     setSelectedDistrict(item);
     setSelectedDong(null);
-    setRegion("");
     setOpenDropdown(null);
   };
 
@@ -119,9 +118,6 @@ export default function BasicInfoScreen() {
   const handleDongSelect = (item: RegionItem) => {
     setSelectedDong(item);
 
-    const fullRegion = `${selectedCity!.name} ${selectedDistrict!.name} ${item.name}`;
-
-    setRegion(fullRegion);
     setOpenDropdown(null);
   };
 
@@ -236,6 +232,24 @@ export default function BasicInfoScreen() {
       return;
     }
 
+    const region = regions.find((item) =>
+      item.label.endsWith(selectedDistrict!.name),
+    )?.code;
+    if (!region) {
+      if (isError) void refetch();
+      Alert.alert(
+        "지역 확인",
+        "지역 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      );
+      return;
+    }
+    if (start.getTime() > Date.now() + 30 * 24 * 60 * 60 * 1000) {
+      Alert.alert(
+        "운동 시간 확인",
+        "운동 시간은 지금부터 30일 안으로 설정해 주세요.",
+      );
+      return;
+    }
     if (end <= start) {
       Alert.alert("운동 시간 확인", "종료 시간은 시작 시간보다 늦어야 해요.");
       return;
@@ -249,6 +263,7 @@ export default function BasicInfoScreen() {
         sportOther: sport === "OTHER" ? sportOther : "",
         title: title.trim(),
         region,
+        regionName: selectedRegionName,
         date: formatDate(date),
         startTime: start.toISOString(),
         endTime: end.toISOString(),
@@ -303,7 +318,12 @@ export default function BasicInfoScreen() {
 
           <Pressable
             style={styles.sportBox}
-            onPress={() => router.back()}
+            onPress={() =>
+              router.push({
+                pathname: "/meetings/create/sport",
+                params: { change: "1" },
+              })
+            }
             accessibilityRole="button"
             accessibilityLabel="다른 운동 선택"
           >
