@@ -179,6 +179,11 @@ export default function Explore() {
       return;
     }
 
+    if (page === "map") {
+      router.push("/map");
+      return;
+    }
+
     setLoginModalVisible(true);
   };
 

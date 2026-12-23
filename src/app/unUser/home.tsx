@@ -26,7 +26,12 @@ import { ListStatus } from "@/components/ListStatus";
 import { MyLocation } from "@/components/MyLocation";
 import { PostThumbnail } from "@/components/PostThumbnail";
 import { usePosts } from "@/hooks/usePosts";
-import { formatStart, membersLabel, sportLabel } from "@/utils/post";
+import {
+  formatStart,
+  isClosingSoon,
+  membersLabel,
+  sportLabel,
+} from "@/utils/post";
 
 const COLORS = {
   black: "#111111",
@@ -82,6 +87,8 @@ export default function Home() {
       router.replace("/unUser/home" as any);
     } else if (page === "explore") {
       router.push("/unUser/explore" as any);
+    } else if (page === "map") {
+      router.push("/map");
     } else {
       setShowLoginModal(true);
     }
@@ -220,6 +227,12 @@ export default function Home() {
                 </Text>
               </View>
             </View>
+
+            {isClosingSoon(meeting) && (
+              <View style={styles.tag}>
+                <Text style={styles.tagText}>마감 임박</Text>
+              </View>
+            )}
           </Pressable>
         ))}
 
@@ -498,6 +511,22 @@ const styles = StyleSheet.create({
   metaDot: {
     marginHorizontal: 8,
     color: COLORS.text,
+  },
+
+  tag: {
+    position: "absolute",
+    right: 0,
+    bottom: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    backgroundColor: "#FFF0EA",
+  },
+
+  tagText: {
+    fontSize: 10,
+    color: COLORS.orange,
+    fontWeight: "600",
   },
 
   bottomNavigation: {
