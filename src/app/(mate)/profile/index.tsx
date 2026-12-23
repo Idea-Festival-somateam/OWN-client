@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { toApiError } from "@/api/client";
+import type { FollowType } from "@/api/follows";
 import { getMyProfile } from "@/api/profile";
 import { Button } from "@/components/Button";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
@@ -17,6 +18,9 @@ import { ProfileView } from "@/components/ProfileView";
 import { Screen } from "@/components/Screen";
 import { colors } from "@/constants/theme";
 import { useSession } from "@/stores/session";
+
+const openFollows = (type: FollowType) =>
+  router.push({ pathname: "/profile/follows", params: { type } });
 
 export default function MyProfileScreen() {
   const isLoggedIn = useSession((s) => s.isLoggedIn);
@@ -70,8 +74,16 @@ export default function MyProfileScreen() {
           user={me.data}
           stats={[
             { label: "모임", value: me.data.meetingCount ?? 0 },
-            { label: "팔로워", value: me.data.followerCount ?? 0 },
-            { label: "팔로잉", value: me.data.followingCount ?? 0 },
+            {
+              label: "팔로워",
+              value: me.data.followerCount ?? 0,
+              onPress: () => openFollows("followers"),
+            },
+            {
+              label: "팔로잉",
+              value: me.data.followingCount ?? 0,
+              onPress: () => openFollows("followings"),
+            },
           ]}
           actions={
             <View style={styles.buttons}>

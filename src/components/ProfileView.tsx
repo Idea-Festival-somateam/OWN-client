@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { GENDERS, LEVELS, SPORT_LABELS } from "@/constants/options";
 import { colors } from "@/constants/theme";
@@ -24,7 +24,8 @@ export function Avatar({ name, uri }: { name: string; uri: string | null }) {
   );
 }
 
-type Stat = { label: string; value: number };
+/** onPress를 주면 숫자를 누를 수 있다 */
+type Stat = { label: string; value: number; onPress?: () => void };
 
 /**
  * stats를 주면 사진 옆에 숫자(모임·팔로워·팔로잉)가 나오는 '마이페이지' 모양이 된다.
@@ -76,10 +77,18 @@ export function ProfileView({
           <Avatar name={user.nickname} uri={user.profileImageUrl} />
           <View style={styles.stats}>
             {stats.map((s) => (
-              <View key={s.label} style={styles.stat}>
+              <Pressable
+                key={s.label}
+                accessibilityRole={s.onPress ? "button" : undefined}
+                accessibilityLabel={`${s.label} ${s.value}`}
+                disabled={!s.onPress}
+                hitSlop={12}
+                onPress={s.onPress}
+                style={styles.stat}
+              >
                 <Text style={styles.statValue}>{s.value}</Text>
                 <Text style={styles.statLabel}>{s.label}</Text>
-              </View>
+              </Pressable>
             ))}
           </View>
         </View>
