@@ -3,7 +3,8 @@
 export type Sport = string;
 
 // 활동 지역
-export type Region = "DONG_GU" | "SEO_GU" | "NAM_GU" | "BUK_GU" | "GWANGSAN_GU";
+// 시·군·구 행정 코드 5자리 (예: 서울 강남구 11680, 광주 북구 12300). 목록과 이름은 서버(GET /v1/regions)가 준다.
+export type Region = string;
 
 // 운동 수준
 export type Level = "ENTRY" | "BEGINNER" | "INTERMEDIATE" | "ADVANCED";

@@ -232,7 +232,7 @@ export default function Explore() {
             <Pressable style={styles.locationButton} onPress={openConditions}>
               <Text style={styles.locationIcon}>⌖</Text>
               <Text style={styles.locationText}>
-                광주 {selectedRegion ? labelOf(selectedRegion) : "전체"}
+                {selectedRegion ? labelOf(selectedRegion) : "전국"}
               </Text>
             </Pressable>
 

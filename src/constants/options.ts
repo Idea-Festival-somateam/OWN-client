@@ -46,39 +46,36 @@ export const LEVELS: { code: Level; label: string }[] = [
   { code: "ADVANCED", label: "고급" },
 ];
 
-export const REGIONS: { code: Region; label: string }[] = [
-  { code: "DONG_GU", label: "동구" },
-  { code: "SEO_GU", label: "서구" },
-  { code: "NAM_GU", label: "남구" },
-  { code: "BUK_GU", label: "북구" },
-  { code: "GWANGSAN_GU", label: "광산구" },
+// 가짜 서버(EXPO_PUBLIC_API_URL 없음)에서만 쓰는 지역. 실제 목록은 서버(GET /v1/regions, 지역 3단계 API)가 준다.
+// Region은 시·군·구 행정 코드 5자리다 (예: 광주 북구 12300). 2026년 광주·전남 통합으로 광주의 시·도 코드는 12다.
+export const MOCK_SIDOS: { code: string; name: string }[] = [
+  { code: "12", name: "전남광주통합특별시" },
 ];
 
-// 검색용 동네 목록(임시). 고르면 서버에는 소속 구 코드(region)로 저장된다.
-export const DONGS: {
-  name: string;
-  region: Region;
-  recommended?: boolean;
-}[] = [
-  { name: "치평동", region: "SEO_GU", recommended: true },
-  { name: "용봉동", region: "BUK_GU", recommended: true },
-  { name: "수완동", region: "GWANGSAN_GU", recommended: true },
-  { name: "충장동", region: "DONG_GU", recommended: true },
-  { name: "상무동", region: "SEO_GU" },
-  { name: "금호동", region: "SEO_GU" },
-  { name: "농성동", region: "SEO_GU" },
-  { name: "운암동", region: "BUK_GU" },
-  { name: "오치동", region: "BUK_GU" },
-  { name: "첨단동", region: "GWANGSAN_GU" },
-  { name: "우산동", region: "GWANGSAN_GU" },
-  { name: "월계동", region: "GWANGSAN_GU" },
-  { name: "학동", region: "DONG_GU" },
-  { name: "지산동", region: "DONG_GU" },
-  { name: "산수동", region: "DONG_GU" },
-  { name: "봉선동", region: "NAM_GU" },
-  { name: "백운동", region: "NAM_GU" },
-  { name: "월산동", region: "NAM_GU" },
-  { name: "주월동", region: "NAM_GU" },
+export const REGIONS: { code: Region; label: string }[] = [
+  { code: "12210", label: "광주 동구" },
+  { code: "12240", label: "광주 서구" },
+  { code: "12270", label: "광주 남구" },
+  { code: "12300", label: "광주 북구" },
+  { code: "12330", label: "광주 광산구" },
+];
+
+export const MOCK_DONGS: { code: string; name: string }[] = [
+  { code: "1221052500", name: "충장동" },
+  { code: "1221054500", name: "동명동" },
+  { code: "1221056000", name: "계림1동" },
+  { code: "1224057500", name: "양동" },
+  { code: "1224059000", name: "양3동" },
+  { code: "1224065000", name: "농성1동" },
+  { code: "1227051000", name: "양림동" },
+  { code: "1227052000", name: "방림1동" },
+  { code: "1227053000", name: "방림2동" },
+  { code: "1230051000", name: "중흥1동" },
+  { code: "1230055500", name: "중앙동" },
+  { code: "1230057000", name: "임동" },
+  { code: "1233051500", name: "송정1동" },
+  { code: "1233052500", name: "송정2동" },
+  { code: "1233054000", name: "도산동" },
 ];
 
 export const GENDERS: { code: Gender; label: string }[] = [

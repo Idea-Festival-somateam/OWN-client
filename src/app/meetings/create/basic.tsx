@@ -1,4 +1,3 @@
-import { useRegions } from "@/hooks/useRegions";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -14,7 +13,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { REGION_DATA, type RegionItem } from "@/constants/regions";
+import type { RegionLevelItem as RegionItem } from "@/api/regions";
+import { useRegionLevel } from "@/hooks/useRegions";
 
 type PickerType = "date" | "start" | "end" | null;
 type DropdownType = "city" | "district" | "dong" | null;
@@ -35,7 +35,6 @@ export default function BasicInfoScreen() {
 
   // 기본 정보 관리
   const [title, setTitle] = useState("");
-  const { regions, isError, refetch } = useRegions();
 
   // 3단계 지역 선택
   const [selectedCity, setSelectedCity] = useState<RegionItem | null>(null);
@@ -46,6 +45,11 @@ export default function BasicInfoScreen() {
 
   const [openDropdown, setOpenDropdown] = useState<DropdownType>(null);
 
+  // 지역 3단계는 서버(GET /v1/regions/sido, /sigungu, /dong)에서 받는다. 위 단계를 고르면 아래 단계를 부른다.
+  const sidoQuery = useRegionLevel("sido");
+  const sigunguQuery = useRegionLevel("sigungu", selectedCity?.code);
+  const dongQuery = useRegionLevel("dong", selectedDistrict?.code);
+
   // 날짜 및 시간 관리
   const [date, setDate] = useState<Date | null>(null);
   const [startTime, setStartTime] = useState<Date | null>(null);
@@ -54,8 +58,9 @@ export default function BasicInfoScreen() {
   const [picker, setPicker] = useState<PickerType>(null);
 
   // 하위 지역 목록
-  const districtOptions = selectedCity?.children ?? [];
-  const dongOptions = selectedDistrict?.children ?? [];
+  const cityOptions = sidoQuery.data ?? [];
+  const districtOptions = sigunguQuery.data ?? [];
+  const dongOptions = dongQuery.data ?? [];
 
   // 지역 선택 여부
   const isRegionSelected = Boolean(
@@ -121,8 +126,19 @@ export default function BasicInfoScreen() {
     setOpenDropdown(null);
   };
 
+  // 드롭다운마다 쓰는 지역 목록 요청
+  const queryOf = (type: DropdownType) =>
+    type === "city"
+      ? sidoQuery
+      : type === "district"
+        ? sigunguQuery
+        : dongQuery;
+
   // 드롭다운 열기 및 닫기
   const toggleDropdown = (type: DropdownType) => {
+    // 목록을 받지 못했으면 열 때 다시 받는다
+    const query = queryOf(type);
+    if (query.isError) void query.refetch();
     setOpenDropdown((prev) => (prev === type ? null : type));
   };
 
@@ -201,7 +217,11 @@ export default function BasicInfoScreen() {
               ) : (
                 <View style={styles.emptyRegion}>
                   <Text style={styles.emptyRegionText}>
-                    아직 등록된 지역이 없어요.
+                    {queryOf(type).isFetching
+                      ? "지역을 불러오는 중이에요."
+                      : queryOf(type).isError
+                        ? "지역을 불러오지 못했어요. 다시 눌러 주세요."
+                        : "아직 등록된 지역이 없어요."}
                   </Text>
                 </View>
               )}
@@ -232,17 +252,8 @@ export default function BasicInfoScreen() {
       return;
     }
 
-    const region = regions.find((item) =>
-      item.label.endsWith(selectedDistrict!.name),
-    )?.code;
-    if (!region) {
-      if (isError) void refetch();
-      Alert.alert(
-        "지역 확인",
-        "지역 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
-      );
-      return;
-    }
+    // 서버에는 시·군·구 코드(Region)를 보낸다. 읍·면·동은 화면에만 쓴다.
+    const region = selectedDistrict!.code;
     if (start.getTime() > Date.now() + 30 * 24 * 60 * 60 * 1000) {
       Alert.alert(
         "운동 시간 확인",
@@ -351,7 +362,7 @@ export default function BasicInfoScreen() {
             "시·도를 선택해 주세요",
             selectedCity,
             false,
-            REGION_DATA.filter((city) => city.name === "광주광역시"),
+            cityOptions,
             handleCitySelect,
           )}
 
