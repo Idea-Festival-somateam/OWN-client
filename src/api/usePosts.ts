@@ -28,8 +28,9 @@ export function useSports() {
 export function usePost(id: string) {
   const sports = useSports();
   const loggedIn = useSession((s) => s.isLoggedIn);
+  const generation = useSession((s) => s.generation);
   const query = useQuery({
-    queryKey: ["post", id, loggedIn],
+    queryKey: ["post", id, loggedIn, generation],
     queryFn: () => getMeetingDetail(Number(id)),
     enabled: Number.isSafeInteger(Number(id)) && Number(id) > 0,
     retry: false,
