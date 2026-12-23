@@ -13,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { getMeetingDetail } from "@/api/meetings";
 import { getMyProfile } from "@/api/profile";
 import { getReviews, getResults } from "@/api/reviews";
-import { toApiError } from "@/api/client";
+import { isNetworkError, toApiError } from "@/api/client";
 import {
   ReviewList,
   ReviewEditor,
@@ -63,7 +63,11 @@ export default function MatchReviews() {
   const reviews = data && "targets" in data ? data : null;
   const deadline = useDeadline(reviews?.deadlineAt);
   const editable = !!reviews?.open && deadline.active;
-  const error = me.error || query.error;
+  // 재조회 중 연결이 끊겨도 편집기를 유지하되 서버의 접근 거절은 표시한다.
+  const hasData = !!data && !!me.data;
+  const error = [me.error, query.error].find(
+    (err) => err && !(hasData && isNetworkError(err)),
+  );
   const targets =
     reviews?.targets.filter((t) => t.userId !== me.data?.userId) ?? [];
   const target = targets.find((t) => t.userId === Number(userId));
@@ -81,7 +85,9 @@ export default function MatchReviews() {
           ) : (
             <Button
               label="다시 시도"
-              onPress={() => (me.error ? me.refetch() : query.refetch())}
+              onPress={() =>
+                error === me.error ? me.refetch() : query.refetch()
+              }
             />
           )}
         </View>
