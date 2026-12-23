@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/Button";
 import { InfoBox } from "@/components/InfoBox";
 import { ListStatus } from "@/components/ListStatus";
+import { openView } from "@/components/MatchReviews";
 import { PersonRow } from "@/components/PersonRow";
 import { Screen } from "@/components/Screen";
 import { colors } from "@/constants/theme";
@@ -95,6 +96,12 @@ export default function AttendanceScreen() {
   const records = recordsToSave(data.participants, picks);
   const changed = data.participants.some(
     ({ userId, status }) => picks[userId] && picks[userId] !== status,
+  );
+
+  // 출석한 사람만 평가할 수 있다.
+  const canReview = data.participants.some(
+    ({ userId, status }) =>
+      userId === me.data?.userId && (status === "PRESENT" || status === "LATE"),
   );
 
   const submit = () => {
@@ -208,7 +215,20 @@ export default function AttendanceScreen() {
           title="노쇼나 연락 후 불참으로 고치면"
           body="그 사람이 남긴 평가와 받은 평가가 빠져요."
         />
-        <Button label="확인" onPress={() => setSavedOpen(false)} />
+        {canReview && (
+          <Button
+            label="평가하러 가기"
+            onPress={() => {
+              setSavedOpen(false);
+              openView(postId, "list");
+            }}
+          />
+        )}
+        <Button
+          label="확인"
+          variant={canReview ? "text" : "primary"}
+          onPress={() => setSavedOpen(false)}
+        />
       </BottomSheet>
     </Screen>
   );

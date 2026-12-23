@@ -111,6 +111,7 @@ export default function MatchReviews() {
           key={target.userId}
           target={target}
           id={id}
+          clubId={title.data && (title.data.club?.clubId ?? null)}
           sport={data.sportOther || data.sport}
           editable={editable}
           deadline={deadline.label}

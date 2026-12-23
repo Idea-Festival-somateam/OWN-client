@@ -23,10 +23,20 @@ import {
   type Result,
 } from "@/api/reviews";
 import { toApiError } from "@/api/client";
+import { useClock } from "@/api/useClock";
 import { Button } from "@/components/Button";
+import { InfoBox } from "@/components/InfoBox";
 import { LEVELS, SPORT_LABELS } from "@/constants/options";
 import { colors } from "@/constants/theme";
+import { useMyModeration } from "@/hooks/useMyModeration";
 import type { Sport } from "@/types/user";
+import {
+  flaggedCommentText,
+  remainingText,
+  strikeNotice,
+  timeoutLength,
+} from "@/utils/moderation";
+import { formatDeadline } from "@/utils/post";
 
 export function openView(
   postId: number,
@@ -178,13 +188,17 @@ function useSave(id: number, action: () => Promise<unknown>) {
       if (navigation.isFocused()) back();
     },
     onError: (error) => {
+      const { code } = toApiError(error);
+      // 걸린 횟수와 타임아웃을 새로 받은 뒤에 안내를 보여준다.
+      if (code === "CONTENT_FLAGGED" || code === "USER_TIMED_OUT")
+        return client.invalidateQueries({ queryKey: ["moderation"] });
       if (
         [
           "REVIEW_DEADLINE_PASSED",
           "NOT_ATTENDED",
           "REVIEW_TARGET_ABSENT",
           "BLOCKED_USER",
-        ].includes(toApiError(error).code)
+        ].includes(code)
       )
         void client.invalidateQueries({ queryKey: ["reviews", id] });
     },
@@ -286,13 +300,36 @@ const scores = [1, 2, 3, 4, 5].map((value) => ({
   label: String(value),
 }));
 
+/** 내 타임아웃. 이 경기의 클럽장이 풀어 줬으면 null */
+function useCommentTimeout(clubId: number | null | undefined) {
+  const { data, isError } = useMyModeration();
+  const now = useClock();
+  const timeout = data?.timeout;
+  const active =
+    !isError &&
+    timeout &&
+    Date.parse(timeout.until) > now &&
+    !(clubId && timeout.releasedClubIds.includes(clubId));
+  return {
+    moderation: isError ? undefined : data,
+    timeout: active ? timeout : null,
+    now,
+  };
+}
+
 export function ReviewEditor({
   id,
+  clubId,
   target,
   sport,
   editable,
   deadline,
-}: Props & { target: Target; sport: string }) {
+}: Props & {
+  /** 이 경기의 클럽. 아직 모르면 undefined */
+  clubId: number | null | undefined;
+  target: Target;
+  sport: string;
+}) {
   const [draft, setDraft] = useState<Review>(
     target.review ?? {
       levelComparison: null,
@@ -308,6 +345,46 @@ export function ReviewEditor({
   const present = attended(target);
   const comment = draft.comment ?? "";
   const empty = !draft.performance && !draft.levelComparison && !comment.trim();
+  const { moderation, timeout, now } = useCommentTimeout(clubId);
+  // AI 검사에 걸린 댓글. 그대로 다시 보내면 또 걸리므로 고치기 전에는 막는다.
+  const [flagged, setFlagged] = useState<{ comment: string; text: string }>();
+  const stillFlagged = !!flagged && flagged.comment === comment.trim();
+  const problem = save.error && toApiError(save.error);
+  const rejected = problem?.code === "CONTENT_FLAGGED";
+  const unchecked = problem?.code === "MODERATION_UNAVAILABLE";
+  const submit = () =>
+    save.mutate(undefined, {
+      onError: (error) => {
+        const e = toApiError(error);
+        if (e.code === "CONTENT_FLAGGED")
+          setFlagged({ comment: comment.trim(), text: flaggedCommentText(e) });
+      },
+    });
+  const notice = () => {
+    if (unchecked)
+      return {
+        title: "지금은 댓글을 저장할 수 없어요",
+        body: "잠시 뒤 다시 시도해 주세요. 쓰던 글은 그대로 있어요.",
+      };
+    // 어느 클럽의 경기인지 모르면 풀렸는지도 모르니, 방금 받은 타임아웃만 알린다.
+    if (timeout && (rejected || clubId !== undefined)) {
+      // 저장된 댓글은 그대로 보내면 된다. 지우면 풀릴 때까지 다시 쓸 수 없다.
+      const rest = `댓글을 ${target.review?.comment ? "고치지 않으면" : "빼면"} 나머지 평가는 저장할 수 있어요.`;
+      return {
+        title: rejected
+          ? `댓글을 저장하지 않았어요 · ${timeoutLength(timeout.startedAt, timeout.until)} 타임아웃`
+          : `지금은 댓글을 쓸 수 없어요 · ${remainingText(timeout.until, now)}`,
+        body: `${formatDeadline(timeout.until)}에 풀려요.${present ? ` ${rest}` : ""}`,
+      };
+    }
+    if (!rejected) return null;
+    const strike = moderation && strikeNotice(moderation);
+    return {
+      title: `댓글을 저장하지 않았어요${moderation?.strikeCount === 1 ? " · 1번째 경고" : ""}`,
+      body: strike?.body ?? "고친 뒤에 다시 저장해 주세요.",
+    };
+  };
+  const info = editable ? notice() : null;
   return (
     <>
       <Text style={s.note}>{editable ? deadline : "평가가 마감됐어요"}</Text>
@@ -370,7 +447,7 @@ export function ReviewEditor({
           )}
         </View>
         <TextInput
-          style={[s.card, s.input]}
+          style={[s.card, s.input, stillFlagged && s.wrong]}
           accessibilityLabel="댓글"
           placeholder={editable ? "댓글을 남겨 주세요" : "남긴 댓글이 없어요"}
           multiline
@@ -379,18 +456,34 @@ export function ReviewEditor({
           value={comment}
           onChangeText={(comment) => setDraft({ ...draft, comment })}
         />
-        <Text style={s.note}>댓글은 클럽 멤버와 받은 사람이 볼 수 있어요.</Text>
+        {stillFlagged ? (
+          <Text style={[s.note, s.error]} accessibilityLiveRegion="polite">
+            ! {flagged.text}
+            {!timeout && " 고쳐 써 주세요."}
+          </Text>
+        ) : (
+          <Text style={s.note}>
+            댓글은 클럽 멤버와 받은 사람이 볼 수 있어요.
+          </Text>
+        )}
       </View>
+      {info && <InfoBox title={info.title} body={info.body} accent />}
       <View style={s.footer}>
-        {save.error && (
-          <Text style={s.error}>{toApiError(save.error).message}</Text>
+        {problem && !rejected && !unchecked && (
+          <Text style={s.error}>{problem.message}</Text>
         )}
         {editable && (
           <Button
-            label={empty && target.review ? "평가 지우기" : "저장하기"}
+            label={
+              empty && target.review
+                ? "평가 지우기"
+                : rejected || unchecked
+                  ? "다시 저장하기"
+                  : "저장하기"
+            }
             loading={save.isPending}
-            disabled={empty && !target.review}
-            onPress={() => save.mutate()}
+            disabled={(empty && !target.review) || stillFlagged}
+            onPress={submit}
           />
         )}
       </View>
@@ -629,6 +722,7 @@ export const styles = StyleSheet.create({
   },
   dot: { borderWidth: 6, borderColor: colors.text },
   input: { minHeight: 94, textAlignVertical: "top", paddingTop: 14 },
+  wrong: { borderWidth: 1, borderColor: colors.danger },
   footer: { marginTop: "auto", gap: 12 },
   error: { color: colors.danger },
   scrim: { flex: 1, justifyContent: "flex-end", backgroundColor: "#10121466" },
