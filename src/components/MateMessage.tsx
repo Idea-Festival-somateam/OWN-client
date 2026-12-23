@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 
-import { colors } from "@/constants/theme";
+import { settingsColors } from "@/components/SettingsLayout";
 
 type Props = {
   title: string;
@@ -23,52 +23,56 @@ export function MateMessage({
   return (
     <View style={styles.wrap}>
       {!!caption && <Text style={styles.caption}>{caption}</Text>}
-      <View style={styles.center}>
-        <View
+      <View
+        style={[
+          styles.circle,
+          { width: circle, height: circle, borderRadius: circle / 2 },
+          { marginBottom: large ? 37 : 60 },
+        ]}
+      >
+        <Image
+          source={require("../../assets/images/meeting-character.png")}
           style={[
-            styles.circle,
-            { width: circle, height: circle, borderRadius: circle / 2 },
+            styles.mate,
+            large ? { width: 192, height: 190 } : { width: 161, height: 162 },
           ]}
-        >
-          <Image
-            source={require("../../assets/images/meeting-character.png")}
-            style={[
-              styles.mate,
-              large ? { width: 192, height: 190 } : { width: 161, height: 162 },
-            ]}
-            contentFit="contain"
-          />
-        </View>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.description}>{description}</Text>
+          contentFit="contain"
+        />
       </View>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.description}>{description}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1 },
-  caption: { fontSize: 12, color: colors.subText, textAlign: "center" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  wrap: { alignItems: "center" },
+  caption: {
+    marginTop: 47,
+    marginBottom: 68,
+    fontSize: 11,
+    lineHeight: 16,
+    color: settingsColors.subText,
+  },
   circle: {
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 40,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: settingsColors.soft,
   },
   // 그림은 원보다 커서 바깥으로 조금 나온다.
   mate: { flexShrink: 0 },
   title: {
-    fontSize: 19,
-    fontWeight: "800",
-    color: colors.text,
+    fontSize: 18.5,
+    lineHeight: 27,
+    fontWeight: "700",
+    color: settingsColors.text,
     textAlign: "center",
   },
   description: {
-    marginTop: 18,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.subText,
+    marginTop: 24,
+    fontSize: 12,
+    lineHeight: 14,
+    color: settingsColors.subText,
     textAlign: "center",
   },
 });

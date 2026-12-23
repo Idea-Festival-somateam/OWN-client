@@ -1,62 +1,48 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { toApiError } from "@/api/client";
 import {
   getNotificationSettings,
   saveNotificationSettings,
 } from "@/api/settings";
-import { Button } from "@/components/Button";
 import { ListStatus } from "@/components/ListStatus";
-import { Screen } from "@/components/Screen";
+import {
+  SettingsButton,
+  SettingsScreen,
+  settingsColors,
+} from "@/components/SettingsLayout";
 import { colors } from "@/constants/theme";
 import type { NotificationSettings } from "@/types/settings";
+import { showAlert } from "@/utils/dialog";
 
+// key가 없는 항목은 끌 수 없다. 일정 변경은 서버가 필수로 정했고, 운영 안내는 서버에 끄는 기능이 없다.
+// 화면에 없는 값(참가 확정·모집 취소·메시지 요청)은 저장할 때 받은 그대로 다시 보낸다.
 const ITEMS: {
-  key: keyof NotificationSettings;
+  key?: keyof NotificationSettings;
   title: string;
   description: string;
-  required?: boolean;
 }[] = [
   {
-    key: "participationConfirmed",
-    title: "참가 확정",
-    description: "내가 만든 모임에 참가가 확정될 때 · 필수",
-    required: true,
-  },
-  {
-    key: "scheduleChanged",
-    title: "모임 일정 변경",
-    description: "날짜·장소가 변경될 때 · 필수",
-    required: true,
-  },
-  {
+    // 참가 확정은 서버 필수 알림이라, 끄면 참가 취소 알림만 꺼진다.
     key: "participationCancelled",
-    title: "참가 취소",
-    description: "내가 만든 모임의 참가가 취소될 때",
+    title: "참가 확정·취소",
+    description: "참가 상태가 바뀔 때",
   },
+  { title: "모임 일정 변경", description: "날짜·장소가 변경될 때" },
   {
-    key: "postCancelled",
-    title: "모집 취소",
-    description: "참가한 모임이 취소될 때",
+    key: "chatBanner",
+    title: "새 채팅 메시지",
+    description: "참여 중인 채팅방의 메시지",
   },
   {
     key: "postClosed",
     title: "모집 마감 알림",
     description: "내가 만든 모임이 마감될 때",
   },
-  {
-    key: "messageRequest",
-    title: "메시지 요청",
-    description: "1:1 메시지 요청을 받거나 수락됐을 때",
-  },
-  {
-    key: "chatBanner",
-    title: "새 채팅 메시지",
-    description: "참여 중인 채팅방의 메시지",
-  },
+  { title: "운영 안내", description: "신고 처리 및 공지" },
 ];
 
 export default function NotificationSettingsScreen() {
@@ -77,8 +63,8 @@ export default function NotificationSettingsScreen() {
   const settings = query.data && { ...query.data, ...changes };
 
   return (
-    <Screen
-      back
+    <SettingsScreen
+      gap={38}
       title="알림 설정"
       description="내 활동과 관련된 알림을 골라 받아요."
       footer={
@@ -87,7 +73,7 @@ export default function NotificationSettingsScreen() {
             {save.isError && (
               <Text style={styles.error}>{toApiError(save.error).message}</Text>
             )}
-            <Button
+            <SettingsButton
               label="설정 저장하기"
               loading={save.isPending}
               onPress={() => save.mutate(settings)}
@@ -99,28 +85,34 @@ export default function NotificationSettingsScreen() {
       {settings ? (
         <>
           <View>
-            {ITEMS.map(({ key, title, description, required }) => (
-              <View key={key} style={styles.item}>
-                <View style={styles.texts}>
-                  <Text style={styles.title}>{title}</Text>
-                  <Text style={styles.sub}>{description}</Text>
+            {ITEMS.map(({ key, title, description }) => {
+              const on = key ? settings[key] : true;
+              return (
+                <View key={title} style={styles.item}>
+                  <View style={styles.texts}>
+                    <Text style={styles.title}>{title}</Text>
+                    <Text style={styles.sub}>{description}</Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="switch"
+                    accessibilityLabel={title}
+                    aria-checked={on}
+                    disabled={save.isPending}
+                    hitSlop={12}
+                    style={[styles.track, on && styles.trackOn]}
+                    onPress={() =>
+                      key
+                        ? setChanges((prev) => ({ ...prev, [key]: !on }))
+                        : showAlert(title, "꼭 필요한 알림이라 끌 수 없어요.")
+                    }
+                  >
+                    <View style={styles.thumb} />
+                  </Pressable>
                 </View>
-                <Switch
-                  accessibilityLabel={title}
-                  value={settings[key]}
-                  disabled={required || save.isPending}
-                  onValueChange={(value) =>
-                    setChanges((prev) => ({ ...prev, [key]: value }))
-                  }
-                  trackColor={{ false: "#E8EBEE", true: colors.text }}
-                  thumbColor={colors.white}
-                  ios_backgroundColor="#E8EBEE"
-                  style={required && styles.required}
-                />
-              </View>
-            ))}
+              );
+            })}
           </View>
-          <Text style={styles.sub}>
+          <Text style={styles.guide}>
             기기 알림은 휴대폰 설정에서도 허용해야 해요.
           </Text>
         </>
@@ -132,22 +124,47 @@ export default function NotificationSettingsScreen() {
           onRetry={query.refetch}
         />
       )}
-    </Screen>
+    </SettingsScreen>
   );
 }
 
 const styles = StyleSheet.create({
   item: {
-    minHeight: 76,
+    height: 83.4,
+    paddingTop: 12,
     flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
+    justifyContent: "space-between",
     borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    borderBottomColor: settingsColors.line,
   },
-  texts: { flex: 1, gap: 6 },
-  title: { fontSize: 14, fontWeight: "700", color: colors.text },
-  sub: { fontSize: 12, color: colors.subText },
-  required: { opacity: 0.4 },
-  error: { fontSize: 13, color: colors.danger, textAlign: "center" },
+  texts: { flex: 1, gap: 7 },
+  title: {
+    fontSize: 13.7,
+    lineHeight: 20,
+    fontWeight: "700",
+    color: settingsColors.text,
+  },
+  sub: { fontSize: 11, lineHeight: 16, color: settingsColors.subText },
+  track: {
+    width: 47,
+    height: 26,
+    marginTop: 7,
+    padding: 3,
+    borderRadius: 16,
+    backgroundColor: settingsColors.line,
+  },
+  trackOn: { alignItems: "flex-end", backgroundColor: settingsColors.text },
+  thumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.white,
+  },
+  guide: { marginTop: 28, fontSize: 10, color: settingsColors.subText },
+  error: {
+    marginBottom: 8,
+    fontSize: 12,
+    color: colors.danger,
+    textAlign: "center",
+  },
 });

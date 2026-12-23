@@ -1,24 +1,26 @@
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
-import { Button } from "@/components/Button";
-import { Screen } from "@/components/Screen";
-import { colors } from "@/constants/theme";
+import {
+  SettingsButton,
+  SettingsLink,
+  SettingsScreen,
+  settingsColors,
+} from "@/components/SettingsLayout";
 
 export default function WithdrawScreen() {
   return (
-    <Screen
-      back
+    <SettingsScreen
+      gap={52}
       title="회원 탈퇴"
       description="떠나기 전에 확인해 주세요."
       footer={
         <>
-          <Button
+          <SettingsButton
             label="탈퇴 절차 계속하기"
             onPress={() => router.push("/settings/withdraw/verify")}
           />
-          <Button
-            variant="text"
+          <SettingsLink
             label="계정 유지하기"
             onPress={() => router.dismissTo("/settings")}
           />
@@ -32,7 +34,7 @@ export default function WithdrawScreen() {
           {"\n"}개인정보 처리방침과 운영 정책을 따라요.
         </Text>
       </View>
-      <View style={styles.checks}>
+      <View>
         <Text style={styles.heading}>탈퇴 전 확인 사항</Text>
         <Text style={styles.text}>
           • 참가 중인 모임의 상태를 확인해 주세요.{"\n"}• 진행 중인 모집글이
@@ -42,21 +44,33 @@ export default function WithdrawScreen() {
       <Text style={styles.sub}>
         다음 단계에서 본인 확인이 필요할 수 있어요.
       </Text>
-    </Screen>
+    </SettingsScreen>
   );
 }
 
 const styles = StyleSheet.create({
   warning: {
-    padding: 18,
-    paddingBottom: 28,
-    gap: 20,
+    height: 174,
+    marginBottom: 46,
+    paddingTop: 19,
+    paddingHorizontal: 16,
+    gap: 29,
     borderRadius: 15,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: settingsColors.soft,
   },
-  question: { fontSize: 18, fontWeight: "800", color: colors.text },
-  checks: { gap: 16 },
-  heading: { fontSize: 15, fontWeight: "800", color: colors.text },
-  text: { fontSize: 13, lineHeight: 20, color: colors.text },
-  sub: { fontSize: 12, color: colors.subText },
+  question: {
+    fontSize: 17.4,
+    lineHeight: 25,
+    fontWeight: "700",
+    color: settingsColors.text,
+  },
+  heading: {
+    marginBottom: 25,
+    fontSize: 14.7,
+    lineHeight: 21,
+    fontWeight: "700",
+    color: settingsColors.text,
+  },
+  text: { fontSize: 12, lineHeight: 14, color: settingsColors.text },
+  sub: { marginTop: 100, fontSize: 11, color: settingsColors.subText },
 });

@@ -6,7 +6,11 @@ import { getBlockedUsers } from "@/api/settings";
 import { Button } from "@/components/Button";
 import { ListStatus } from "@/components/ListStatus";
 import { MateMessage } from "@/components/MateMessage";
-import { Screen } from "@/components/Screen";
+import {
+  SettingsButton,
+  SettingsScreen,
+  settingsColors,
+} from "@/components/SettingsLayout";
 import { colors } from "@/constants/theme";
 
 export default function BlockedUsersScreen() {
@@ -20,8 +24,8 @@ export default function BlockedUsersScreen() {
   const empty = query.isSuccess && users.length === 0;
 
   return (
-    <Screen
-      back
+    <SettingsScreen
+      gap={empty ? 93 : 45}
       title="차단한 사용자"
       description={
         empty
@@ -29,7 +33,7 @@ export default function BlockedUsersScreen() {
           : "내가 차단한 계정을 확인할 수 있어요."
       }
       footer={
-        <Button
+        <SettingsButton
           label="설정으로 돌아가기"
           onPress={() => router.dismissTo("/settings")}
         />
@@ -52,7 +56,7 @@ export default function BlockedUsersScreen() {
       )}
       {users.length > 0 && (
         <>
-          <View style={styles.list}>
+          <View>
             <Text style={styles.heading}>차단 목록</Text>
             {users.map(({ userId, nickname }) => (
               <View key={userId} style={styles.card}>
@@ -89,24 +93,30 @@ export default function BlockedUsersScreen() {
               />
             )}
           </View>
-          <Text style={styles.sub}>
-            차단하면 해당 사용자의 게시물과 채팅 이용이 제한될 수 있어요. 세부
-            범위는 운영 정책에 따릅니다.
+          <Text style={styles.guide}>
+            차단하면 해당 사용자의 게시물과 채팅 이용이{"\n"}제한될 수 있어요.
+            세부 범위는 운영 정책에 따릅니다.
           </Text>
           <View style={styles.notice}>
             <Text style={styles.sub}>차단 해제 시 관련 제한이 변경됩니다.</Text>
           </View>
         </>
       )}
-    </Screen>
+    </SettingsScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 12 },
-  heading: { fontSize: 15, fontWeight: "800", color: colors.text },
+  heading: {
+    marginBottom: 34,
+    fontSize: 14.7,
+    lineHeight: 21,
+    fontWeight: "700",
+    color: settingsColors.text,
+  },
   card: {
-    minHeight: 90,
+    height: 91,
+    marginBottom: 12,
     paddingHorizontal: 15,
     flexDirection: "row",
     alignItems: "center",
@@ -120,15 +130,28 @@ const styles = StyleSheet.create({
     borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.accentSoft,
+    backgroundColor: settingsColors.soft,
   },
-  initial: { fontSize: 15, fontWeight: "700", color: colors.text },
-  info: { flex: 1, gap: 6 },
-  name: { fontSize: 14, fontWeight: "700", color: colors.text },
-  sub: { fontSize: 12, lineHeight: 18, color: colors.subText },
-  unblock: { fontSize: 13, fontWeight: "700", color: colors.text },
+  initial: { fontSize: 14.7, fontWeight: "700", color: settingsColors.text },
+  info: { flex: 1, gap: 7 },
+  name: {
+    fontSize: 13.7,
+    lineHeight: 20,
+    fontWeight: "700",
+    color: settingsColors.text,
+  },
+  sub: { fontSize: 11, lineHeight: 16, color: settingsColors.subText },
+  unblock: { fontSize: 12, fontWeight: "700", color: settingsColors.text },
+  guide: {
+    marginTop: 28,
+    fontSize: 11,
+    lineHeight: 14,
+    color: settingsColors.subText,
+  },
   notice: {
-    paddingVertical: 22,
+    height: 80,
+    marginTop: 77,
+    paddingTop: 22,
     alignItems: "center",
     borderRadius: 15,
     backgroundColor: colors.surface,

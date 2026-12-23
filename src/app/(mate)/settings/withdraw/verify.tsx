@@ -6,8 +6,12 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import { toApiError } from "@/api/client";
 import { getMyProfile } from "@/api/profile";
 import { ACCOUNT_API_READY, withdraw } from "@/api/settings";
-import { Button } from "@/components/Button";
-import { Screen } from "@/components/Screen";
+import {
+  SettingsButton,
+  SettingsLink,
+  SettingsScreen,
+  settingsColors,
+} from "@/components/SettingsLayout";
 import { colors } from "@/constants/theme";
 import { useSession } from "@/stores/session";
 
@@ -39,20 +43,19 @@ export default function WithdrawVerifyScreen() {
   };
 
   return (
-    <Screen
-      back
+    <SettingsScreen
+      gap={75}
       title="본인 확인"
       description="계정 탈퇴 요청 전에 비밀번호를 확인해요."
       footer={
         <>
-          <Button
+          <SettingsButton
             label="탈퇴 요청하기"
             disabled={!ACCOUNT_API_READY || !password}
             loading={loading}
             onPress={submit}
           />
-          <Button
-            variant="text"
+          <SettingsLink
             label="돌아가기"
             disabled={loading}
             onPress={() => router.dismissTo("/settings")}
@@ -75,7 +78,7 @@ export default function WithdrawVerifyScreen() {
           accessibilityLabel="비밀번호"
           style={[styles.field, styles.input, !!error && styles.fieldError]}
           placeholder="비밀번호를 입력해 주세요"
-          placeholderTextColor={colors.subText}
+          placeholderTextColor={settingsColors.subText}
           secureTextEntry
           textContentType="password"
           autoCapitalize="none"
@@ -97,31 +100,38 @@ export default function WithdrawVerifyScreen() {
             : "회원 탈퇴는 아직 준비 중이에요.\n서버 기능이 준비되면 요청할 수 있어요."}
         </Text>
       </View>
-    </Screen>
+    </SettingsScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 10 },
-  label: { fontSize: 13, fontWeight: "700", color: colors.text },
+  group: { marginBottom: 44, gap: 13 },
+  label: {
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: "700",
+    color: settingsColors.text,
+  },
   field: {
-    minHeight: 48,
-    paddingHorizontal: 15,
+    height: 48,
+    paddingHorizontal: 14,
     justifyContent: "center",
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.surface,
     backgroundColor: colors.surface,
   },
-  input: { fontSize: 14, color: colors.text },
+  input: { fontSize: 12, color: settingsColors.text },
   fieldError: { borderColor: colors.danger },
-  nickname: { fontSize: 14, color: colors.text },
+  nickname: { fontSize: 13, color: settingsColors.text },
   error: { fontSize: 12, color: colors.danger },
   warning: {
-    padding: 16,
-    paddingBottom: 28,
+    height: 93,
+    marginTop: 16,
+    paddingTop: 16,
+    paddingHorizontal: 15,
     borderRadius: 14,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: settingsColors.soft,
   },
-  warningText: { fontSize: 13, lineHeight: 19, color: colors.text },
+  warningText: { fontSize: 12, lineHeight: 14, color: settingsColors.text },
 });

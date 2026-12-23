@@ -4,8 +4,12 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { toApiError } from "@/api/client";
 import { unblockUser } from "@/api/settings";
-import { Button } from "@/components/Button";
-import { Screen } from "@/components/Screen";
+import {
+  SettingsButton,
+  SettingsLink,
+  SettingsScreen,
+  settingsColors,
+} from "@/components/SettingsLayout";
 import { colors } from "@/constants/theme";
 
 export default function UnblockUserScreen() {
@@ -26,8 +30,8 @@ export default function UnblockUserScreen() {
   });
 
   return (
-    <Screen
-      back
+    <SettingsScreen
+      gap={72}
       title="차단 해제"
       footer={
         <>
@@ -36,14 +40,13 @@ export default function UnblockUserScreen() {
               {toApiError(unblock.error).message}
             </Text>
           )}
-          <Button
+          <SettingsButton
             label="차단 해제하기"
             disabled={!Number.isInteger(id)}
             loading={unblock.isPending}
             onPress={() => unblock.mutate()}
           />
-          <Button
-            variant="text"
+          <SettingsLink
             label="그대로 유지하기"
             disabled={unblock.isPending}
             onPress={() => router.dismissTo("/settings/blocked-users")}
@@ -56,23 +59,43 @@ export default function UnblockUserScreen() {
         <Text style={styles.name}>{nickname || "사용자"}</Text>
         <Text style={styles.sub}>차단된 사용자</Text>
       </View>
-      <Text style={styles.sub}>
+      <Text style={styles.guide}>
         해제 후 적용되는 노출·채팅·참가 범위는{"\n"}서비스 운영 정책에 따라
         달라질 수 있어요.
       </Text>
-    </Screen>
+    </SettingsScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  question: { fontSize: 18, fontWeight: "800", color: colors.text },
+  question: {
+    fontSize: 17.4,
+    lineHeight: 25,
+    fontWeight: "700",
+    color: settingsColors.text,
+  },
   card: {
-    padding: 20,
-    gap: 12,
+    height: 103,
+    marginTop: 39,
+    marginBottom: 37,
+    paddingTop: 24,
+    paddingHorizontal: 16,
+    gap: 14,
     borderRadius: 14,
     backgroundColor: colors.surface,
   },
-  name: { fontSize: 15, fontWeight: "700", color: colors.text },
-  sub: { fontSize: 12, lineHeight: 18, color: colors.subText },
-  error: { fontSize: 13, color: colors.danger, textAlign: "center" },
+  name: {
+    fontSize: 14.7,
+    lineHeight: 21,
+    fontWeight: "700",
+    color: settingsColors.text,
+  },
+  sub: { fontSize: 11, lineHeight: 16, color: settingsColors.subText },
+  guide: { fontSize: 12, lineHeight: 14, color: settingsColors.subText },
+  error: {
+    marginBottom: 8,
+    fontSize: 12,
+    color: colors.danger,
+    textAlign: "center",
+  },
 });

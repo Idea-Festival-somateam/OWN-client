@@ -5,29 +5,29 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { toApiError } from "@/api/client";
 import { getMyProfile, updateVisibility } from "@/api/profile";
-import { Button } from "@/components/Button";
 import { ListStatus } from "@/components/ListStatus";
-import { Screen } from "@/components/Screen";
+import {
+  SettingsButton,
+  SettingsScreen,
+  settingsColors,
+} from "@/components/SettingsLayout";
 import { colors } from "@/constants/theme";
-import type { Visibility } from "@/types/user";
+import { showAlert } from "@/utils/dialog";
 
-// 서버가 공개 여부를 저장하는 항목은 이 셋이다. 닉네임·소개·운동은 항상 공개된다.
-const ITEMS: { key: keyof Visibility; title: string }[] = [
-  { key: "genderPublic", title: "성별" },
-  { key: "agePublic", title: "나이대" },
-  { key: "regionPublic", title: "활동 지역" },
-];
+// 닉네임·한 줄 소개·관심 운동은 서버에서 항상 공개되고, 활동 지역만 숨길 수 있다.
+// 성별·나이대 공개는 프로필 수정 화면에서 바꾼다.
+const ALWAYS_PUBLIC = ["닉네임", "한 줄 소개", "관심 운동"];
 
 const OPTIONS = [
-  { label: "공개", value: true },
+  { label: "구·동 단위", value: true },
   { label: "비공개", value: false },
 ];
 
 export default function PrivacySettingsScreen() {
   const cache = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: getMyProfile });
-  const [changes, setChanges] = useState<Partial<Visibility>>({});
-  const [open, setOpen] = useState<keyof Visibility | null>(null);
+  const [change, setChange] = useState<boolean>();
+  const [open, setOpen] = useState(false);
   const save = useMutation({
     mutationFn: updateVisibility,
     onSuccess: () => {
@@ -36,9 +36,11 @@ export default function PrivacySettingsScreen() {
     },
   });
 
+  const regionPublic = change ?? me.data?.regionPublic;
+
   return (
-    <Screen
-      back
+    <SettingsScreen
+      gap={38}
       title="개인정보 공개 설정"
       description="운동 메이트에게 보이는 정보를 관리해요."
       footer={
@@ -47,10 +49,10 @@ export default function PrivacySettingsScreen() {
             {save.isError && (
               <Text style={styles.error}>{toApiError(save.error).message}</Text>
             )}
-            <Button
+            <SettingsButton
               label="공개 설정 저장"
               loading={save.isPending}
-              onPress={() => save.mutate(changes)}
+              onPress={() => save.mutate({ regionPublic })}
             />
           </>
         )
@@ -65,57 +67,62 @@ export default function PrivacySettingsScreen() {
         <>
           <View>
             <Text style={styles.heading}>프로필 공개</Text>
-            {ITEMS.map(({ key, title }) => {
-              const value = changes[key] ?? me.data[key];
-              const expanded = open === key;
-              return (
-                <View key={key} style={styles.item}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${title} ${value ? "공개" : "비공개"}`}
-                    accessibilityState={{ expanded }}
-                    style={styles.row}
-                    onPress={() => setOpen(expanded ? null : key)}
-                  >
-                    <Text style={styles.label}>{title}</Text>
-                    <Text style={styles.value}>
-                      {value ? "공개" : "비공개"} {expanded ? "▴" : "▾"}
-                    </Text>
-                  </Pressable>
-                  {expanded && (
-                    <View style={styles.options}>
-                      {OPTIONS.map((option) => {
-                        const selected = option.value === value;
-                        return (
-                          <Pressable
-                            key={option.label}
-                            accessibilityRole="radio"
-                            accessibilityState={{ checked: selected }}
-                            style={[styles.option, selected && styles.selected]}
-                            onPress={() => {
-                              setChanges((p) => ({
-                                ...p,
-                                [key]: option.value,
-                              }));
-                              setOpen(null);
-                            }}
-                          >
-                            <Text
-                              style={[
-                                styles.optionLabel,
-                                selected && styles.selectedLabel,
-                              ]}
-                            >
-                              {option.label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  )}
+            {ALWAYS_PUBLIC.map((title) => (
+              <Pressable
+                key={title}
+                accessibilityRole="button"
+                accessibilityLabel={`${title} 공개`}
+                style={[styles.item, styles.row]}
+                onPress={() =>
+                  showAlert(title, "운동 메이트에게 항상 공개되는 정보예요.")
+                }
+              >
+                <Text style={styles.label}>{title}</Text>
+                <Text style={styles.value}>공개 ▾</Text>
+              </Pressable>
+            ))}
+            <View style={styles.item}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`활동 지역 ${regionPublic ? "구·동 단위" : "비공개"}`}
+                aria-expanded={open}
+                style={styles.row}
+                onPress={() => setOpen(!open)}
+              >
+                <Text style={styles.label}>활동 지역</Text>
+                <Text style={styles.value}>
+                  {regionPublic ? "구·동 단위" : "비공개"} {open ? "▴" : "▾"}
+                </Text>
+              </Pressable>
+              {open && (
+                <View style={styles.options}>
+                  {OPTIONS.map(({ label, value }) => {
+                    const selected = value === regionPublic;
+                    return (
+                      <Pressable
+                        key={label}
+                        accessibilityRole="radio"
+                        aria-checked={selected}
+                        style={[styles.option, selected && styles.selected]}
+                        onPress={() => {
+                          setChange(value);
+                          setOpen(false);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.optionLabel,
+                            selected && styles.selectedLabel,
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-              );
-            })}
+              )}
+            </View>
           </View>
           <Text style={styles.sub}>
             정확한 주소와 실시간 위치는 프로필에 표시하지 않아요.
@@ -129,39 +136,52 @@ export default function PrivacySettingsScreen() {
           onRetry={me.refetch}
         />
       )}
-    </Screen>
+    </SettingsScreen>
   );
 }
 
 const styles = StyleSheet.create({
   notice: {
-    padding: 16,
+    height: 65,
+    marginBottom: 39,
+    paddingTop: 12,
+    paddingHorizontal: 14,
     borderRadius: 15,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: settingsColors.soft,
   },
-  noticeText: { fontSize: 12, fontWeight: "700", color: colors.text },
-  heading: { fontSize: 15, fontWeight: "800", color: colors.text },
-  item: { borderBottomWidth: 1, borderBottomColor: colors.line },
+  noticeText: { fontSize: 12, fontWeight: "700", color: settingsColors.text },
+  heading: {
+    fontSize: 14.7,
+    lineHeight: 21,
+    fontWeight: "700",
+    color: settingsColors.text,
+  },
+  item: { borderBottomWidth: 1, borderBottomColor: settingsColors.line },
   row: {
-    minHeight: 64,
+    height: 66,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  label: { fontSize: 14, color: colors.text },
-  value: { fontSize: 13, color: colors.subText },
+  label: { fontSize: 13, color: settingsColors.text },
+  value: { fontSize: 12, color: settingsColors.subText },
   options: { flexDirection: "row", gap: 8, paddingBottom: 14 },
   option: {
     flex: 1,
-    minHeight: 44,
+    height: 42,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 14,
+    borderRadius: 15,
     backgroundColor: colors.surface,
   },
   selected: { backgroundColor: colors.text },
-  optionLabel: { fontSize: 13, color: colors.text },
-  selectedLabel: { fontWeight: "700", color: colors.white },
-  sub: { fontSize: 12, color: colors.subText },
-  error: { fontSize: 13, color: colors.danger, textAlign: "center" },
+  optionLabel: { fontSize: 13, color: settingsColors.text },
+  selectedLabel: { fontWeight: "500", color: colors.white },
+  sub: { marginTop: 41, fontSize: 11, color: settingsColors.subText },
+  error: {
+    marginBottom: 8,
+    fontSize: 12,
+    color: colors.danger,
+    textAlign: "center",
+  },
 });
