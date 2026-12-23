@@ -5,7 +5,7 @@ import { useRegions } from "@/hooks/useRegions";
 import type { PageResponse, PostSummary, Region } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -270,7 +270,8 @@ export default function MyMeetingsScreen() {
   const router = useRouter();
   const { labelOf } = useRegions();
 
-  const [activeTab, setActiveTab] = useState<MeetingStatus>("참가한 모임");
+  const { tab: requestedTab } = useLocalSearchParams<{ tab?: string }>();
+  const activeTab = TABS.find((tab) => tab === requestedTab) ?? "참가한 모임";
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
@@ -372,7 +373,7 @@ export default function MyMeetingsScreen() {
               <Pressable
                 key={tab}
                 style={[styles.tab, selected && styles.selectedTab]}
-                onPress={() => setActiveTab(tab)}
+                onPress={() => router.setParams({ tab })}
               >
                 <Text
                   style={[styles.tabText, selected && styles.selectedTabText]}

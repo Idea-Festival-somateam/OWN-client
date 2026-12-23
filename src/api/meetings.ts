@@ -125,9 +125,7 @@ export const updateMeeting = async (
   postId: number,
   data: UpdatePostRequest,
 ): Promise<PostDetail> => {
-  if (USE_MOCK) {
-    throw new Error("모임 수정 Mock API는 아직 구현되지 않았습니다.");
-  }
+  if (USE_MOCK) return mockMeetings.updateMeeting(postId, data);
 
   const response = await meetingApi.patch(`/v1/posts/${postId}`, data);
 
@@ -139,9 +137,7 @@ export const updateMeetingSchedule = async (
   postId: number,
   data: UpdateScheduleRequest,
 ): Promise<UpdateScheduleResponse> => {
-  if (USE_MOCK) {
-    throw new Error("일정 변경 Mock API는 아직 구현되지 않았습니다.");
-  }
+  if (USE_MOCK) return mockMeetings.updateMeetingSchedule(postId, data);
 
   const response = await meetingApi.patch(`/v1/posts/${postId}/schedule`, data);
 

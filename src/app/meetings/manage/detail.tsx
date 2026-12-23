@@ -287,11 +287,9 @@ export default function MeetingDetailScreen() {
 
   const hasStarted = new Date(meeting.startAt).getTime() <= clock;
 
-  // 모집 취소 및 삭제 가능 여부
-  const canManage =
-    isAuthor &&
-    !hasStarted &&
-    (meeting.status === "OPEN" || meeting.status === "CLOSED");
+  const canEdit =
+    isAuthor && (meeting.status === "OPEN" || meeting.status === "CLOSED");
+  const canManage = canEdit && !hasStarted;
 
   // 모임장 외 참가자가 없다면 삭제
   const isDelete = meeting.confirmedCount <= 1;
@@ -531,7 +529,7 @@ export default function MeetingDetailScreen() {
 
       {/* 하단 액션 버튼 */}
       {/* 모임 수정 버튼 */}
-      {isAuthor && (
+      {canEdit && (
         <View style={styles.footer}>
           <Pressable
             style={styles.editButton}
@@ -544,7 +542,7 @@ export default function MeetingDetailScreen() {
               })
             }
           >
-            <Text style={styles.editButtonText}>모임 수정하기</Text>
+            <Text style={styles.editButtonText}>모임 정보 수정</Text>
           </Pressable>
         </View>
       )}
