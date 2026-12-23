@@ -15,6 +15,10 @@ let notifications: NotificationSettings = {
   clubPromotion: true,
   postShortage: true,
   autoPromotionSent: true,
+  clubJoinRequest: true,
+  clubJoinResult: true,
+  gameReview: true,
+  alliance: true,
 };
 
 let blocked: BlockedUser[] = [

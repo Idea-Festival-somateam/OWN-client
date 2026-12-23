@@ -1,3 +1,4 @@
+import { MenuRow } from "@/components/BottomSheet";
 import { PostInfo } from "@/components/PostOptions";
 import { toApiError } from "@/api/client";
 import { cancelParticipation, getMeetingDetail } from "@/api/meetings";
@@ -451,6 +452,18 @@ export default function MyMeetingDetailScreen() {
             <Text style={styles.infoValue}>{participants}</Text>
           </View>
         </View>
+
+        {!!meeting.club && meeting.status !== "CANCELLED" && isConfirmed && (
+          <MenuRow
+            label="출석 기록"
+            onPress={() =>
+              router.push({
+                pathname: "/meetings/manage/attendance",
+                params: { postId: String(meeting.postId) },
+              })
+            }
+          />
+        )}
 
         {/* 안내 문구 */}
         <Text style={styles.guideText}>{guideText}</Text>

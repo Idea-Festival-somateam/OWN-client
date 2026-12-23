@@ -6,7 +6,12 @@ import { useSession } from "@/stores/session";
 // 채팅 서버(Nest)의 Socket.IO. 네임스페이스는 /chat, 연결할 때 auth: { token }.
 
 export type RoomMember = { userId: number; lastReadMessageId: number | null };
-export type JoinResult = { readOnly: boolean; members: RoomMember[] };
+export type JoinResult = {
+  readOnly: boolean;
+  /** 타임아웃으로 이 방에 보낼 수 없는 끝 시간. 보낼 수 있으면 null */
+  timeoutUntil?: string | null;
+  members: RoomMember[];
+};
 type Failure = { error: { code: string; message: string } };
 
 const ERROR_TEXT: Record<string, string> = {
@@ -17,6 +22,7 @@ const ERROR_TEXT: Record<string, string> = {
   MESSAGE_EMPTY: "메시지를 입력해 주세요.",
   MESSAGE_TOO_LONG: "메시지는 1000자까지 보낼 수 있어요.",
   NOT_MESSAGE_SENDER: "내가 보낸 메시지만 지울 수 있어요.",
+  USER_TIMED_OUT: "지금은 댓글과 채팅을 쓸 수 없어요.",
   UNAUTHORIZED: "다시 로그인해 주세요.",
   TOKEN_EXPIRED: "다시 로그인해 주세요.",
 };

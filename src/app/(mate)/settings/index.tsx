@@ -48,6 +48,7 @@ export default function Settings() {
       <View style={styles.divided}>
         <Text style={styles.heading}>서비스</Text>
         <Item title="개인정보 공개 설정" href="/settings/privacy" />
+        <Item title="AI 사용 안내" href="/ai-guide" />
         <Item title="로그아웃" onPress={signOut} disabled={leaving} />
       </View>
       <Pressable

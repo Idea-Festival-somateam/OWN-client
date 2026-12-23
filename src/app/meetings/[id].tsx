@@ -1,3 +1,4 @@
+import { InfoBox } from "@/components/InfoBox";
 import { PostInfo } from "@/components/PostOptions";
 import { PromotionActions } from "@/components/promotion/Actions";
 import { canManagePost } from "@/utils/postOptions";
@@ -126,7 +127,7 @@ export default function MeetingDetail() {
     !member &&
     !query.data?.joinable?.available &&
     (reason === "CLUB_MEMBERS_ONLY"
-      ? "클럽 멤버만 참가할 수 있어요."
+      ? "클럽 멤버와 연합 클럽 멤버만 참가할 수 있어요."
       : reason === "CLUB_KICKED"
         ? "이 클럽 모임에는 참가할 수 없어요."
         : reason === "CONDITION_NOT_MET" &&
@@ -516,6 +517,12 @@ export default function MeetingDetail() {
           },
         ]}
       >
+        {query.data?.viaAlliance && !member && !isClosed && !restricted && (
+          <InfoBox
+            title="연합 클럽 멤버라서 참가할 수 있어요"
+            body="내 클럽과 연합한 클럽의 모임이에요."
+          />
+        )}
         <Pressable
           style={[styles.joinButton, isClosed && styles.closedButton]}
           onPress={handleJoin}
@@ -872,6 +879,7 @@ const styles = StyleSheet.create({
   bottomArea: {
     paddingHorizontal: 28,
     paddingTop: 10,
+    gap: 10,
     backgroundColor: COLORS.white,
   },
 

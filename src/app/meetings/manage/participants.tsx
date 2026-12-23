@@ -1,6 +1,7 @@
 import { useClock } from "@/api/useClock";
 import { toApiError } from "@/api/client";
 import { getMeetingDetail, getMeetingParticipants } from "@/api/meetings";
+import { attendanceShortText } from "@/utils/gameRecord";
 import type { Participant, PostDetail } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -254,7 +255,13 @@ export default function ParticipantsScreen() {
 
           {participants.length > 0 ? (
             participants.map((participant, index) => (
-              <View key={participant.userId} style={styles.memberRow}>
+              <Pressable
+                key={participant.userId}
+                accessibilityRole="button"
+                accessibilityLabel={`${participant.nickname} 프로필`}
+                style={styles.memberRow}
+                onPress={() => router.push(`/users/${participant.userId}`)}
+              >
                 <ParticipantProfile
                   key={`${participant.userId}-${participant.profileImageUrl}`}
                   participant={participant}
@@ -265,10 +272,18 @@ export default function ParticipantsScreen() {
                   <Text style={styles.memberName}>{participant.nickname}</Text>
 
                   <Text style={styles.memberRole}>
-                    {participant.isAuthor ? "모임장" : "참가 확정"}
+                    {participant.attendance
+                      ? attendanceShortText(participant.attendance)
+                      : participant.isAuthor
+                        ? "모임장"
+                        : "참가 확정"}
                   </Text>
                 </View>
-              </View>
+                {participant.attendance && participant.isAuthor && (
+                  <Text style={styles.authorBadge}>작성자</Text>
+                )}
+                <Ionicons name="chevron-forward" size={16} color="#999999" />
+              </Pressable>
             ))
           ) : (
             <View style={styles.emptyContainer}>
@@ -384,6 +399,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: "#333333",
+  },
+
+  authorBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    overflow: "hidden",
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#F37448",
+    backgroundColor: "#FFF0ED",
   },
 
   memberInfo: {
