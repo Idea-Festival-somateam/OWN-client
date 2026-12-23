@@ -130,6 +130,11 @@ function addAuth(client: AxiosInstance) {
 addAuth(api);
 addAuth(chatApi);
 
+/** 서버에 닿지 못한 실패(오프라인·연결 끊김)인지. 서버가 보낸 오류는 false다 */
+export function isNetworkError(error: unknown) {
+  return !!error && toApiError(error).code === "NETWORK";
+}
+
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (isAxiosError(error)) {

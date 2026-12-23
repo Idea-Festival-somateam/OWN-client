@@ -23,7 +23,9 @@ import UserIcon from "../../../image/Icon user.svg";
 import PinIcon from "../../../image/pin.svg";
 
 import { useSports } from "@/api/usePosts";
+import { isNetworkError } from "@/api/client";
 import { ListStatus } from "@/components/ListStatus";
+import { NetworkErrorBar } from "@/components/NetworkErrorBar";
 import { MyLocation } from "@/components/MyLocation";
 import { PostThumbnail } from "@/components/PostThumbnail";
 import { usePosts } from "@/hooks/usePosts";
@@ -115,6 +117,11 @@ export default function Home() {
     q: query || undefined,
     sport: sports.find((sport) => sport.name === selectedCategory)?.code,
   });
+
+  // 서버에 닿지 못했으면 아래에 연결 오류 안내를 띄운다. 재시도는 지금 조건 그대로 다시 받는다.
+  const offline = isNetworkError(meetings.error);
+  const retrying = meetings.isFetching;
+  const retryList = () => meetings.refetch();
 
   // 검색창 외부 터치 시 키보드 닫기
   const dismissKeyboard = () => {
@@ -223,6 +230,7 @@ export default function Home() {
               query ? "검색 결과가 없어요." : "아직 모집 중인 모임이 없어요."
             }
             onRetry={meetings.refetch}
+            networkErrorBar
           />
         )}
 
@@ -276,6 +284,14 @@ export default function Home() {
           </Text>
         )}
       </ScrollView>
+
+      {!keyboardVisible && offline && (
+        <NetworkErrorBar
+          onRetry={retryList}
+          retrying={retrying}
+          style={{ bottom: Math.max(insets.bottom, 6) + 72 }}
+        />
+      )}
 
       {/* 하단 내비게이션 */}
       {!keyboardVisible && (
