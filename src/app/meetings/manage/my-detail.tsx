@@ -1,9 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useClock } from "@/api/useClock";
-import { useRegions } from "@/hooks/useRegions";
 import { toApiError } from "@/api/client";
 import { cancelParticipation, getMeetingDetail } from "@/api/meetings";
+import { useClock } from "@/api/useClock";
+import { useRegions } from "@/hooks/useRegions";
 import type { Level, PostDetail } from "@/types/meeting";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -194,7 +194,7 @@ export default function MyMeetingDetailScreen() {
             <Ionicons name="chevron-back" size={24} color="#141619" />
           </Pressable>
 
-          <Text style={styles.pageTitle}>내 모임 상세</Text>
+          <Text style={styles.pageTitle}>모임 상세</Text>
         </View>
 
         <View style={styles.centerContainer}>
@@ -217,7 +217,7 @@ export default function MyMeetingDetailScreen() {
             <Ionicons name="chevron-back" size={24} color="#141619" />
           </Pressable>
 
-          <Text style={styles.pageTitle}>내 모임 상세</Text>
+          <Text style={styles.pageTitle}>모임 상세</Text>
         </View>
 
         <View style={styles.centerContainer}>
@@ -388,7 +388,7 @@ export default function MyMeetingDetailScreen() {
         </Pressable>
 
         {/* 화면 제목 */}
-        <Text style={styles.pageTitle}>내 모임 상세</Text>
+        <Text style={styles.pageTitle}>모임 상세</Text>
 
         <Text style={styles.subtitle}>{subtitle}</Text>
 
