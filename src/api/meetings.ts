@@ -1,5 +1,6 @@
 import { ApiError, api as meetingApi, USE_MOCK } from "@/api/client";
 import { mockMeetings } from "@/api/mockMeetings";
+import { photoForm } from "@/utils/photoForm";
 
 import type {
   CancelParticipationResponse,
@@ -228,15 +229,8 @@ export const uploadMeetingImage = async (file: {
     return { imageUrl: file.uri };
   }
 
-  const formData = new FormData();
-
-  formData.append("file", {
-    uri: file.uri,
-    name: file.name,
-    type: file.type,
-  } as unknown as Blob);
-
-  const response = await meetingApi.post("/v1/posts/images", formData, {
+  const form = await photoForm(file);
+  const response = await meetingApi.post("/v1/posts/images", form, {
     headers: {
       "Content-Type": "multipart/form-data",
     },

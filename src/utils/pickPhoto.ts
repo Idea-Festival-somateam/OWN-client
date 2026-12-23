@@ -2,7 +2,8 @@ import {
   launchImageLibraryAsync,
   UIImagePickerPreferredAssetRepresentationMode,
 } from "expo-image-picker";
-import { Alert } from "react-native";
+
+import { showAlert } from "@/utils/dialog";
 
 const MAX_SIZE = 5 * 1024 * 1024;
 
@@ -27,16 +28,16 @@ export async function pickPhoto(): Promise<Photo | null> {
       (uri.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg");
 
     if (type !== "image/jpeg" && type !== "image/png") {
-      Alert.alert("사진 확인", "jpg, png 사진만 올릴 수 있어요.");
+      showAlert("사진 확인", "jpg, png 사진만 올릴 수 있어요.");
       return null;
     }
     if (fileSize && fileSize > MAX_SIZE) {
-      Alert.alert("사진 확인", "5MB 이하 사진만 올릴 수 있어요.");
+      showAlert("사진 확인", "5MB 이하 사진만 올릴 수 있어요.");
       return null;
     }
     return { uri, type };
   } catch {
-    Alert.alert("사진을 불러오지 못했어요", "잠시 후 다시 시도해 주세요.");
+    showAlert("사진을 불러오지 못했어요", "잠시 후 다시 시도해 주세요.");
     return null;
   }
 }
