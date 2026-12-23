@@ -141,6 +141,12 @@ export default function ChatRoomScreen() {
     : "";
 
   const info = room.data;
+  const headerId = info?.type === "GROUP" ? info.postId : info?.partnerId;
+  const openHeader = () => {
+    if (!headerId || headerId < 1) return;
+    if (info?.type === "GROUP") router.push(`/meetings/${headerId}`);
+    else router.push(`/users/${headerId}`);
+  };
   // 목록 응답에는 참가자 수가 없어서, 방에 들어가 받은 멤버 수를 쓴다.
   const memberCount = info?.memberCount || members.length;
   // 실서버: 이 메시지를 아직 안 읽은 사람 수를 멤버별 읽은 위치로 계산한다. (보낸 사람은 뺀다)
@@ -174,7 +180,18 @@ export default function ChatRoomScreen() {
     return (
       <View>
         {newDay && <Text style={styles.day}>{formatDate(item.sentAt)}</Text>}
-        {!mine && <Text style={styles.sender}>{item.senderName}</Text>}
+        {!mine && info?.type === "GROUP" && item.senderId > 0 ? (
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={4}
+            style={styles.senderLink}
+            onPress={() => router.push(`/users/${item.senderId}`)}
+          >
+            <Text style={styles.sender}>{item.senderName}</Text>
+          </Pressable>
+        ) : (
+          !mine && <Text style={styles.sender}>{item.senderName}</Text>
+        )}
         <View style={[styles.line, mine && styles.lineMine]}>
           {mine && meta}
           <Pressable
@@ -226,8 +243,9 @@ export default function ChatRoomScreen() {
           </Pressable>
           <Pressable
             style={styles.flex}
-            disabled={!info?.partnerId}
-            onPress={() => router.push(`/users/${info?.partnerId}`)}
+            accessibilityRole="link"
+            disabled={!headerId || headerId < 1}
+            onPress={openHeader}
           >
             <Text style={styles.title} numberOfLines={1}>
               {info?.title}
@@ -324,6 +342,7 @@ const styles = StyleSheet.create({
     color: colors.subText,
     marginVertical: 8,
   },
+  senderLink: { alignSelf: "flex-start" },
   sender: { fontSize: 12, color: colors.text, marginBottom: 4 },
   line: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
   lineMine: { justifyContent: "flex-end" },
