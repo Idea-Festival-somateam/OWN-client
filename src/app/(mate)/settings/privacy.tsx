@@ -14,20 +14,27 @@ import {
 import { colors } from "@/constants/theme";
 import { showAlert } from "@/utils/dialog";
 
-// 닉네임·한 줄 소개·관심 운동은 서버에서 항상 공개되고, 활동 지역만 숨길 수 있다.
-// 성별·나이대 공개는 프로필 수정 화면에서 바꾼다.
+// 닉네임·한 줄 소개·관심 운동은 서버에서 항상 공개된다.
+// 활동 지역·성별·나이대는 이 화면에서 공개 여부를 정한다.
 const ALWAYS_PUBLIC = ["닉네임", "한 줄 소개", "관심 운동"];
 
-const OPTIONS = [
+type Option = { label: string; value: boolean };
+
+const REGION_OPTIONS: Option[] = [
   { label: "구·동 단위", value: true },
+  { label: "비공개", value: false },
+];
+const PUBLIC_OPTIONS: Option[] = [
+  { label: "공개", value: true },
   { label: "비공개", value: false },
 ];
 
 export default function PrivacySettingsScreen() {
   const cache = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: getMyProfile });
-  const [change, setChange] = useState<boolean>();
-  const [open, setOpen] = useState(false);
+  const [regionChange, setRegionChange] = useState<boolean>();
+  const [genderChange, setGenderChange] = useState<boolean>();
+  const [ageChange, setAgeChange] = useState<boolean>();
   const save = useMutation({
     mutationFn: updateVisibility,
     onSuccess: () => {
@@ -36,7 +43,9 @@ export default function PrivacySettingsScreen() {
     },
   });
 
-  const regionPublic = change ?? me.data?.regionPublic;
+  const regionPublic = regionChange ?? me.data?.regionPublic;
+  const genderPublic = genderChange ?? me.data?.genderPublic;
+  const agePublic = ageChange ?? me.data?.agePublic;
 
   return (
     <SettingsScreen
@@ -52,7 +61,9 @@ export default function PrivacySettingsScreen() {
             <SettingsButton
               label="공개 설정 저장"
               loading={save.isPending}
-              onPress={() => save.mutate({ regionPublic })}
+              onPress={() =>
+                save.mutate({ regionPublic, genderPublic, agePublic })
+              }
             />
           </>
         )
@@ -81,48 +92,24 @@ export default function PrivacySettingsScreen() {
                 <Text style={styles.value}>공개 ▾</Text>
               </Pressable>
             ))}
-            <View style={styles.item}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`활동 지역 ${regionPublic ? "구·동 단위" : "비공개"}`}
-                aria-expanded={open}
-                style={styles.row}
-                onPress={() => setOpen(!open)}
-              >
-                <Text style={styles.label}>활동 지역</Text>
-                <Text style={styles.value}>
-                  {regionPublic ? "구·동 단위" : "비공개"} {open ? "▴" : "▾"}
-                </Text>
-              </Pressable>
-              {open && (
-                <View style={styles.options}>
-                  {OPTIONS.map(({ label, value }) => {
-                    const selected = value === regionPublic;
-                    return (
-                      <Pressable
-                        key={label}
-                        accessibilityRole="radio"
-                        aria-checked={selected}
-                        style={[styles.option, selected && styles.selected]}
-                        onPress={() => {
-                          setChange(value);
-                          setOpen(false);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.optionLabel,
-                            selected && styles.selectedLabel,
-                          ]}
-                        >
-                          {label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
-            </View>
+            <VisibilityRow
+              label="활동 지역"
+              value={regionPublic}
+              options={REGION_OPTIONS}
+              onChange={setRegionChange}
+            />
+            <VisibilityRow
+              label="성별"
+              value={genderPublic}
+              options={PUBLIC_OPTIONS}
+              onChange={setGenderChange}
+            />
+            <VisibilityRow
+              label="나이대"
+              value={agePublic}
+              options={PUBLIC_OPTIONS}
+              onChange={setAgeChange}
+            />
           </View>
           <Text style={styles.sub}>
             정확한 주소와 실시간 위치는 프로필에 표시하지 않아요.
@@ -137,6 +124,63 @@ export default function PrivacySettingsScreen() {
         />
       )}
     </SettingsScreen>
+  );
+}
+
+// 누르면 선택지가 펼쳐지는 공개 여부 한 줄.
+function VisibilityRow({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: boolean | undefined;
+  options: Option[];
+  onChange: (value: boolean) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.value === value)?.label ?? "";
+  return (
+    <View style={styles.item}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label} ${current}`}
+        aria-expanded={open}
+        style={styles.row}
+        onPress={() => setOpen(!open)}
+      >
+        <Text style={styles.label}>{label}</Text>
+        <Text style={styles.value}>
+          {current} {open ? "▴" : "▾"}
+        </Text>
+      </Pressable>
+      {open && (
+        <View style={styles.options}>
+          {options.map((o) => {
+            const selected = o.value === value;
+            return (
+              <Pressable
+                key={o.label}
+                accessibilityRole="radio"
+                aria-checked={selected}
+                style={[styles.option, selected && styles.selected]}
+                onPress={() => {
+                  onChange(o.value);
+                  setOpen(false);
+                }}
+              >
+                <Text
+                  style={[styles.optionLabel, selected && styles.selectedLabel]}
+                >
+                  {o.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </View>
   );
 }
 
