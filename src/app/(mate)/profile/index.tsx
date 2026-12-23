@@ -44,7 +44,22 @@ export default function MyProfileScreen() {
   }
 
   return (
-    <Screen title="마이페이지" footer={<BottomNavigation activeTab="my" />}>
+    <Screen
+      top={
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>마이페이지</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="설정"
+            hitSlop={12}
+            onPress={() => router.push("/settings" as never)}
+          >
+            <Text style={styles.more}>···</Text>
+          </Pressable>
+        </View>
+      }
+      footer={<BottomNavigation activeTab="my" />}
+    >
       {me.isPending && <ActivityIndicator />}
       {me.isError && (
         <>
@@ -85,6 +100,14 @@ export default function MyProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  headerTitle: { fontSize: 22, fontWeight: "800", color: colors.text },
+  more: { fontSize: 24, fontWeight: "800", color: colors.text },
   buttons: { flexDirection: "row", gap: 10 },
   button: {
     flex: 1,
