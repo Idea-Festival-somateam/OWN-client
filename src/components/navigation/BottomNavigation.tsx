@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import ChatIcon from "../../../image/Icon chat.svg";
 import HomeIcon from "../../../image/Icon home.svg";
@@ -31,25 +31,23 @@ export default function BottomNavigation({
   const router = useRouter();
 
   const handleTabPress = (tab: TabName) => {
-    switch (tab) {
-      case "my":
-        router.push("/profile");
-        break;
+    if (tab === activeTab) return;
 
+    switch (tab) {
       case "home":
         router.replace("/home");
         break;
-
-      case "chat":
-        router.push("/chats");
-        break;
-
       case "search":
+        router.replace("/explore");
+        break;
       case "map":
-        Alert.alert(
-          "준비 중",
-          `${TABS.find((item) => item.name === tab)?.label} 화면은 아직 개발 중이에요.`,
-        );
+        router.replace("/map");
+        break;
+      case "chat":
+        router.replace("/chats");
+        break;
+      case "my":
+        router.replace("/profile");
         break;
     }
   };
