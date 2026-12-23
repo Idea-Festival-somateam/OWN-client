@@ -70,6 +70,7 @@ export function toRoom(room: ServerRoom): ChatRoom {
       room.type === "GROUP"
         ? (room.post?.title ?? "")
         : (room.peer?.nickname ?? ""),
+    postId: room.post?.postId ?? null,
     partnerId: room.peer?.userId ?? null,
     memberCount: 0,
     sendBlocked: sendBlockedOf(room),

@@ -12,6 +12,8 @@ export type ChatRoom = {
   type: RoomType;
   /** 단체방은 모임 제목, 1:1은 상대 닉네임 */
   title: string;
+  /** 모임 상세로 이동할 때 쓰는 모집글 번호. 1:1은 null */
+  postId: number | null;
   /** 1:1 상대. 단체방은 null */
   partnerId: number | null;
   /** 참가자 수. 목록 응답에는 없어서 모르면 0 (방에 들어갈 때 받는다) */
