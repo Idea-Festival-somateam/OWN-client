@@ -1,3 +1,4 @@
+import { usePosts } from "@/api/usePosts";
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -6,6 +7,7 @@ import {
   Pressable,
   StyleSheet,
   StatusBar,
+  ScrollView,
   Keyboard,
   Modal,
 } from "react-native";
@@ -31,25 +33,6 @@ const COLORS = {
   subText: "#969DA8",
   border: "#EAECEF",
 };
-
-const meetings = [
-  {
-    id: "1",
-    title: "퇴근 후 가볍게 3km",
-    date: "오늘 19:30",
-    location: "상무공원",
-    category: "러닝",
-    members: "3/6명",
-  },
-  {
-    id: "2",
-    title: "주말 아침 3대3 농구",
-    date: "토요일 09:00",
-    location: "상무공원",
-    category: "농구",
-    members: "4/6명",
-  },
-];
 
 export default function Home() {
   const router = useRouter();
@@ -105,14 +88,8 @@ export default function Home() {
     router.push("/login" as any);
   };
 
-  // 검색어 필터링
-  const filteredMeetings = meetings.filter((meeting) => {
-    return (
-      meeting.title.includes(searchText) ||
-      meeting.location.includes(searchText) ||
-      meeting.category.includes(searchText)
-    );
-  });
+  // 검색어 필터링 (비회원은 카테고리를 고르지 않는다)
+  const { feed, filteredMeetings } = usePosts(searchText, "전체");
 
   // 검색창 외부 터치 시 키보드 닫기
   const dismissKeyboard = () => {
@@ -134,8 +111,7 @@ export default function Home() {
         {/* 위치 */}
         <Pressable style={styles.location} onPress={dismissKeyboard}>
           <PinIcon width={13} height={13} />
-          <Text style={styles.locationText}>광주 서구 치평동</Text>
-          <Text style={styles.arrow}>▾</Text>
+          <Text style={styles.locationText}>광주 전체</Text>
         </Pressable>
 
         {/* 홈 소개 */}
@@ -143,7 +119,7 @@ export default function Home() {
           <Text style={styles.mainTitle}>운동은 같이하면 더 즐거워요</Text>
 
           <Text style={styles.subtitle}>
-            오늘 내 주변에서 열리는 모임을 찾아봐요.
+            광주에서 모집 중인 모임을 찾아봐요.
           </Text>
         </Pressable>
 
@@ -173,7 +149,11 @@ export default function Home() {
       </View>
 
       {/* 홈 콘텐츠 */}
-      <View style={styles.content} onTouchStart={dismissKeyboard}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onTouchStart={dismissKeyboard}
+      >
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleRow}>
             <View style={styles.orangeBar} />
@@ -218,12 +198,25 @@ export default function Home() {
         ))}
 
         {/* 검색 결과가 없을 때 */}
-        {filteredMeetings.length === 0 && (
+        {feed.isFetching && <Text>모임을 불러오는 중이에요.</Text>}
+        {feed.isError ? (
+          <Text onPress={() => feed.refetch()}>모임 조회 실패 · 다시 시도</Text>
+        ) : (
+          feed.hasNextPage && (
+            <Text
+              disabled={feed.isFetching}
+              onPress={() => feed.fetchNextPage()}
+            >
+              더 보기
+            </Text>
+          )
+        )}
+        {!feed.isPending && !feed.isError && filteredMeetings.length === 0 && (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>검색 결과가 없어요.</Text>
           </View>
         )}
-      </View>
+      </ScrollView>
 
       {/* 하단 내비게이션 */}
       {!keyboardVisible && (
@@ -398,8 +391,9 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 28,
+    paddingBottom: 130,
     paddingTop: 5,
   },
 

@@ -1,3 +1,4 @@
+import { useSports } from "@/api/usePosts";
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -5,10 +6,11 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
+  ScrollView,
   StatusBar,
   Keyboard,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
@@ -22,7 +24,21 @@ import ChatIcon from "../../image/Icon chat.svg";
 import UserIcon from "../../image/Icon user.svg";
 import PinIcon from "../../image/pin.svg";
 
-import { useNotificationStore } from "../store/notificationStore";
+import { ListStatus } from "@/components/ListStatus";
+import { PostThumbnail } from "@/components/PostThumbnail";
+import { useFollowingPosts, usePosts } from "@/hooks/usePosts";
+import {
+  formatStart,
+  isClosingSoon,
+  membersLabel,
+  seatsLeft,
+  sportCodeOf,
+  sportIcon,
+  sportLabel,
+} from "@/utils/post";
+import { useSession } from "@/stores/session";
+import { api } from "@/api/client";
+import { useQuery } from "@tanstack/react-query";
 
 const COLORS = {
   black: "#111111",
@@ -35,28 +51,7 @@ const COLORS = {
   border: "#EAECEF",
 };
 
-const categories = ["전체", "러닝", "농구", "배드민턴"];
-
-const meetings = [
-  {
-    id: "1",
-    title: "퇴근 후 가볍게 3km",
-    date: "오늘 19:30",
-    location: "상무공원",
-    category: "러닝",
-    members: "3/6명",
-    tag: "마감 임박",
-  },
-  {
-    id: "2",
-    title: "주말 아침 3대3 농구",
-    date: "토요일 09:00",
-    location: "상무공원",
-    category: "농구",
-    members: "4/6명",
-    tag: "",
-  },
-];
+const fallbackSports = ["전체", "러닝", "농구", "배드민턴"];
 
 function AppIcon({
   name,
@@ -83,16 +78,56 @@ function AppIcon({
 }
 
 export default function Home() {
+  const options = useSports().data;
+  const categories = options?.length
+    ? ["전체", ...options.map((item) => item.name)]
+    : fallbackSports;
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const hasUnread = useNotificationStore((state) =>
-    state.notifications.some((notification) => !notification.isRead),
-  );
+  const isLoggedIn = useSession((s) => s.isLoggedIn);
+  const hasUnread =
+    (useQuery({
+      queryKey: ["unread"],
+      enabled: isLoggedIn,
+      queryFn: async () =>
+        (await api.get<{ count: number }>("/v1/notifications/unread-count"))
+          .data.count,
+      retry: false,
+    }).data ?? 0) > 0;
 
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [searchText, setSearchText] = useState("");
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+  const meetings = usePosts({
+    sport:
+      options?.find((item) => item.name === selectedCategory)?.code ??
+      sportCodeOf(selectedCategory),
+    q: query || undefined,
+    size: 2,
+  });
+  const following = useFollowingPosts(1);
+  const followingPost = following.posts[0];
+
+  const [followingTitle, followingText] = followingPost
+    ? [
+        `${followingPost.author.nickname} 님이 만든 모임`,
+        `${formatStart(followingPost.startAt)} ${sportLabel(followingPost.sport, followingPost.sportOther)} · ${seatsLeft(followingPost)}자리 남음`,
+      ]
+    : following.isLoading
+      ? ["새 모임을 불러오고 있어요", "잠시만 기다려 주세요."]
+      : following.error
+        ? ["새 모임을 불러오지 못했어요", "눌러서 다시 시도해 주세요."]
+        : [
+            "아직 새 모임이 없어요",
+            "메이트를 팔로우하면 새 모임을 여기서 볼 수 있어요.",
+          ];
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener("keyboardDidShow", () =>
@@ -109,8 +144,8 @@ export default function Home() {
     };
   }, []);
 
-  const handleMeetingPress = (id: string) => {
-    router.push(`/meetings/${id}` as any);
+  const handleMeetingPress = (postId: number) => {
+    router.push(`/meetings/${postId}` as const);
   };
 
   const navigate = (page: string) => {
@@ -121,6 +156,7 @@ export default function Home() {
     }
   };
 
+  if (!isLoggedIn) return <Redirect href="/login" />;
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
@@ -144,7 +180,7 @@ export default function Home() {
         {/* 위치 */}
         <Pressable style={styles.location}>
           <PinIcon width={13} height={13} />
-          <Text style={styles.locationText}>광주 서구 치평동</Text>
+          <Text style={styles.locationText}>광주 전체</Text>
         </Pressable>
 
         {/* 홈 소개 */}
@@ -170,7 +206,11 @@ export default function Home() {
         </View>
 
         {/* 카테고리 */}
-        <View style={styles.categoryRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryRow}
+        >
           {categories.map((category) => {
             const selected = selectedCategory === category;
 
@@ -194,11 +234,11 @@ export default function Home() {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
 
       {/* 홈 콘텐츠 */}
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleRow}>
             <View style={styles.orangeBar} />
@@ -211,43 +251,64 @@ export default function Home() {
         </View>
 
         {/* 모집글 목록 */}
-        {meetings.map((meeting, index) => (
+        {meetings.posts.length === 0 && (
+          <ListStatus
+            loading={meetings.isPending}
+            error={meetings.error}
+            emptyText="아직 모집 중인 모임이 없어요."
+            onRetry={meetings.refetch}
+          />
+        )}
+
+        {meetings.posts.map((meeting, index) => (
           <Pressable
-            key={meeting.id}
+            key={meeting.postId}
             style={[
               styles.meetingCard,
-              index === meetings.length - 1 && styles.lastMeetingCard,
+              index === meetings.posts.length - 1 && styles.lastMeetingCard,
             ]}
-            onPress={() => handleMeetingPress(meeting.id)}
+            onPress={() => handleMeetingPress(meeting.postId)}
           >
-            <View style={styles.meetingImage} />
+            <PostThumbnail post={meeting} style={styles.meetingImage} />
 
             <View style={styles.meetingInfo}>
               <Text style={styles.meetingTitle} numberOfLines={1}>
                 {meeting.title}
               </Text>
 
-              <Text style={styles.meetingDate}>
-                {meeting.date} · {meeting.location}
+              <Text style={styles.meetingDate} numberOfLines={1}>
+                {formatStart(meeting.startAt)} · {meeting.place}
               </Text>
 
               <View style={styles.meetingMeta}>
-                <Text style={styles.meetingMetaText}>{meeting.category}</Text>
+                <Text style={styles.meetingMetaText}>
+                  {sportLabel(meeting.sport, meeting.sportOther)}
+                </Text>
 
                 <Text style={styles.metaDot}>·</Text>
 
-                <Text style={styles.meetingMetaText}>{meeting.members}</Text>
+                <Text style={styles.meetingMetaText}>
+                  {membersLabel(meeting)}
+                </Text>
               </View>
             </View>
 
-            {meeting.tag !== "" && (
+            {isClosingSoon(meeting) && (
               <View style={styles.tag}>
-                <Text style={styles.tagText}>{meeting.tag}</Text>
+                <Text style={styles.tagText}>마감 임박</Text>
               </View>
             )}
           </Pressable>
         ))}
 
+        {meetings.hasNextPage && (
+          <Text
+            disabled={meetings.isFetching}
+            onPress={() => meetings.fetchNextPage()}
+          >
+            모임 더 보기
+          </Text>
+        )}
         {/* 팔로잉 메이트 */}
         <View style={styles.followingSection}>
           <View style={styles.sectionHeader}>
@@ -260,22 +321,31 @@ export default function Home() {
 
           <Pressable
             style={styles.followingCard}
-            onPress={() => handleMeetingPress("3")}
+            disabled={!followingPost && !following.error}
+            onPress={() =>
+              followingPost
+                ? handleMeetingPress(followingPost.postId)
+                : following.refetch()
+            }
           >
             <View style={styles.profileCircle}>
-              <Text style={styles.profileEmoji}>🏀</Text>
+              <Text style={styles.profileEmoji}>
+                {followingPost ? sportIcon(followingPost.sport) : "👋"}
+              </Text>
             </View>
 
             <View style={styles.followingInfo}>
-              <Text style={styles.followingTitle}>민지 님이 만든 모임</Text>
+              <Text style={styles.followingTitle} numberOfLines={1}>
+                {followingTitle}
+              </Text>
 
-              <Text style={styles.followingDescription}>
-                금요일 저녁 배드민턴 · 2자리 남음
+              <Text style={styles.followingDescription} numberOfLines={1}>
+                {followingText}
               </Text>
             </View>
           </Pressable>
         </View>
-      </View>
+      </ScrollView>
 
       {/* 키보드가 보일 때 버튼과 내비게이션 숨기기 */}
       {!keyboardVisible && (
@@ -287,7 +357,12 @@ export default function Home() {
                 bottom: Math.max(insets.bottom, 6) + 72,
               },
             ]}
-            onPress={() => router.push("/meetings/create/basic")}
+            onPress={() =>
+              // 모임 만들기는 회원만 할 수 있다. 다 적은 뒤에 막히지 않게 먼저 확인한다
+              router.push(
+                isLoggedIn ? "/meetings/create/sport" : "/login-required",
+              )
+            }
           >
             <AppIcon name="plus" color={COLORS.white} size={27} />
           </Pressable>
@@ -429,7 +504,7 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    flex: 1,
+    paddingBottom: 150,
     paddingHorizontal: 28,
     paddingTop: 5,
   },

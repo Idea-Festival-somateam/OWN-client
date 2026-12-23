@@ -1,4 +1,4 @@
-import { api as meetingApi, USE_MOCK } from "@/api/client";
+import { ApiError, api as meetingApi, USE_MOCK } from "@/api/client";
 import { mockMeetings } from "@/api/mockMeetings";
 
 import type {
@@ -12,6 +12,7 @@ import type {
   PageResponse,
   Participant,
   PostDetail,
+  PostListParams,
   PostSummary,
   RegionOption,
   SportOption,
@@ -34,6 +35,28 @@ export const getRegions = async (): Promise<RegionOption[]> => {
   if (USE_MOCK) return mockMeetings.getRegions();
 
   const response = await meetingApi.get("/v1/regions");
+  return response.data;
+};
+
+// 모집글 목록·검색 (로그인하지 않아도 볼 수 있다)
+export const getPosts = async (
+  params?: PostListParams,
+): Promise<PageResponse<PostSummary>> => {
+  if (USE_MOCK) return mockMeetings.getPosts(params);
+
+  const response = await meetingApi.get("/v1/posts", { params });
+
+  return response.data;
+};
+
+// 팔로우한 사람들의 모집 중인 글 (로그인 필요)
+export const getFollowingPosts = async (
+  params?: Pick<PostListParams, "page" | "size">,
+): Promise<PageResponse<PostSummary>> => {
+  if (USE_MOCK) return mockMeetings.getFollowingPosts(params);
+
+  const response = await meetingApi.get("/v1/posts/following", { params });
+
   return response.data;
 };
 
@@ -157,7 +180,17 @@ export const joinMeeting = async (
     throw new Error("참가 신청 Mock API는 아직 구현되지 않았습니다.");
   }
 
-  const response = await meetingApi.post(`/v1/posts/${postId}/participations`);
+  const response = await meetingApi.post<JoinPostResponse>(
+    `/v1/posts/${postId}/participations`,
+  );
+  if (
+    response.data?.status !== "CONFIRMED" ||
+    response.data.post?.postId !== postId
+  )
+    throw new ApiError(
+      "JOIN_UNKNOWN",
+      "내 모임에서 참가 결과를 확인해 주세요.",
+    );
 
   return response.data;
 };
@@ -184,7 +217,7 @@ export const uploadMeetingImage = async (file: {
   type: string;
 }): Promise<UploadPostImageResponse> => {
   if (USE_MOCK) {
-    throw new Error("이미지 업로드 Mock API는 아직 구현되지 않았습니다.");
+    return { imageUrl: file.uri };
   }
 
   const formData = new FormData();
@@ -193,12 +226,14 @@ export const uploadMeetingImage = async (file: {
     uri: file.uri,
     name: file.name,
     type: file.type,
-  } as any);
+  } as unknown as Blob);
 
   const response = await meetingApi.post("/v1/posts/images", formData, {
     headers: {
       "Content-Type": "multipart/form-data",
     },
+    // 사진은 최대 5MB라 느린 통신에서는 기본 10초로 모자란다
+    timeout: 60000,
   });
 
   return response.data;

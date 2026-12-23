@@ -8,6 +8,7 @@ import type {
   Participant,
   PostConditions,
   PostDetail,
+  PostListParams,
   PostSummary,
   RegionOption,
   SportOption,
@@ -262,6 +263,54 @@ function findPost(postId: number): PostDetail {
 }
 
 export const mockMeetings = {
+  // 모집글 목록·검색
+  async getPosts(params: PostListParams = {}) {
+    await delay();
+
+    const q = params.q?.trim().toLowerCase();
+    const day = (post: PostDetail) =>
+      new Date(new Date(post.startAt).getTime() + 9 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+
+    const levels = ["ENTRY", "BEGINNER", "INTERMEDIATE", "ADVANCED"];
+    const canJoin = ({ conditions: { levelMin, levelMax } }: PostDetail) => {
+      if (!params.level) return true;
+      const mine = levels.indexOf(params.level);
+      return (
+        (!levelMin || mine >= levels.indexOf(levelMin)) &&
+        (!levelMax || mine <= levels.indexOf(levelMax))
+      );
+    };
+
+    const items = posts.filter(
+      (post) =>
+        (params.status === "ALL"
+          ? post.status !== "CANCELLED"
+          : post.status === (params.status ?? "OPEN")) &&
+        (!q || post.title.toLowerCase().includes(q)) &&
+        (!params.sport || params.sport.split(",").includes(post.sport)) &&
+        (!params.region || params.region.split(",").includes(post.region)) &&
+        canJoin(post) &&
+        (!params.dateFrom || day(post) >= params.dateFrom) &&
+        (!params.dateTo || day(post) <= params.dateTo),
+    );
+    if (params.sort === "DEADLINE_SOON") {
+      items.sort((a, b) => Date.parse(a.deadlineAt) - Date.parse(b.deadlineAt));
+    }
+
+    return copy(paginate(items.map(toSummary), params.page, params.size));
+  },
+
+  // 팔로우한 사람들의 모집글
+  async getFollowingPosts(
+    params: Pick<PostListParams, "page" | "size"> = {},
+  ): Promise<PageResponse<PostSummary>> {
+    await delay();
+
+    return paginate<PostSummary>([], params.page, params.size);
+  },
+
   // 모임 생성
   async createMeeting(data: CreatePostRequest): Promise<PostDetail> {
     await delay();
@@ -398,15 +447,21 @@ export const mockMeetings = {
     await delay();
 
     return [
-      { code: "RUNNING", name: "러닝" },
-      { code: "BASKETBALL", name: "농구" },
-      { code: "BADMINTON", name: "배드민턴" },
-      { code: "CYCLING", name: "사이클" },
-      { code: "SOCCER", name: "축구" },
-      { code: "HIKING", name: "등산" },
-      { code: "FITNESS", name: "헬스" },
-      { code: "TENNIS", name: "테니스" },
-      { code: "OTHER", name: "기타" },
+      { code: "러닝", name: "러닝" },
+      { code: "농구", name: "농구" },
+      { code: "배드민턴", name: "배드민턴" },
+      { code: "축구", name: "축구" },
+      { code: "풋살", name: "풋살" },
+      { code: "테니스", name: "테니스" },
+      { code: "탁구", name: "탁구" },
+      { code: "자전거", name: "자전거" },
+      { code: "등산", name: "등산" },
+      { code: "수영", name: "수영" },
+      { code: "헬스", name: "헬스" },
+      { code: "요가", name: "요가" },
+      { code: "배구", name: "배구" },
+      { code: "클라이밍", name: "클라이밍" },
+      { code: "기타", name: "기타" },
     ];
   },
 

@@ -1,11 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useClock } from "@/api/useClock";
+import { useSession } from "@/stores/session";
+import { useSports } from "@/api/usePosts";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
   TextInput,
   Pressable,
-  ScrollView,
   StyleSheet,
+  ScrollView,
   StatusBar,
   Keyboard,
   TouchableWithoutFeedback,
@@ -22,6 +25,20 @@ import ChatIcon from "../../image/Icon chat.svg";
 import UserIcon from "../../image/Icon user.svg";
 import MateBlue from "../../image/mate blue.svg";
 
+import { ListStatus } from "@/components/ListStatus";
+import { PostThumbnail } from "@/components/PostThumbnail";
+import { usePosts } from "@/hooks/usePosts";
+import { useRegions } from "@/hooks/useRegions";
+import {
+  closedLabel,
+  dateRange,
+  formatStart,
+  levelCodeOf,
+  membersLabel,
+  sportCodeOf,
+  sportLabel,
+} from "@/utils/post";
+
 const COLORS = {
   black: "#111111",
   white: "#FFFFFF",
@@ -31,112 +48,23 @@ const COLORS = {
   border: "#EAECEF",
 };
 
-const categories = ["전체", "러닝", "농구", "배드민턴"];
+const fallbackSports = ["전체", "러닝", "농구", "배드민턴"];
 
-const meetings = [
-  {
-    id: "1",
-    title: "퇴근 후 가볍게 3km",
-    date: "오늘 19:30",
-    distance: "1.2km",
-    category: "러닝",
-    members: "3/6명",
-  },
-  {
-    id: "2",
-    title: "주말 아침 3대3 농구",
-    date: "토요일 09:00",
-    distance: "1.8km",
-    category: "농구",
-    members: "4/6명",
-  },
-  {
-    id: "3",
-    title: "초보끼리 배드민턴",
-    date: "일요일 10:00",
-    distance: "2.4km",
-    category: "배드민턴",
-    members: "2/4명",
-  },
-  {
-    id: "4",
-    title: "저녁 한강 러닝 모임",
-    date: "오늘 20:00",
-    distance: "1.5km",
-    category: "러닝",
-    members: "5/8명",
-  },
-  {
-    id: "5",
-    title: "농구 자유롭게 같이 해요",
-    date: "토요일 14:00",
-    distance: "2.1km",
-    category: "농구",
-    members: "3/6명",
-  },
-  {
-    id: "6",
-    title: "배드민턴 초보 환영!",
-    date: "토요일 16:00",
-    distance: "2.7km",
-    category: "배드민턴",
-    members: "3/4명",
-  },
-  {
-    id: "7",
-    title: "아침 상쾌하게 5km 러닝",
-    date: "일요일 07:30",
-    distance: "1.1km",
-    category: "러닝",
-    members: "4/8명",
-  },
-  {
-    id: "8",
-    title: "퇴근 후 농구 한 게임",
-    date: "오늘 19:00",
-    distance: "2.9km",
-    category: "농구",
-    members: "5/10명",
-  },
-  {
-    id: "9",
-    title: "주말 배드민턴 메이트 구해요",
-    date: "일요일 13:00",
-    distance: "1.9km",
-    category: "배드민턴",
-    members: "2/6명",
-  },
-  {
-    id: "10",
-    title: "함께 달리는 저녁 러닝",
-    date: "금요일 20:30",
-    distance: "2.3km",
-    category: "러닝",
-    members: "6/8명",
-  },
-  {
-    id: "11",
-    title: "초보 농구 연습 모임",
-    date: "일요일 15:00",
-    distance: "1.6km",
-    category: "농구",
-    members: "2/5명",
-  },
-  {
-    id: "12",
-    title: "가볍게 즐기는 배드민턴",
-    date: "토요일 11:00",
-    distance: "2.5km",
-    category: "배드민턴",
-    members: "3/6명",
-  },
-];
+const SORTS = {
+  최신순: "LATEST",
+  "마감 임박순": "DEADLINE_SOON",
+} as const;
 
 export default function Explore() {
+  const options = useSports().data;
+  const categories = options?.length
+    ? ["전체", ...options.map((item) => item.name)]
+    : fallbackSports;
+  const loggedIn = useSession((s) => s.isLoggedIn);
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const scrollY = useRef(new Animated.Value(0)).current;
+  const [scrollY] = useState(() => new Animated.Value(0));
 
   const titleHeight = scrollY.interpolate({
     inputRange: [0, 68],
@@ -162,19 +90,18 @@ export default function Explore() {
     status?: string;
     level?: string;
     sort?: string;
+    region?: string;
     search?: string;
   }>();
 
-  const [selectedCategory, setSelectedCategory] = useState(
-    params.category || "전체",
-  );
-  const [selectedDate, setSelectedDate] = useState(params.date || "이번 주");
-  const [selectedStatus, setSelectedStatus] = useState(
-    params.status || "모집 중",
-  );
-  const [selectedLevel, setSelectedLevel] = useState(params.level || "전체");
-  const [selectedSort, setSelectedSort] = useState(params.sort || "가까운 순");
-  const [searchText, setSearchText] = useState(params.search || "");
+  const selectedCategory = params.category || "전체";
+  const selectedDate = params.date || "전체";
+  const selectedStatus = params.status || "모집 중";
+  const selectedLevel = params.level || "누구나";
+  const selectedSort = params.sort || "최신순";
+  const selectedRegion = params.region || "";
+  const { labelOf } = useRegions();
+  const searchText = params.search || "";
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -192,67 +119,31 @@ export default function Explore() {
     };
   }, []);
 
+  // 글자를 칠 때마다 부르지 않고, 잠깐 멈췄을 때 한 번만 검색한다.
+  const [query, setQuery] = useState(searchText.trim());
   useEffect(() => {
-    if (params.category) setSelectedCategory(params.category);
-    if (params.date) setSelectedDate(params.date);
-    if (params.status) setSelectedStatus(params.status);
-    if (params.level) setSelectedLevel(params.level);
-    if (params.sort) setSelectedSort(params.sort);
-    if (params.search !== undefined) setSearchText(params.search);
-  }, [
-    params.category,
-    params.date,
-    params.status,
-    params.level,
-    params.sort,
-    params.search,
-  ]);
+    const timer = setTimeout(() => setQuery(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
 
-  const filteredMeetings = useMemo(() => {
-    let result = meetings.filter((meeting) => {
-      const matchesCategory =
-        selectedCategory === "전체" || meeting.category === selectedCategory;
+  const now = useClock();
+  const meetings = usePosts({
+    q: query || undefined,
+    sport:
+      options?.find((item) => item.name === selectedCategory)?.code ??
+      sportCodeOf(selectedCategory),
+    region: selectedRegion || undefined,
+    level: levelCodeOf(selectedLevel),
+    status: selectedStatus === "모두" ? "ALL" : "OPEN",
+    sort: SORTS[selectedSort as keyof typeof SORTS] ?? "LATEST",
+    ...dateRange(selectedDate, now),
+  });
 
-      const searchTarget =
-        `${meeting.title} ${meeting.category} ${meeting.date}`.toLowerCase();
-
-      const matchesSearch = searchTarget.includes(
-        searchText.trim().toLowerCase(),
-      );
-
-      const matchesDate =
-        selectedDate === "전체" ||
-        (selectedDate === "오늘" && meeting.date.startsWith("오늘")) ||
-        (selectedDate === "주말" &&
-          (meeting.date.startsWith("토요일") ||
-            meeting.date.startsWith("일요일"))) ||
-        selectedDate === "이번 주";
-
-      const matchesStatus = selectedStatus === "모두" || true;
-      const matchesLevel = selectedLevel === "전체" || true;
-
-      return (
-        matchesCategory &&
-        matchesSearch &&
-        matchesDate &&
-        matchesStatus &&
-        matchesLevel
-      );
-    });
-
-    if (selectedSort === "가까운 순") {
-      result.sort((a, b) => parseFloat(a.distance) - parseFloat(b.distance));
-    }
-
-    return result;
-  }, [
-    selectedCategory,
-    selectedDate,
-    selectedStatus,
-    selectedLevel,
-    selectedSort,
-    searchText,
-  ]);
+  // 목록이 사라지면 스크롤 위치도 초기화되므로, 접힌 제목을 다시 펼친다.
+  const hasPosts = meetings.posts.length > 0;
+  useEffect(() => {
+    if (!hasPosts) scrollY.setValue(0);
+  }, [hasPosts, scrollY]);
 
   const openConditions = () => {
     Keyboard.dismiss();
@@ -265,17 +156,19 @@ export default function Explore() {
         status: selectedStatus,
         level: selectedLevel,
         sort: selectedSort,
+        region: selectedRegion,
         search: searchText,
       },
     } as any);
   };
 
-  const handleMeetingPress = (id: string) => {
+  const handleMeetingPress = (postId: number) => {
     Keyboard.dismiss();
-    router.push(`/meetings/${id}` as any);
+    router.push(`${loggedIn ? "" : "/unUser"}/meetings/${postId}` as const);
   };
 
   const navigate = (page: string) => {
+    if (!loggedIn && page === "home") return router.replace("/unUser/home");
     Keyboard.dismiss();
 
     if (page === "explore") {
@@ -311,10 +204,10 @@ export default function Explore() {
 
             <TextInput
               style={styles.searchInput}
-              placeholder="운동명, 지역, 모임 이름 검색"
+              placeholder="운동명, 모임 이름 검색"
               placeholderTextColor="#A2A8B1"
               value={searchText}
-              onChangeText={setSearchText}
+              onChangeText={(search) => router.setParams({ search })}
               keyboardType="default"
               autoCapitalize="none"
               autoCorrect={false}
@@ -323,7 +216,11 @@ export default function Explore() {
             />
           </View>
 
-          <View style={styles.categoryRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryRow}
+          >
             {categories.map((category) => {
               const selected = selectedCategory === category;
 
@@ -332,7 +229,7 @@ export default function Explore() {
                   key={category}
                   onPress={() => {
                     Keyboard.dismiss();
-                    setSelectedCategory(category);
+                    router.setParams({ category });
                   }}
                   style={[
                     styles.categoryButton,
@@ -350,12 +247,14 @@ export default function Explore() {
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
 
           <View style={styles.filterRow}>
-            <Pressable style={styles.locationButton} onPress={Keyboard.dismiss}>
+            <Pressable style={styles.locationButton} onPress={openConditions}>
               <Text style={styles.locationIcon}>⌖</Text>
-              <Text style={styles.locationText}>광주 서구 치평동</Text>
+              <Text style={styles.locationText}>
+                광주 {selectedRegion ? labelOf(selectedRegion) : "전체"}
+              </Text>
             </Pressable>
 
             <Pressable style={styles.conditionButton} onPress={openConditions}>
@@ -366,13 +265,11 @@ export default function Explore() {
         </View>
 
         <View style={styles.listHeader}>
-          <Text style={styles.listTitle}>
-            근처 모임 {filteredMeetings.length}개
-          </Text>
+          <Text style={styles.listTitle}>모임 {meetings.total}개</Text>
         </View>
 
-        {filteredMeetings.length > 0 ? (
-          <Animated.ScrollView
+        {meetings.posts.length > 0 ? (
+          <Animated.FlatList
             style={styles.scrollArea}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
@@ -388,45 +285,67 @@ export default function Explore() {
               { useNativeDriver: false },
             )}
             scrollEventThrottle={16}
-          >
-            {filteredMeetings.map((meeting) => (
+            data={meetings.posts}
+            keyExtractor={(meeting) => String(meeting.postId)}
+            onEndReached={() => {
+              if (meetings.hasNextPage && !meetings.isFetchingNextPage)
+                meetings.fetchNextPage();
+            }}
+            renderItem={({ item: meeting }) => (
               <Pressable
-                key={meeting.id}
                 style={styles.meetingCard}
-                onPress={() => handleMeetingPress(meeting.id)}
+                onPress={() => handleMeetingPress(meeting.postId)}
               >
-                <View style={styles.meetingImage} />
+                <PostThumbnail post={meeting} style={styles.meetingImage} />
 
                 <View style={styles.meetingInfo}>
                   <Text style={styles.meetingTitle} numberOfLines={1}>
                     {meeting.title}
                   </Text>
 
-                  <Text style={styles.meetingDate}>
-                    {meeting.date} · {meeting.distance}
+                  <Text style={styles.meetingDate} numberOfLines={1}>
+                    {formatStart(meeting.startAt)} · {meeting.place}
                   </Text>
 
                   <View style={styles.meetingMeta}>
                     <Text style={styles.meetingMetaText}>
-                      {meeting.category}
+                      {sportLabel(meeting.sport, meeting.sportOther)}
                     </Text>
 
                     <Text style={styles.metaDot}>·</Text>
 
                     <Text style={styles.meetingMetaText}>
-                      {meeting.members}
+                      {membersLabel(meeting)}
                     </Text>
+                    {closedLabel(meeting.status) && (
+                      <>
+                        <Text style={styles.metaDot}>·</Text>
+                        <Text style={styles.meetingMetaText}>
+                          {closedLabel(meeting.status)}
+                        </Text>
+                      </>
+                    )}
                   </View>
                 </View>
               </Pressable>
-            ))}
+            )}
+            ListFooterComponent={
+              <>
+                <Text style={styles.guideText}>
+                  좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
+                </Text>
 
-            <Text style={styles.guideText}>
-              좋아하는 운동을 선택하면 모임을 더 쉽게 찾을 수 있어요.
-            </Text>
-
-            <View style={{ height: 100 }} />
-          </Animated.ScrollView>
+                <View style={{ height: 100 }} />
+              </>
+            }
+          />
+        ) : meetings.isPending || meetings.isError ? (
+          <ListStatus
+            loading={meetings.isPending}
+            error={meetings.error}
+            emptyText=""
+            onRetry={meetings.refetch}
+          />
         ) : (
           <View style={styles.emptyState}>
             <MateBlue width={190} height={210} />

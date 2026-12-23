@@ -174,7 +174,7 @@ export interface JoinPostResponse {
   participationId: number;
   status: "CONFIRMED";
   post: ParticipationPost;
-  chatRoomId: number;
+  chatRoomId: number | null;
 }
 
 // 참가 취소 응답
@@ -186,6 +186,20 @@ export interface CancelParticipationResponse {
 // 모집글 사진 업로드 응답
 export interface UploadPostImageResponse {
   imageUrl: string;
+}
+
+// 모집글 목록·검색 조건 (GET /v1/posts)
+export interface PostListParams {
+  q?: string;
+  sport?: string;
+  region?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  level?: Level;
+  status?: PostStatus | "ALL";
+  sort?: "LATEST" | "START_SOON" | "REMAINING" | "DEADLINE_SOON";
+  page?: number;
+  size?: number;
 }
 
 // 내 모집글 조회 옵션

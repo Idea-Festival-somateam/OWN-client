@@ -1,17 +1,9 @@
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ParticipationCheckScreen() {
   const router = useRouter();
-
-  const params = useLocalSearchParams<{
-    title: string;
-    date: string;
-  }>();
-
-  const title = params.title || "퇴근 후 가볍게 3km";
-  const date = params.date || "11월 25일 (수) · 19:30";
 
   const handleCheckMyMeetings = () => {
     router.replace("/meetings/manage");

@@ -72,6 +72,19 @@ function createSocket(): Socket {
     }
   });
 
+  // 개발 중에만: 연결 상태를 터미널에서 볼 수 있게 한다.
+  if (__DEV__) {
+    s.on("connect", () => console.log("[chat] connected"));
+    s.on("disconnect", (reason) => console.log("[chat] disconnected", reason));
+    s.on("connect_error", (e: Error) =>
+      console.log(
+        "[chat] connect_error",
+        e.message,
+        (e as Error & { data?: unknown }).data,
+      ),
+    );
+  }
+
   return s;
 }
 
