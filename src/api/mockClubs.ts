@@ -155,7 +155,8 @@ const kicked = new Set([7]);
 /** 지금 가입하거나 신청할 수 있는지 (계약의 joinable 규칙) */
 function joinableOf(club: ClubDetail): ClubDetail["joinable"] {
   if (club.myRole !== "NONE" && club.myRole !== null) return null;
-  if (club.myJoinRequest?.status === "PENDING") return null;
+  if (club.myJoinRequest?.status === "PENDING" && club.joinType === "APPROVAL")
+    return null;
   if (kicked.has(club.clubId))
     return { available: false, reason: "CLUB_KICKED" };
   if (club.joinType === "INSTANT" && club.memberCount >= club.capacity)
@@ -276,7 +277,9 @@ export const mockClubs = {
     });
     // 이미 멤버거나 신청 중이면 지금 상태를 그대로 준다. 다시 눌러도 안전하다.
     if (club.myRole !== "NONE" && club.myRole !== null) return result();
-    if (club.myJoinRequest?.status === "PENDING") return result();
+    // 신청한 뒤 '바로 가입'으로 바뀐 클럽이면 다시 눌렀을 때 바로 가입된다.
+    if (club.myJoinRequest?.status === "PENDING" && club.joinType === "APPROVAL")
+      return result();
     if (kicked.has(clubId))
       throw new ApiError("CLUB_KICKED", "이 클럽에 가입할 수 없어요.");
     if (club.joinType === "INSTANT") {
@@ -284,6 +287,7 @@ export const mockClubs = {
         throw new ApiError("CLUB_FULL", "정원이 다 찼어요.");
       club.memberCount += 1;
       club.myRole = "MEMBER";
+      club.myJoinRequest = null;
     } else {
       club.myJoinRequest = {
         requestId: nextRequestId++,

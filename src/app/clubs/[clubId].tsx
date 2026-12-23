@@ -29,7 +29,7 @@ import { useSession } from "@/stores/session";
 import type { ClubDetail, ClubJoinResult } from "@/types/club";
 import { sportLabel } from "@/utils/post";
 
-type Sheet = "more" | "leave" | "leader" | "cancel" | null;
+type Sheet = "more" | "leave" | "leader" | "cancel";
 
 // 서버가 이 오류를 주면 그 사이에 상태가 바뀐 것이니 상세를 다시 받는다.
 const STALE_CODES = new Set([
@@ -51,7 +51,14 @@ export default function ClubDetailScreen() {
   const { labelOf } = useRegions();
   const cache = useQueryClient();
 
-  const [sheet, setSheet] = useState<Sheet>(null);
+  // 닫히는 동안에도 내용이 남아 있게, 무엇을 보여줄지와 열렸는지를 따로 둔다.
+  const [sheet, setSheet] = useState<Sheet>("more");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const openSheet = (next: Sheet) => {
+    setSheet(next);
+    setSheetOpen(true);
+  };
+  const closeSheet = () => setSheetOpen(false);
   // 안내 문구는 그 클럽에만 보인다. 주소의 clubId만 바뀌면 화면이 그대로 다시 쓰여서다.
   const [notice, setNotice] = useState<{ id: number; text: string } | null>(
     null,
@@ -91,10 +98,10 @@ export default function ClubDetailScreen() {
     if (error instanceof BusyError) return;
     const apiError = toApiError(error);
     if (apiError.code === "CLUB_LEADER_CANNOT_LEAVE") {
-      setSheet("leader");
+      openSheet("leader");
       return;
     }
-    setSheet(null);
+    closeSheet();
     setMessage(apiError.message);
     if (STALE_CODES.has(apiError.code)) refresh();
   };
@@ -113,7 +120,7 @@ export default function ClubDetailScreen() {
   const leave = useMutation({
     mutationFn: guarded(() => leaveClub(id)),
     onSuccess: () => {
-      setSheet(null);
+      closeSheet();
       setMessage("클럽에서 나갔어요.");
       refresh();
     },
@@ -123,7 +130,7 @@ export default function ClubDetailScreen() {
   const cancel = useMutation({
     mutationFn: guarded(() => cancelClubJoinRequest(id)),
     onSuccess: () => {
-      setSheet(null);
+      closeSheet();
       setMessage("가입 신청을 취소했어요.");
       refresh();
     },
@@ -141,8 +148,20 @@ export default function ClubDetailScreen() {
 
   const member = !!data?.myRole && data.myRole !== "NONE";
   const pending = data?.myJoinRequest?.status === "PENDING";
+  // 신청한 뒤 '바로 가입'으로 바뀐 클럽은 신청 중이어도 서버가 joinable을 준다. 가입을 누르면 바로 멤버가 된다.
+  const canJoin = !!data?.joinable?.available;
   const kicked = data?.joinable?.reason === "CLUB_KICKED";
   const full = data?.joinable?.reason === "CLUB_FULL";
+
+  const cancelButton = (
+    <Pressable
+      accessibilityRole="button"
+      style={styles.secondary}
+      onPress={() => openSheet("cancel")}
+    >
+      <Text style={styles.secondaryText}>신청 취소</Text>
+    </Pressable>
+  );
 
   const footer = data && (
     <View
@@ -165,27 +184,24 @@ export default function ClubDetailScreen() {
           loading={openChat.isPending}
           onPress={() => openChat.mutate()}
         />
-      ) : pending ? (
-        <Pressable
-          accessibilityRole="button"
-          style={styles.secondary}
-          onPress={() => setSheet("cancel")}
-        >
-          <Text style={styles.secondaryText}>신청 취소</Text>
-        </Pressable>
+      ) : pending && !canJoin ? (
+        cancelButton
       ) : kicked ? (
         <Button label="가입할 수 없어요" disabled onPress={() => {}} />
       ) : full ? (
         <Button label="정원이 찼어요" disabled onPress={() => {}} />
       ) : (
-        <Button
-          label={joinLabel(data)}
-          loading={join.isPending}
-          onPress={() => {
-            setMessage(null);
-            join.mutate();
-          }}
-        />
+        <>
+          <Button
+            label={joinLabel(data)}
+            loading={join.isPending}
+            onPress={() => {
+              setMessage(null);
+              join.mutate();
+            }}
+          />
+          {pending && cancelButton}
+        </>
       )}
     </View>
   );
@@ -211,7 +227,7 @@ export default function ClubDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel="더보기"
               hitSlop={12}
-              onPress={() => setSheet("more")}
+              onPress={() => openSheet("more")}
             >
               <Text style={styles.more}>•••</Text>
             </Pressable>
@@ -294,7 +310,11 @@ export default function ClubDetailScreen() {
             <Notice
               tone="accent"
               title="가입 신청을 보냈어요"
-              body={`${formatDay(data.myJoinRequest.expiresAt)}까지 처리되지 않으면 만료돼요.\n결과는 알림으로 알려 드려요.`}
+              body={
+                canJoin
+                  ? "이제 바로 가입할 수 있는 클럽이에요.\n가입하기를 누르면 바로 멤버가 돼요."
+                  : `${formatDay(data.myJoinRequest.expiresAt)}까지 처리되지 않으면 만료돼요.\n결과는 알림으로 알려 드려요.`
+              }
             />
           )}
           {kicked && (
@@ -308,54 +328,63 @@ export default function ClubDetailScreen() {
 
       {footer}
 
-      <ActionSheet visible={sheet === "more"} onClose={() => setSheet(null)}>
-        <Text style={styles.sheetTitle}>더보기</Text>
-        <Pressable
-          accessibilityRole="button"
-          style={styles.menuRow}
-          onPress={() =>
-            setSheet(data?.myRole === "LEADER" ? "leader" : "leave")
-          }
-        >
-          <Text style={styles.menuText}>클럽 나가기</Text>
-          <Text style={styles.chevron}>›</Text>
-        </Pressable>
-        <SheetText label="닫기" onPress={() => setSheet(null)} />
-      </ActionSheet>
-
-      <ActionSheet visible={sheet === "leave"} onClose={() => setSheet(null)}>
-        <Text style={styles.sheetTitle}>{data?.name}에서 나갈까요?</Text>
-        <Text style={styles.sheetBody}>
-          클럽 채팅방에서도 나가고 이전 대화는 볼 수 없어요.{"\n"}나간 뒤에도
-          다시 가입할 수 있어요.
-        </Text>
-        <Button
-          label="클럽 나가기"
-          loading={leave.isPending}
-          onPress={() => leave.mutate()}
-        />
-        <SheetText label="취소" onPress={() => setSheet(null)} />
-      </ActionSheet>
-
-      <ActionSheet visible={sheet === "leader"} onClose={() => setSheet(null)}>
-        <Text style={styles.sheetTitle}>클럽장은 바로 나갈 수 없어요</Text>
-        <Text style={styles.sheetBody}>
-          다른 멤버에게 클럽장을 넘긴 뒤에 나가거나,{"\n"}클럽을 해체해 주세요.
-        </Text>
-        <SheetText label="닫기" onPress={() => setSheet(null)} />
-      </ActionSheet>
-
-      <ActionSheet visible={sheet === "cancel"} onClose={() => setSheet(null)}>
-        <Text style={styles.sheetTitle}>가입 신청을 취소할까요?</Text>
-        <Text style={styles.sheetBody}>
-          취소한 뒤에도 다시 신청할 수 있어요.
-        </Text>
-        <Button
-          label="신청 취소하기"
-          loading={cancel.isPending}
-          onPress={() => cancel.mutate()}
-        />
-        <SheetText label="계속 기다리기" onPress={() => setSheet(null)} />
+      {/* 시트는 Modal 하나에서 내용만 바꾼다. Modal을 따로 두면 iOS에서 앞의 것이 닫히는 동안 다음 것이 뜨지 않는다. */}
+      <ActionSheet visible={sheetOpen} onClose={closeSheet}>
+        {sheet === "more" && (
+          <>
+            <Text style={styles.sheetTitle}>더보기</Text>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.menuRow}
+              onPress={() =>
+                openSheet(data?.myRole === "LEADER" ? "leader" : "leave")
+              }
+            >
+              <Text style={styles.menuText}>클럽 나가기</Text>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+            <SheetText label="닫기" onPress={closeSheet} />
+          </>
+        )}
+        {sheet === "leave" && (
+          <>
+            <Text style={styles.sheetTitle}>{data?.name}에서 나갈까요?</Text>
+            <Text style={styles.sheetBody}>
+              클럽 채팅방에서도 나가고 이전 대화는 볼 수 없어요.{"\n"}나간
+              뒤에도 다시 가입할 수 있어요.
+            </Text>
+            <Button
+              label="클럽 나가기"
+              loading={leave.isPending}
+              onPress={() => leave.mutate()}
+            />
+            <SheetText label="취소" onPress={closeSheet} />
+          </>
+        )}
+        {sheet === "leader" && (
+          <>
+            <Text style={styles.sheetTitle}>클럽장은 바로 나갈 수 없어요</Text>
+            <Text style={styles.sheetBody}>
+              다른 멤버에게 클럽장을 넘긴 뒤에 나가거나,{"\n"}클럽을 해체해
+              주세요.
+            </Text>
+            <SheetText label="닫기" onPress={closeSheet} />
+          </>
+        )}
+        {sheet === "cancel" && (
+          <>
+            <Text style={styles.sheetTitle}>가입 신청을 취소할까요?</Text>
+            <Text style={styles.sheetBody}>
+              취소한 뒤에도 다시 신청할 수 있어요.
+            </Text>
+            <Button
+              label="신청 취소하기"
+              loading={cancel.isPending}
+              onPress={() => cancel.mutate()}
+            />
+            <SheetText label="계속 기다리기" onPress={closeSheet} />
+          </>
+        )}
       </ActionSheet>
     </View>
   );

@@ -1,4 +1,4 @@
-export type RoomType = "GROUP" | "DIRECT";
+export type RoomType = "GROUP" | "CLUB" | "DIRECT";
 
 /**
  * 보낼 수 없는 이유.
@@ -10,7 +10,7 @@ export type SendBlocked = "MEETING_ENDED" | "DIRECT_BLOCKED" | "DIRECT_CLOSED";
 export type ChatRoom = {
   roomId: number;
   type: RoomType;
-  /** 단체방은 모임 제목, 1:1은 상대 닉네임 */
+  /** 단체방은 모임 제목, 클럽방은 클럽 이름, 1:1은 상대 닉네임 */
   title: string;
   /** 1:1 상대. 단체방은 null */
   partnerId: number | null;
