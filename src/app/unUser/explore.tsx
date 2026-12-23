@@ -10,7 +10,6 @@ import {
   StatusBar,
   Keyboard,
   TouchableWithoutFeedback,
-  Modal,
   Animated,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -96,7 +95,6 @@ export default function Explore() {
   const selectedSort = params.sort || "최신순";
   const searchText = params.search || "";
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const [loginModalVisible, setLoginModalVisible] = useState(false);
 
   useEffect(() => {
     const show = Keyboard.addListener("keyboardDidShow", () => {
@@ -161,6 +159,19 @@ export default function Explore() {
     } as any);
   };
 
+  // 결과가 없을 때 조건과 검색어를 처음 값으로 되돌린다.
+  const resetFilters = () => {
+    Keyboard.dismiss();
+    router.setParams({
+      category: "전체",
+      date: "전체",
+      status: "모집 중",
+      level: "누구나",
+      sort: "최신순",
+      search: "",
+    });
+  };
+
   const handleMeetingPress = (postId: number) => {
     Keyboard.dismiss();
     router.push(`/unUser/meetings/${postId}` as const);
@@ -184,12 +195,11 @@ export default function Explore() {
       return;
     }
 
-    setLoginModalVisible(true);
-  };
-
-  const goToLogin = () => {
-    setLoginModalVisible(false);
-    router.push("/login" as any);
+    // 채팅·프로필은 로그인 안내를 거쳐, 로그인하면 누른 탭으로 간다.
+    router.push({
+      pathname: "/login-required",
+      params: { returnTo: `/${page}` },
+    } as any);
   };
 
   return (
@@ -342,6 +352,10 @@ export default function Explore() {
             <Text style={styles.emptyDescription}>
               필터를 바꾸거나 새로운 모임을 만들어보세요.
             </Text>
+
+            <Pressable style={styles.resetButton} onPress={resetFilters}>
+              <Text style={styles.resetButtonText}>필터 초기화</Text>
+            </Pressable>
           </View>
         )}
 
@@ -376,34 +390,6 @@ export default function Explore() {
           </View>
         )}
 
-        <Modal
-          visible={loginModalVisible}
-          transparent
-          animationType="fade"
-          statusBarTranslucent
-          onRequestClose={() => setLoginModalVisible(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Pressable
-                style={styles.closeButton}
-                onPress={() => setLoginModalVisible(false)}
-              >
-                <Text style={styles.closeText}>×</Text>
-              </Pressable>
-
-              <Text style={styles.modalTitle}>로그인이 필요한 서비스예요.</Text>
-
-              <Text style={styles.modalDescription}>
-                로그인하고 OWN의 다양한 기능을 이용해 보세요.
-              </Text>
-
-              <Pressable style={styles.loginButton} onPress={goToLogin}>
-                <Text style={styles.loginButtonText}>로그인하기</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
       </View>
     </TouchableWithoutFeedback>
   );
@@ -590,6 +576,20 @@ const styles = StyleSheet.create({
     marginTop: 17,
     textAlign: "center",
   },
+  resetButton: {
+    marginTop: 20,
+    paddingHorizontal: 22,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.black,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resetButtonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: "700",
+  },
   bottomNavigation: {
     position: "absolute",
     left: 24,
@@ -615,62 +615,5 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 3,
     backgroundColor: COLORS.white,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 28,
-  },
-  modalContent: {
-    width: "100%",
-    backgroundColor: COLORS.white,
-    borderRadius: 22,
-    paddingHorizontal: 24,
-    paddingTop: 42,
-    paddingBottom: 24,
-    alignItems: "center",
-  },
-  closeButton: {
-    position: "absolute",
-    top: 12,
-    right: 16,
-    width: 32,
-    height: 32,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  closeText: {
-    fontSize: 29,
-    color: COLORS.subText,
-    fontWeight: "300",
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: COLORS.black,
-    textAlign: "center",
-  },
-  modalDescription: {
-    fontSize: 13,
-    color: COLORS.subText,
-    textAlign: "center",
-    marginTop: 12,
-    lineHeight: 20,
-  },
-  loginButton: {
-    width: "100%",
-    height: 52,
-    backgroundColor: COLORS.black,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 24,
-  },
-  loginButtonText: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: "700",
   },
 });
