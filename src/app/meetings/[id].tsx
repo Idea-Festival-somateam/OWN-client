@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMyProfile } from "@/api/profile";
 import { useSession } from "@/stores/session";
 import { usePost } from "@/api/usePosts";
+import { useRefetchOnFocus } from "@/hooks/usePosts";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -70,6 +71,8 @@ export default function MeetingDetail() {
   const [closedNoticeId, setClosedNoticeId] = useState<string | null>(null);
 
   const { meeting, query } = usePost(id);
+  // 참가 결과를 모른 채 상태 확인 화면에 다녀오면, 서버에 저장된 참가 상태로 다시 보여준다.
+  useRefetchOnFocus(query.refetch);
   const loggedIn = useSession((s) => s.isLoggedIn);
   const generation = useSession((s) => s.generation);
   const profile = useQuery({

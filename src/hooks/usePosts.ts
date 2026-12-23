@@ -10,8 +10,8 @@ import { getFollowingPosts, getPosts } from "@/api/meetings";
 import { useSession } from "@/stores/session";
 import type { PostListParams } from "@/types/meeting";
 
-// 홈·탐색은 다른 화면 아래에 계속 떠 있다. 다시 돌아왔을 때 새 글과 바뀐 인원을 받아 온다.
-function useRefetchOnFocus(refetch: () => unknown) {
+// 홈·탐색·모임 상세는 다른 화면 아래에 계속 떠 있다. 다시 돌아왔을 때 새 글과 바뀐 인원을 받아 온다.
+export function useRefetchOnFocus(refetch: () => unknown) {
   const first = useRef(true);
   useFocusEffect(
     useCallback(() => {
