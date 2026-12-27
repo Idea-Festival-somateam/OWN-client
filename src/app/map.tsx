@@ -292,7 +292,7 @@ export default function MapScreen() {
                 style={styles.mapButton}
                 onPress={() =>
                   handleGoogleMaps(
-                    `광주 ${labelOf(selectedMeeting.region)} ${selectedMeeting.place}`,
+                    `${labelOf(selectedMeeting.region)} ${selectedMeeting.place}`,
                   )
                 }
               >

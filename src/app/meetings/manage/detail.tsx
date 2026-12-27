@@ -7,7 +7,7 @@ import {
   getMeetingDetail,
   joinMeeting,
 } from "@/api/meetings";
-import type { Level, PostDetail, PostStatus, Region } from "@/types/meeting";
+import type { Level, PostDetail, PostStatus } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -16,6 +16,7 @@ import {
   useLocalSearchParams,
   useRouter,
 } from "expo-router";
+import { useRegions } from "@/hooks/useRegions";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -29,6 +30,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { formatClock } from "@/utils/time";
 
 // 운동 종목 이름
 const SPORT_NAMES: Record<string, string> = {
@@ -41,15 +43,6 @@ const SPORT_NAMES: Record<string, string> = {
   FITNESS: "헬스",
   TENNIS: "테니스",
   OTHER: "기타",
-};
-
-// 지역 이름
-const REGION_NAMES: Record<Region, string> = {
-  DONG_GU: "동구",
-  SEO_GU: "서구",
-  NAM_GU: "남구",
-  BUK_GU: "북구",
-  GWANGSAN_GU: "광산구",
 };
 
 // 모집 상태
@@ -89,7 +82,7 @@ function formatDate(value: string) {
   const getPart = (type: string) =>
     parts.find((part) => part.type === type)?.value ?? "";
 
-  return `${getPart("month")}월 ${getPart("day")}일 (${getPart("weekday")}) · ${getPart("hour")}:${getPart("minute")}`;
+  return `${getPart("month")}월 ${getPart("day")}일 (${getPart("weekday")}) · ${formatClock(Number(getPart("hour")), Number(getPart("minute")))}`;
 }
 
 // 운동 시간 표시
@@ -100,12 +93,16 @@ function formatTime(value: string) {
     return "-";
   }
 
-  return new Intl.DateTimeFormat("ko-KR", {
+  const parts = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(date);
+  }).formatToParts(date);
+  const getPart = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value);
+
+  return formatClock(getPart("hour"), getPart("minute"));
 }
 
 // 참가 가능 실력 표시
@@ -133,6 +130,7 @@ function formatLevel(post: PostDetail) {
 
 export default function MeetingDetailScreen() {
   const clock = useClock();
+  const { labelOf } = useRegions();
   const cache = useQueryClient();
   const router = useRouter();
 
@@ -268,9 +266,7 @@ export default function MeetingDetailScreen() {
 
   const time = `${formatTime(meeting.startAt)} - ${formatTime(meeting.endAt)}`;
 
-  const location = `광주 ${
-    REGION_NAMES[meeting.region] ?? meeting.region
-  } ${meeting.place}`;
+  const location = `${labelOf(meeting.region)} ${meeting.place}`;
 
   const sport =
     meeting.sport === "OTHER"

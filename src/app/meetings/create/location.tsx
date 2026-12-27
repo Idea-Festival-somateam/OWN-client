@@ -22,6 +22,7 @@ import { useMeetingPhoto } from "@/stores/meetingPhoto";
 import type { Region } from "@/types/meeting";
 import { pickPhoto } from "@/utils/pickPhoto";
 import { levelCodeOf } from "@/utils/post";
+import { formatClock } from "@/utils/time";
 
 export default function LocationScreen() {
   const router = useRouter();
@@ -76,10 +77,7 @@ export default function LocationScreen() {
     const day = date.getDate();
     const weekday = weekdays[date.getDay()];
 
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-
-    return `${month}/${day} (${weekday}) · ${hours}:${minutes}`;
+    return `${month}/${day} (${weekday}) · ${formatClock(date.getHours(), date.getMinutes())}`;
   };
 
   // 대표 사진 선택

@@ -3,7 +3,8 @@
 export type Sport = string;
 
 // 활동 지역
-export type Region = "DONG_GU" | "SEO_GU" | "NAM_GU" | "BUK_GU" | "GWANGSAN_GU";
+// 지역 코드는 서버(GET /v1/regions)가 주는 값을 그대로 쓴다.
+export type Region = string;
 
 // 운동 수준
 export type Level = "ENTRY" | "BEGINNER" | "INTERMEDIATE" | "ADVANCED";

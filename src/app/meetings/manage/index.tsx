@@ -1,10 +1,11 @@
 import { toApiError } from "@/api/client";
 import { getMyParticipations, getMyPosts } from "@/api/meetings";
 import BottomNavigation from "@/components/navigation/BottomNavigation";
-import type { PageResponse, PostSummary, Region } from "@/types/meeting";
+import type { PageResponse, PostSummary } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
+import { useRegions } from "@/hooks/useRegions";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -18,6 +19,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { formatClock } from "@/utils/time";
 
 type MeetingStatus = "참가한 모임" | "만든 모임" | "종료" | "취소";
 
@@ -25,6 +27,7 @@ interface Meeting {
   id: number;
   title: string;
   date: string;
+  region: string;
   location: string;
   sport: string;
   participants: string;
@@ -90,15 +93,6 @@ const SPORT_INFO: Record<
   },
 };
 
-// 지역 코드 변환
-const REGION_NAMES: Record<Region, string> = {
-  DONG_GU: "동구",
-  SEO_GU: "서구",
-  NAM_GU: "남구",
-  BUK_GU: "북구",
-  GWANGSAN_GU: "광산구",
-};
-
 // 날짜 변환
 function formatDate(value: string) {
   const date = new Date(value);
@@ -120,7 +114,7 @@ function formatDate(value: string) {
   const getPart = (type: string) =>
     parts.find((part) => part.type === type)?.value ?? "";
 
-  return `${getPart("month")}월 ${getPart("day")}일 (${getPart("weekday")}) · ${getPart("hour")}:${getPart("minute")}`;
+  return `${getPart("month")}월 ${getPart("day")}일 (${getPart("weekday")}) · ${formatClock(Number(getPart("hour")), Number(getPart("minute")))}`;
 }
 
 // API 데이터를 화면 표시용 데이터로 변환
@@ -149,7 +143,8 @@ function toMeeting(
     id: post.postId,
     title: post.title,
     date: formatDate(post.startAt),
-    location: `광주 ${REGION_NAMES[post.region] ?? post.region} ${post.place}`,
+    region: post.region,
+    location: post.place,
     sport: post.sport === "OTHER" ? post.sportOther || "기타" : sportInfo.name,
     participants: `${post.confirmedCount}/${post.capacity}명`,
     status,
@@ -273,6 +268,7 @@ async function fetchMeetings(tab: MeetingStatus): Promise<Meeting[]> {
 
 export default function MyMeetingsScreen() {
   const router = useRouter();
+  const { labelOf } = useRegions();
 
   const [activeTab, setActiveTab] = useState<MeetingStatus>("참가한 모임");
 
@@ -335,7 +331,7 @@ export default function MyMeetingsScreen() {
         postId: String(meeting.id),
         title: meeting.title,
         date: meeting.date,
-        location: meeting.location,
+        location: `${labelOf(meeting.region)} ${meeting.location}`,
         sport: meeting.sport,
         participants: meeting.participants,
         status: meeting.status,
@@ -446,7 +442,7 @@ export default function MyMeetingsScreen() {
                 <Text style={styles.meetingDate}>{meeting.date}</Text>
 
                 <Text style={styles.meetingLocation}>
-                  {meeting.sport} · {meeting.location}
+                  {meeting.sport} · {labelOf(meeting.region)} {meeting.location}
                 </Text>
 
                 <Text style={styles.participantText}>

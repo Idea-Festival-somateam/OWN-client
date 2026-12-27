@@ -1,3 +1,4 @@
+import { colors } from "@/constants/theme";
 import { useMeetingPhoto } from "@/stores/meetingPhoto";
 import { getSports } from "@/api/meetings";
 import type { SportOption } from "@/types/meeting";
@@ -413,8 +414,8 @@ const styles = StyleSheet.create({
   },
 
   selectedCard: {
-    backgroundColor: "#F0EEFF",
-    borderColor: "#6158C9",
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.accent,
   },
 
   sportImage: {
@@ -431,7 +432,7 @@ const styles = StyleSheet.create({
   },
 
   selectedText: {
-    color: "#6158C9",
+    color: colors.accent,
   },
 
   checkIcon: {
@@ -441,7 +442,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: "#6158C9",
+    backgroundColor: colors.accent,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -501,7 +502,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     padding: 15,
     borderRadius: 12,
-    backgroundColor: "#FFF0EB",
+    backgroundColor: colors.accentSoft,
   },
 
   previewGuide: {

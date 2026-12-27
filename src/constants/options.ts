@@ -47,11 +47,11 @@ export const LEVELS: { code: Level; label: string }[] = [
 ];
 
 export const REGIONS: { code: Region; label: string }[] = [
-  { code: "DONG_GU", label: "동구" },
-  { code: "SEO_GU", label: "서구" },
-  { code: "NAM_GU", label: "남구" },
-  { code: "BUK_GU", label: "북구" },
-  { code: "GWANGSAN_GU", label: "광산구" },
+  { code: "DONG_GU", label: "광주 동구" },
+  { code: "SEO_GU", label: "광주 서구" },
+  { code: "NAM_GU", label: "광주 남구" },
+  { code: "BUK_GU", label: "광주 북구" },
+  { code: "GWANGSAN_GU", label: "광주 광산구" },
 ];
 
 // 검색용 동네 목록(임시). 고르면 서버에는 소속 구 코드(region)로 저장된다.

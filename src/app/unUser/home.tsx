@@ -91,7 +91,7 @@ export default function Home() {
         {/* 위치 */}
         <Pressable style={styles.location}>
           <PinIcon width={13} height={13} />
-          <Text style={styles.locationText}>광주 전체</Text>
+          <Text style={styles.locationText}>전체 지역</Text>
         </Pressable>
 
         {/* 홈 소개 */}
@@ -99,7 +99,7 @@ export default function Home() {
           <Text style={styles.mainTitle}>운동은 같이하면 더 즐거워요</Text>
 
           <Text style={styles.subtitle}>
-            광주에서 모집 중인 모임을 찾아봐요.
+            지금 모집 중인 모임을 찾아봐요.
           </Text>
         </View>
 

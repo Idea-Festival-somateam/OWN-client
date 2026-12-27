@@ -29,7 +29,7 @@ import {
   TIME_SLOTS,
 } from "@/constants/options";
 import { colors } from "@/constants/theme";
-import { useRegions } from "@/hooks/useRegions";
+import { RegionMultiField } from "@/components/RegionField";
 import { useSession } from "@/stores/session";
 import type { MyProfile, ProfileUpdate, Sport } from "@/types/user";
 import { isNickname } from "@/utils/validation";
@@ -204,9 +204,9 @@ function EditForm({ me }: { me: MyProfile }) {
         </Group>
       ))}
       <Group title="활동 지역">
-        <RegionChips
-          selected={form.regions}
-          onToggle={(code) => set({ regions: toggle(form.regions, code) })}
+        <RegionMultiField
+          values={form.regions}
+          onChange={(regions) => set({ regions })}
         />
       </Group>
       <Group title="선호 요일">
@@ -261,29 +261,6 @@ function Group({
       <Text style={styles.heading}>{title}</Text>
       <View style={styles.row}>{children}</View>
     </View>
-  );
-}
-
-// 지역 목록은 서버(GET /v1/regions)가 주는 대로 보여 준다.
-function RegionChips({
-  selected,
-  onToggle,
-}: {
-  selected: string[];
-  onToggle: (code: string) => void;
-}) {
-  const { regions } = useRegions();
-  return (
-    <>
-      {regions.map((r) => (
-        <Chip
-          key={r.code}
-          label={r.label}
-          selected={selected.includes(r.code)}
-          onPress={() => onToggle(r.code)}
-        />
-      ))}
-    </>
   );
 }
 

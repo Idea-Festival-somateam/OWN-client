@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useClock } from "@/api/useClock";
 import { toApiError } from "@/api/client";
 import { cancelParticipation, getMeetingDetail } from "@/api/meetings";
-import type { Level, PostDetail, Region } from "@/types/meeting";
+import type { Level, PostDetail } from "@/types/meeting";
 
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -11,6 +11,7 @@ import {
   useLocalSearchParams,
   useRouter,
 } from "expo-router";
+import { useRegions } from "@/hooks/useRegions";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -23,6 +24,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { formatClock } from "@/utils/time";
 
 const SPORT_NAMES: Record<string, string> = {
   러닝: "러닝",
@@ -40,14 +42,6 @@ const SPORT_NAMES: Record<string, string> = {
   배구: "배구",
   클라이밍: "클라이밍",
   기타: "기타",
-};
-
-const REGION_NAMES: Record<Region, string> = {
-  DONG_GU: "동구",
-  SEO_GU: "서구",
-  NAM_GU: "남구",
-  BUK_GU: "북구",
-  GWANGSAN_GU: "광산구",
 };
 
 const LEVEL_NAMES: Record<Level, string> = {
@@ -87,12 +81,16 @@ function formatTime(value: string) {
     return "-";
   }
 
-  return new Intl.DateTimeFormat("ko-KR", {
+  const parts = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(date);
+  }).formatToParts(date);
+  const getPart = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value);
+
+  return formatClock(getPart("hour"), getPart("minute"));
 }
 
 function formatLevel(min: Level | null, max: Level | null) {
@@ -117,6 +115,7 @@ function formatLevel(min: Level | null, max: Level | null) {
 
 export default function MyMeetingDetailScreen() {
   const clock = useClock();
+  const { labelOf } = useRegions();
   const cache = useQueryClient();
   const router = useRouter();
 
@@ -256,7 +255,7 @@ export default function MyMeetingDetailScreen() {
 
   const meetingTime = `${startTime} - ${endTime}`;
 
-  const location = `광주 ${REGION_NAMES[meeting.region]} ${meeting.place}`;
+  const location = `${labelOf(meeting.region)} ${meeting.place}`;
 
   const sport =
     meeting.sport === "OTHER"

@@ -12,7 +12,7 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Svg, Path } from "react-native-svg";
 
-import { useRegions } from "@/hooks/useRegions";
+import { RegionField } from "@/components/RegionField";
 
 const COLORS = {
   black: "#111111",
@@ -58,7 +58,6 @@ export default function SearchFilter() {
   const [status, setStatus] = useState(params.status || "모집 중");
   // 지역은 서버 코드로 들고 있고, 빈 문자열이면 전체다.
   const [region, setRegion] = useState(params.region || "");
-  const { regions, labelOf } = useRegions();
 
   const resetFilters = () => {
     setCategory("전체");
@@ -138,7 +137,8 @@ export default function SearchFilter() {
           styles.content,
           {
             paddingTop: insets.top + 6,
-            paddingBottom: 12,
+            // 아래에 떠 있는 버튼에 가리지 않게 비운다
+            paddingBottom: Math.max(insets.bottom, 12) + 72,
           },
         ]}
       >
@@ -185,15 +185,11 @@ export default function SearchFilter() {
 
         <View style={styles.regionSection}>
           <Text style={styles.sectionTitle}>활동 지역</Text>
-          {renderOptions(
-            ["전체", ...regions.map((item) => item.label)],
-            region ? labelOf(region) : "전체",
-            (label) =>
-              setRegion(
-                regions.find((item) => item.label === label)?.code ?? "",
-              ),
-            true,
-          )}
+          <RegionField
+            value={region}
+            onChange={setRegion}
+            allLabel="전체 지역"
+          />
 
           <Pressable style={styles.moreButton} onPress={openDetailFilter}>
             <Text style={styles.moreText}>수준 · 정렬 조건 더 보기</Text>

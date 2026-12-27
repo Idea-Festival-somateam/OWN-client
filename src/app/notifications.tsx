@@ -17,6 +17,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { formatClock } from "@/utils/time";
 
 const COLORS = {
   black: "#111111",
@@ -26,6 +27,12 @@ const COLORS = {
   border: "#EAECEF",
   red: "#FF3B4E",
 };
+
+// 12월 28일 오후 7:05
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  return `${date.getMonth() + 1}월 ${date.getDate()}일 ${formatClock(date.getHours(), date.getMinutes())}`;
+}
 
 export default function Notifications() {
   const router = useRouter();
@@ -127,7 +134,7 @@ export default function Notifications() {
               </Text>
 
               <Text style={styles.notificationTime}>
-                {new Date(notification.createdAt).toLocaleString()}
+                {formatDateTime(notification.createdAt)}
               </Text>
             </View>
           </Pressable>

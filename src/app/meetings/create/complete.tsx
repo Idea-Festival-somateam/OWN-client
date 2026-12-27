@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { formatClock } from "@/utils/time";
 
 export default function CompleteScreen() {
   const router = useRouter();
@@ -35,10 +36,7 @@ export default function CompleteScreen() {
     const day = date.getDate();
     const weekday = weekdays[date.getDay()];
 
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-
-    return `${month}월 ${day}일 (${weekday}) · ${hours}:${minutes}`;
+    return `${month}월 ${day}일 (${weekday}) · ${formatClock(date.getHours(), date.getMinutes())}`;
   };
 
   // 내 모임 보기

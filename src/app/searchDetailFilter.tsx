@@ -144,7 +144,7 @@ export default function SearchDetailFilter() {
 
           <Pressable style={styles.regionButton} onPress={() => router.back()}>
             <Text style={styles.regionText}>
-              광주 {params.region ? labelOf(params.region) : "전체"}
+              {params.region ? labelOf(params.region) : "전체 지역"}
             </Text>
             <Text style={styles.regionArrow}>▾</Text>
           </Pressable>
