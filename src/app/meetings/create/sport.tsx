@@ -1,11 +1,12 @@
+import { colors } from "@/constants/theme";
 import { useMeetingPhoto } from "@/stores/meetingPhoto";
 import { getSports } from "@/api/meetings";
 import type { SportOption } from "@/types/meeting";
 import { showAlert } from "@/utils/dialog";
 
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Stack, useRouter, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 
 import {
   ActivityIndicator,
@@ -69,6 +70,20 @@ const SPORT_ITEMS = [
   },
 ];
 
+// 전용 그림이 없는 종목
+const SPORT_ICONS: Record<
+  string,
+  ComponentProps<typeof MaterialCommunityIcons>["name"] | undefined
+> = {
+  FUTSAL: "soccer",
+  BASEBALL: "baseball-bat",
+  VOLLEYBALL: "volleyball",
+  BOWLING: "bowling",
+  CYCLING: "bike",
+  SWIMMING: "swim",
+  CLIMBING: "carabiner",
+};
+
 export default function SportSelectionScreen() {
   const router = useRouter();
   const { change } = useLocalSearchParams<{ change?: string }>();
@@ -122,6 +137,7 @@ export default function SportSelectionScreen() {
   // 서버 데이터와 화면 운동 종목 연결
   const displaySports = sports.map((sport) => ({
     ...sport,
+    icon: SPORT_ICONS[sport.code],
     image:
       SPORT_ITEMS.find(
         (item) => item.aliases.includes(sport.code) || item.name === sport.name,
@@ -247,11 +263,20 @@ export default function SportSelectionScreen() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                 >
-                  <Image
-                    source={sport.image}
-                    style={styles.sportImage}
-                    resizeMode="contain"
-                  />
+                  {sport.icon ? (
+                    <MaterialCommunityIcons
+                      name={sport.icon}
+                      size={44}
+                      color="#111111"
+                      style={styles.sportIcon}
+                    />
+                  ) : (
+                    <Image
+                      source={sport.image}
+                      style={styles.sportImage}
+                      resizeMode="contain"
+                    />
+                  )}
 
                   <Text
                     style={[
@@ -413,8 +438,8 @@ const styles = StyleSheet.create({
   },
 
   selectedCard: {
-    backgroundColor: "#F0EEFF",
-    borderColor: "#6158C9",
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.accent,
   },
 
   sportImage: {
@@ -422,6 +447,8 @@ const styles = StyleSheet.create({
     height: 48,
     marginBottom: 8,
   },
+
+  sportIcon: { marginBottom: 6 },
 
   sportName: {
     fontSize: 14,
@@ -431,7 +458,7 @@ const styles = StyleSheet.create({
   },
 
   selectedText: {
-    color: "#6158C9",
+    color: colors.accent,
   },
 
   checkIcon: {
@@ -441,7 +468,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: "#6158C9",
+    backgroundColor: colors.accent,
     justifyContent: "center",
     alignItems: "center",
   },

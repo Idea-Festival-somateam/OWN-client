@@ -1,3 +1,4 @@
+import { formatClock } from "@/utils/time";
 import { postOptions } from "@/utils/postOptions";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
@@ -82,10 +83,7 @@ export default function LocationScreen() {
     const day = date.getDate();
     const weekday = weekdays[date.getDay()];
 
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-
-    return `${month}/${day} (${weekday}) · ${hours}:${minutes}`;
+    return `${month}/${day} (${weekday}) · ${formatClock(date.getHours(), date.getMinutes())}`;
   };
 
   // 대표 사진 선택

@@ -2,7 +2,6 @@ import { PostIdentity } from "@/components/PostOptions";
 import type { PostingClub } from "@/api/postClubs";
 import { sportLabel } from "@/utils/post";
 import { Ionicons } from "@expo/vector-icons";
-import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import {
@@ -16,13 +15,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import type { RegionLevelItem as RegionItem } from "@/api/regions";
+import { DateField, formatDate } from "@/components/DateField";
+import { RegionField } from "@/components/RegionField";
+import { TimeRangeField } from "@/components/TimeRangeField";
+import type { Region } from "@/types/meeting";
 import { colors } from "@/constants/theme";
-import { useRegionLevel } from "@/hooks/useRegions";
+import { useRegions } from "@/hooks/useRegions";
 import { showAlert } from "@/utils/dialog";
 
-type PickerType = "date" | "start" | "end" | null;
-type DropdownType = "city" | "district" | "dong" | null;
 type FieldKey = "title" | "sport" | "region" | "date" | "time";
 
 // 빈 필수 항목 아래에 보여줄 문구 (피그마 G-04)
@@ -66,74 +66,18 @@ export default function BasicInfoScreen() {
   // 기본 정보 관리
   const [title, setTitle] = useState("");
 
-  // 3단계 지역 선택
-  const [selectedCity, setSelectedCity] = useState<RegionItem | null>(null);
-  const [selectedDistrict, setSelectedDistrict] = useState<RegionItem | null>(
-    null,
-  );
-  const [selectedDong, setSelectedDong] = useState<RegionItem | null>(null);
-
-  const [openDropdown, setOpenDropdown] = useState<DropdownType>(null);
-
-  // 지역 3단계는 서버(GET /v1/regions/sido, /sigungu, /dong)에서 받는다. 위 단계를 고르면 아래 단계를 부른다.
-  const sidoQuery = useRegionLevel("sido");
-  const sigunguQuery = useRegionLevel("sigungu", selectedCity?.code);
-  const dongQuery = useRegionLevel("dong", selectedDistrict?.code);
+  const [region, setRegion] = useState<Region | "">("");
+  const { labelOf } = useRegions();
 
   // 날짜 및 시간 관리
   const [date, setDate] = useState<Date | null>(null);
   const [startTime, setStartTime] = useState<Date | null>(null);
   const [endTime, setEndTime] = useState<Date | null>(null);
-
-  const [picker, setPicker] = useState<PickerType>(null);
-
-  // 하위 지역 목록
-  const cityOptions = sidoQuery.data ?? [];
-  const districtOptions = sigunguQuery.data ?? [];
-  const dongOptions = dongQuery.data ?? [];
-
-  // 지역 선택 여부
-  const isRegionSelected = Boolean(
-    selectedCity && selectedDistrict && selectedDong,
-  );
-
-  // 최종 선택 지역
-  const selectedRegionName = isRegionSelected
-    ? `${selectedCity!.name} ${selectedDistrict!.name} ${selectedDong!.name}`
-    : "";
-
-  // 선택 가능한 최대 날짜
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const maxDate = new Date(today);
-  maxDate.setDate(maxDate.getDate() + 30);
-
-  // 날짜 표시 형식
-  const formatDate = (value: Date) => {
-    const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
-
-    return (
-      `${value.getFullYear()}년 ` +
-      `${value.getMonth() + 1}월 ` +
-      `${value.getDate()}일 ` +
-      `(${weekdays[value.getDay()]})`
-    );
-  };
-
-  // 시간 표시 형식
-  const formatTime = (value: Date) => {
-    const hours = String(value.getHours()).padStart(2, "0");
-    const minutes = String(value.getMinutes()).padStart(2, "0");
-
-    return `${hours}:${minutes}`;
-  };
-
   // 비어 있는 필수 항목. 공백만 입력한 제목도 빈 것으로 본다.
   const missing: Record<FieldKey, boolean> = {
     title: !title.trim(),
     sport: !sport || (asClub && !club),
-    region: !isRegionSelected,
+    region: !region,
     date: !date,
     time: !startTime || !endTime,
   };
@@ -155,134 +99,6 @@ export default function BasicInfoScreen() {
     (key: FieldKey) => (e: { nativeEvent: { layout: { y: number } } }) => {
       fieldY[key] = e.nativeEvent.layout.y;
     };
-
-  // 시·도 선택
-  const handleCitySelect = (item: RegionItem) => {
-    setSelectedCity(item);
-    setSelectedDistrict(null);
-    setSelectedDong(null);
-    setOpenDropdown(null);
-  };
-
-  // 시·군·구 선택
-  const handleDistrictSelect = (item: RegionItem) => {
-    setSelectedDistrict(item);
-    setSelectedDong(null);
-    setOpenDropdown(null);
-  };
-
-  // 읍·면·동 선택
-  const handleDongSelect = (item: RegionItem) => {
-    setSelectedDong(item);
-
-    setOpenDropdown(null);
-  };
-
-  // 드롭다운마다 쓰는 지역 목록 요청
-  const queryOf = (type: DropdownType) =>
-    type === "city"
-      ? sidoQuery
-      : type === "district"
-        ? sigunguQuery
-        : dongQuery;
-
-  // 드롭다운 열기 및 닫기
-  const toggleDropdown = (type: DropdownType) => {
-    // 목록을 받지 못했으면 열 때 다시 받는다
-    const query = queryOf(type);
-    if (query.isError) void query.refetch();
-    setOpenDropdown((prev) => (prev === type ? null : type));
-  };
-
-  // 공통 드롭다운
-  const renderDropdown = (
-    type: DropdownType,
-    placeholder: string,
-    selectedItem: RegionItem | null,
-    disabled: boolean,
-    options: RegionItem[],
-    onSelect: (item: RegionItem) => void,
-  ) => {
-    const isOpen = openDropdown === type;
-
-    return (
-      <View style={styles.dropdownWrapper}>
-        <Pressable
-          style={[styles.regionSelector, disabled && styles.disabledSelector]}
-          disabled={disabled}
-          onPress={() => toggleDropdown(type)}
-          accessibilityRole="button"
-          accessibilityState={{
-            disabled,
-            expanded: isOpen,
-          }}
-        >
-          <Text
-            style={[styles.regionText, !selectedItem && styles.placeholder]}
-          >
-            {selectedItem?.name ?? placeholder}
-          </Text>
-
-          <Ionicons
-            name={isOpen ? "chevron-up" : "chevron-down"}
-            size={20}
-            color="#777777"
-          />
-        </Pressable>
-
-        {isOpen && (
-          <View style={styles.regionList}>
-            <ScrollView
-              nestedScrollEnabled
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator
-              style={styles.regionScroll}
-            >
-              {options.length > 0 ? (
-                options.map((item) => {
-                  const isSelected = selectedItem?.code === item.code;
-
-                  return (
-                    <Pressable
-                      key={item.code}
-                      style={[
-                        styles.regionItem,
-                        isSelected && styles.selectedRegionItem,
-                      ]}
-                      onPress={() => onSelect(item)}
-                    >
-                      <Text
-                        style={[
-                          styles.regionItemText,
-                          isSelected && styles.selectedRegionText,
-                        ]}
-                      >
-                        {item.name}
-                      </Text>
-
-                      {isSelected && (
-                        <Ionicons name="checkmark" size={20} color="#141619" />
-                      )}
-                    </Pressable>
-                  );
-                })
-              ) : (
-                <View style={styles.emptyRegion}>
-                  <Text style={styles.emptyRegionText}>
-                    {queryOf(type).isFetching
-                      ? "지역을 불러오는 중이에요."
-                      : queryOf(type).isError
-                        ? "지역을 불러오지 못했어요. 다시 눌러 주세요."
-                        : "아직 등록된 지역이 없어요."}
-                  </Text>
-                </View>
-              )}
-            </ScrollView>
-          </View>
-        )}
-      </View>
-    );
-  };
 
   // 다음 버튼
   const handleNext = () => {
@@ -313,8 +129,6 @@ export default function BasicInfoScreen() {
       return;
     }
 
-    // 서버에는 시·군·구 코드(Region)를 보낸다. 읍·면·동은 화면에만 쓴다.
-    const region = selectedDistrict!.code;
     if (start.getTime() > Date.now() + 30 * 24 * 60 * 60 * 1000) {
       showAlert(
         "운동 시간 확인",
@@ -336,7 +150,7 @@ export default function BasicInfoScreen() {
         sportOther: sport === "OTHER" ? sportOther : "",
         title: title.trim(),
         region,
-        regionName: selectedRegionName,
+        regionName: labelOf(region),
         date: formatDate(date),
         startTime: start.toISOString(),
         endTime: end.toISOString(),
@@ -447,64 +261,19 @@ export default function BasicInfoScreen() {
         >
           <Text style={styles.label}>활동 지역</Text>
 
-          {/* 시·도 */}
-          {renderDropdown(
-            "city",
-            "시·도를 선택해 주세요",
-            selectedCity,
-            false,
-            cityOptions,
-            handleCitySelect,
-          )}
-
-          {/* 시·군·구 */}
-          {renderDropdown(
-            "district",
-            "시·군·구를 선택해 주세요",
-            selectedDistrict,
-            !selectedCity,
-            districtOptions,
-            handleDistrictSelect,
-          )}
-
-          {/* 읍·면·동 */}
-          {renderDropdown(
-            "dong",
-            "읍·면·동을 선택해 주세요",
-            selectedDong,
-            !selectedDistrict,
-            dongOptions,
-            handleDongSelect,
-          )}
-
-          {/* 최종 선택 지역 */}
-          {isRegionSelected && (
-            <View style={styles.selectedRegionBox}>
-              <Ionicons name="location" size={17} color="#141619" />
-
-              <Text style={styles.selectedRegionText}>
-                {selectedRegionName}
-              </Text>
-            </View>
-          )}
+          <RegionField value={region || null} onChange={setRegion} />
           <FieldError message={errorOf("region")} />
         </View>
 
         {/* 운동 날짜 */}
-        <Pressable
+        <View
           style={[styles.field, errorOf("date") && styles.fieldError]}
           onLayout={trackY("date")}
-          onPress={() => setPicker("date")}
-          accessibilityRole="button"
-          accessibilityLabel="운동 날짜 선택"
         >
           <Text style={styles.label}>운동 날짜</Text>
-
-          <Text style={[styles.valueText, !date && styles.placeholder]}>
-            {date ? formatDate(date) : "날짜를 선택해 주세요"}
-          </Text>
+          <DateField value={date} onChange={setDate} />
           <FieldError message={errorOf("date")} />
-        </Pressable>
+        </View>
 
         {/* 운동 시간 */}
         <View
@@ -512,68 +281,18 @@ export default function BasicInfoScreen() {
           onLayout={trackY("time")}
         >
           <Text style={styles.label}>운동 시간</Text>
-
-          <View style={styles.timeRow}>
-            <Pressable
-              onPress={() => setPicker("start")}
-              accessibilityRole="button"
-              accessibilityLabel="시작 시간 선택"
-            >
-              <Text
-                style={[styles.valueText, !startTime && styles.placeholder]}
-              >
-                {startTime ? formatTime(startTime) : "시작 시간"}
-              </Text>
-            </Pressable>
-
-            <Text style={styles.timeSeparator}>–</Text>
-
-            <Pressable
-              onPress={() => setPicker("end")}
-              accessibilityRole="button"
-              accessibilityLabel="종료 시간 선택"
-            >
-              <Text style={[styles.valueText, !endTime && styles.placeholder]}>
-                {endTime ? formatTime(endTime) : "종료 시간"}
-              </Text>
-            </Pressable>
-          </View>
+          <TimeRangeField
+            date={date}
+            start={startTime}
+            end={endTime}
+            onChange={(start, end) => {
+              setStartTime(start);
+              setEndTime(end);
+            }}
+          />
           <FieldError message={errorOf("time")} />
         </View>
       </ScrollView>
-
-      {/* 날짜 및 시간 선택창 */}
-      {picker && (
-        <DateTimePicker
-          value={
-            picker === "date"
-              ? (date ?? new Date())
-              : picker === "start"
-                ? (startTime ?? new Date())
-                : (endTime ?? startTime ?? new Date())
-          }
-          mode={picker === "date" ? "date" : "time"}
-          display="default"
-          is24Hour={true}
-          minimumDate={picker === "date" ? today : undefined}
-          maximumDate={picker === "date" ? maxDate : undefined}
-          onChange={(event, value) => {
-            const currentPicker = picker;
-
-            setPicker(null);
-
-            if (event.type !== "set" || !value) return;
-
-            if (currentPicker === "date") {
-              setDate(value);
-            } else if (currentPicker === "start") {
-              setStartTime(value);
-            } else {
-              setEndTime(value);
-            }
-          }}
-        />
-      )}
 
       {/* 하단 다음 버튼 */}
       <View style={styles.footer}>
@@ -710,110 +429,6 @@ const styles = StyleSheet.create({
   changeText: {
     fontSize: 13,
     color: "#666666",
-  },
-
-  dropdownWrapper: {
-    marginBottom: 10,
-  },
-
-  regionSelector: {
-    minHeight: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    backgroundColor: "#F3F4F5",
-  },
-
-  disabledSelector: {
-    opacity: 0.4,
-  },
-
-  regionText: {
-    fontSize: 15,
-    color: "#141619",
-  },
-
-  regionList: {
-    marginTop: 7,
-    borderWidth: 1,
-    borderColor: "#E5E5E5",
-    borderRadius: 12,
-    backgroundColor: "#FFFFFF",
-    overflow: "hidden",
-  },
-
-  regionScroll: {
-    maxHeight: 220,
-  },
-
-  regionItem: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: 1,
-    borderBottomColor: "#EEEEEE",
-  },
-
-  selectedRegionItem: {
-    backgroundColor: "#F3F4F5",
-  },
-
-  regionItemText: {
-    fontSize: 15,
-    color: "#333333",
-  },
-
-  emptyRegion: {
-    padding: 20,
-    alignItems: "center",
-  },
-
-  emptyRegionText: {
-    fontSize: 13,
-    color: "#999999",
-  },
-
-  selectedRegionBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#F3F4F5",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    marginTop: 8,
-  },
-
-  selectedRegionText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#141619",
-  },
-
-  placeholder: {
-    color: "#777777",
-  },
-
-  valueText: {
-    fontSize: 16,
-    color: "#141619",
-    paddingVertical: 4,
-  },
-
-  timeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-
-  timeSeparator: {
-    fontSize: 16,
-    color: "#141619",
   },
 
   footer: {

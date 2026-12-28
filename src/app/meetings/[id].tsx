@@ -1,3 +1,5 @@
+import { openGoogleMaps } from "@/utils/maps";
+import { Ionicons } from "@expo/vector-icons";
 import { InfoBox } from "@/components/InfoBox";
 import { PostInfo } from "@/components/PostOptions";
 import { PromotionActions } from "@/components/promotion/Actions";
@@ -493,10 +495,20 @@ export default function MeetingDetail() {
           </View>
         </View>
 
+        <View style={styles.infoRow}>
+          <View style={styles.infoIcon}>
+            <Ionicons name="barbell-outline" size={20} color="#555B66" />
+          </View>
+
+          <Text style={styles.infoLabel}>참가 조건</Text>
+
+          <Text style={styles.infoValue}>{meeting.conditions}</Text>
+        </View>
+
         {/* 지도 확인 */}
         <Pressable
           style={styles.mapButton}
-          onPress={() => router.push("/map" as any)}
+          onPress={() => openGoogleMaps(meeting.location)}
         >
           <Text style={styles.mapPin}>📍</Text>
 

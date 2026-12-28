@@ -1,3 +1,4 @@
+import { MeetingMap } from "@/components/MeetingMap";
 import { useSession } from "@/stores/session";
 import { useSports } from "@/api/usePosts";
 import React, { useEffect, useRef, useState } from "react";
@@ -23,21 +24,8 @@ import { useMyLocation } from "@/hooks/useMyLocation";
 import { usePosts } from "@/hooks/usePosts";
 import { useRegions } from "@/hooks/useRegions";
 import type { PostSummary } from "@/types/meeting";
-import {
-  formatStart,
-  membersLabel,
-  sportCodeOf,
-  sportLabel,
-} from "@/utils/post";
+import { formatStart, membersLabel, sportCodeOf } from "@/utils/post";
 import { showAlert } from "@/utils/dialog";
-
-// 서버는 좌표를 주지 않는다. 그림 지도 위의 정해진 자리에 모임을 차례로 놓는다.
-const PINS = [
-  { top: 25, left: 65, color: "#F18B68" },
-  { top: 16, left: 12, color: "#80A9E8" },
-  { top: 55, left: 70, color: "#80CDBA" },
-  { top: 62, left: 14, color: "#B6A0E5" },
-];
 
 const fallbackSports = ["전체", "러닝", "농구", "배드민턴"];
 
@@ -56,15 +44,12 @@ export default function MapScreen() {
   );
   const { labelOf } = useRegions();
 
-  const [page, setOffset] = useState(0);
   const meetings = usePosts({
     sport:
       options?.find((item) => item.name === selectedCategory)?.code ??
       sportCodeOf(selectedCategory),
-    size: PINS.length,
+    size: 20,
   });
-
-  const offset = meetings.posts.length > page ? page : 0;
 
   // 위치 권한이 막혀 있으면 이유를 알려준다 (피그마 G-07). 확인을 누르면 닫고 지도는 그대로 볼 수 있다.
   const location = useMyLocation();
@@ -147,7 +132,6 @@ export default function MapScreen() {
               ]}
               onPress={() => {
                 setSelectedCategory(category);
-                setOffset(0);
                 setSelectedMeeting(null);
               }}
             >
@@ -166,33 +150,11 @@ export default function MapScreen() {
 
       {/* 지도 영역 */}
       <View style={styles.mapArea}>
-        <View style={styles.mapTiles}>
-          <View style={[styles.road, styles.roadHorizontal1]} />
-          <View style={[styles.road, styles.roadHorizontal2]} />
-          <View style={[styles.road, styles.roadVertical1]} />
-          <View style={[styles.road, styles.roadVertical2]} />
-          <View style={[styles.road, styles.roadVertical3]} />
-
-          <View style={[styles.park, styles.park1]} />
-          <View style={[styles.park, styles.park2]} />
-          <View style={[styles.park, styles.park3]} />
-          <View style={[styles.park, styles.park4]} />
-
-          <View style={[styles.building, styles.building1]} />
-          <View style={[styles.building, styles.building2]} />
-          <View style={[styles.building, styles.building3]} />
-          <View style={[styles.building, styles.building4]} />
-          <View style={[styles.building, styles.building5]} />
-
-          <Text style={styles.areaText}>치평동</Text>
-          <Text style={[styles.areaText, styles.areaText2]}>상무지구</Text>
-        </View>
-
-        {/* 주변 모임 표시 */}
-        <View style={styles.nearbyLabel}>
-          <View style={styles.blueDot} />
-          <Text style={styles.nearbyText}>내 주변 모임</Text>
-        </View>
+        <MeetingMap
+          posts={meetings.posts}
+          selectedId={selectedMeeting?.postId}
+          onSelect={setSelectedMeeting}
+        />
 
         {/* 내 위치 */}
         <Pressable
@@ -208,69 +170,21 @@ export default function MapScreen() {
           </Text>
         </Pressable>
 
-        {/* 모임 핀 */}
-        {meetings.posts
-          .slice(offset, offset + PINS.length)
-          .map((meeting, index) => (
-            <Pressable
-              key={meeting.postId}
-              style={[
-                styles.pin,
-                {
-                  top: `${PINS[index].top}%`,
-                  left: `${PINS[index].left}%`,
-                },
-              ]}
-              onPress={() => setSelectedMeeting(meeting)}
-            >
-              <View
-                style={[
-                  styles.pinHead,
-                  { backgroundColor: PINS[index].color },
-                  selectedMeeting?.postId === meeting.postId &&
-                    styles.selectedPin,
-                ]}
-              >
-                <View style={styles.pinInner} />
-              </View>
-
-              <View style={styles.pinLabel}>
-                <Text style={styles.pinLabelText}>
-                  {sportLabel(meeting.sport, meeting.sportOther)}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
-
         {/* 안내 문구 */}
         {!selectedMeeting && (
           <View style={styles.guide}>
             {meetings.posts.length > 0 ? (
               <>
                 <Text style={styles.guideText}>
-                  핀을 눌러 장소를 확인하세요. 핀 위치는 실제와 달라요.
+                  핀을 눌러 모임을 확인하세요. 위치는 실제와 조금 다를 수
+                  있어요.
                 </Text>
-                {offset > 0 && (
-                  <Text onPress={() => setOffset(offset - PINS.length)}>
-                    이전 모임
-                  </Text>
-                )}
-                {(meetings.hasNextPage ||
-                  meetings.posts.length > offset + PINS.length) && (
+                {meetings.hasNextPage && (
                   <Text
                     disabled={meetings.isFetching}
-                    onPress={async () => {
-                      const next = offset + PINS.length;
-                      if (
-                        meetings.posts.length > next ||
-                        ((await meetings.fetchNextPage()).data?.pages.flatMap(
-                          (p) => p.content,
-                        ).length ?? 0) > next
-                      )
-                        setOffset(next);
-                    }}
+                    onPress={() => meetings.fetchNextPage()}
                   >
-                    다음 모임
+                    모임 더 보기
                   </Text>
                 )}
               </>
@@ -439,170 +353,6 @@ const styles = StyleSheet.create({
     position: "relative",
   },
 
-  mapTiles: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: "#F2F5F2",
-  },
-
-  road: {
-    position: "absolute",
-    backgroundColor: "#FFFFFF",
-  },
-
-  roadHorizontal1: {
-    top: "23%",
-    left: 0,
-    width: "100%",
-    height: 24,
-  },
-
-  roadHorizontal2: {
-    top: "54%",
-    left: 0,
-    width: "100%",
-    height: 20,
-  },
-
-  roadVertical1: {
-    left: "25%",
-    top: 0,
-    width: 22,
-    height: "100%",
-  },
-
-  roadVertical2: {
-    left: "59%",
-    top: 0,
-    width: 25,
-    height: "100%",
-  },
-
-  roadVertical3: {
-    left: "88%",
-    top: 0,
-    width: 17,
-    height: "100%",
-  },
-
-  park: {
-    position: "absolute",
-    backgroundColor: "#DCEBD9",
-    borderRadius: 18,
-  },
-
-  park1: {
-    top: "3%",
-    left: "5%",
-    width: "24%",
-    height: "15%",
-  },
-
-  park2: {
-    top: "33%",
-    left: "7%",
-    width: "30%",
-    height: "13%",
-  },
-
-  park3: {
-    top: "62%",
-    left: "65%",
-    width: "32%",
-    height: "15%",
-  },
-
-  park4: {
-    top: "83%",
-    left: "30%",
-    width: "35%",
-    height: "13%",
-  },
-
-  building: {
-    position: "absolute",
-    backgroundColor: "#E4EAE7",
-    borderRadius: 12,
-  },
-
-  building1: {
-    top: "4%",
-    left: "38%",
-    width: "22%",
-    height: "13%",
-  },
-
-  building2: {
-    top: "5%",
-    left: "72%",
-    width: "23%",
-    height: "13%",
-  },
-
-  building3: {
-    top: "35%",
-    left: "38%",
-    width: "17%",
-    height: "15%",
-  },
-
-  building4: {
-    top: "63%",
-    left: "5%",
-    width: "20%",
-    height: "14%",
-  },
-
-  building5: {
-    top: "67%",
-    left: "39%",
-    width: "22%",
-    height: "12%",
-  },
-
-  areaText: {
-    position: "absolute",
-    top: "31%",
-    right: "15%",
-    color: "#A0A5A3",
-    fontSize: 12,
-  },
-
-  areaText2: {
-    top: "58%",
-    left: "36%",
-    right: undefined,
-  },
-
-  nearbyLabel: {
-    position: "absolute",
-    top: 18,
-    left: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 25,
-  },
-
-  blueDot: {
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    backgroundColor: "#5596E8",
-    marginRight: 7,
-  },
-
-  nearbyText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#333333",
-  },
-
   noticeOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.35)",
@@ -669,50 +419,6 @@ const styles = StyleSheet.create({
   myLocationText: {
     fontSize: 11,
     color: "#5596E8",
-    fontWeight: "700",
-  },
-
-  pin: {
-    position: "absolute",
-    alignItems: "center",
-    zIndex: 3,
-  },
-
-  pinHead: {
-    width: 23,
-    height: 23,
-    borderRadius: 15,
-    borderBottomLeftRadius: 4,
-    transform: [{ rotate: "-45deg" }],
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  selectedPin: {
-    borderWidth: 2,
-    borderColor: "#FFFFFF",
-  },
-
-  pinInner: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: "#FFFFFF",
-  },
-
-  pinLabel: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    paddingHorizontal: 17,
-    paddingVertical: 9,
-    marginTop: 7,
-    minWidth: 80,
-    alignItems: "center",
-  },
-
-  pinLabelText: {
-    fontSize: 12,
-    color: "#333333",
     fontWeight: "700",
   },
 

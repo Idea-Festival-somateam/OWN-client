@@ -8,19 +8,19 @@ import {
   updateMeetingSchedule,
 } from "@/api/meetings";
 
-import { useRegions } from "@/hooks/useRegions";
+import { DateField } from "@/components/DateField";
+import { RegionField } from "@/components/RegionField";
+import { TimeRangeField } from "@/components/TimeRangeField";
 import type { PostDetail, Region, UpdatePostRequest } from "@/types/meeting";
 import { askChoice, showAlert } from "@/utils/dialog";
 
 import { Ionicons } from "@expo/vector-icons";
-import DateTimePicker from "@react-native-community/datetimepicker";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import { useEffect, useRef, useState } from "react";
 
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,8 +30,6 @@ import {
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
-
-type PickerType = "date" | "start" | "end" | null;
 
 export default function MeetingEditScreen() {
   const cache = useQueryClient();
@@ -60,13 +58,6 @@ export default function MeetingEditScreen() {
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [startTime, setStartTime] = useState<Date | null>(null);
   const [endTime, setEndTime] = useState<Date | null>(null);
-
-  const [picker, setPicker] = useState<PickerType>(null);
-  const [regionModalVisible, setRegionModalVisible] = useState(false);
-  const { regions, labelOf } = useRegions();
-  const regionOptions = regions.filter((item) =>
-    item.code.startsWith(region.slice(0, 2)),
-  );
 
   // 기존 모임 정보 불러오기
   useEffect(() => {
@@ -134,27 +125,6 @@ export default function MeetingEditScreen() {
     };
   }, [id, router]);
 
-  // 날짜 표시
-  const formatDate = (value: Date | null) => {
-    if (!value) return "날짜 선택";
-
-    const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
-
-    return `${value.getFullYear()}년 ${
-      value.getMonth() + 1
-    }월 ${value.getDate()}일 (${weekdays[value.getDay()]})`;
-  };
-
-  // 시간 표시
-  const formatTime = (value: Date | null) => {
-    if (!value) return "시간 선택";
-
-    const hours = String(value.getHours()).padStart(2, "0");
-    const minutes = String(value.getMinutes()).padStart(2, "0");
-
-    return `${hours}:${minutes}`;
-  };
-
   // 날짜 및 시간 결합
   const combineDateTime = (date: Date, time: Date) => {
     const result = new Date(date);
@@ -162,30 +132,6 @@ export default function MeetingEditScreen() {
     result.setHours(time.getHours(), time.getMinutes(), 0, 0);
 
     return result;
-  };
-
-  // 날짜 및 시간 변경
-  const handleDateChange = (event: any, selectedDate?: Date) => {
-    if (event.type === "dismissed") {
-      setPicker(null);
-      return;
-    }
-
-    if (selectedDate) {
-      if (picker === "date") {
-        setStartDate(selectedDate);
-      }
-
-      if (picker === "start") {
-        setStartTime(selectedDate);
-      }
-
-      if (picker === "end") {
-        setEndTime(selectedDate);
-      }
-    }
-
-    setPicker(null);
   };
 
   // 수정 내용 저장
@@ -235,13 +181,16 @@ export default function MeetingEditScreen() {
 
     const originalStart = new Date(meeting.startAt);
     const originalEnd = new Date(meeting.endAt);
-    const dateChanged = startDate.toDateString() !== originalStart.toDateString();
-    const start = dateChanged || startTime.getTime() !== originalStart.getTime()
-      ? combineDateTime(startDate, startTime)
-      : originalStart;
-    const end = dateChanged || endTime.getTime() !== originalEnd.getTime()
-      ? combineDateTime(startDate, endTime)
-      : originalEnd;
+    const dateChanged =
+      startDate.toDateString() !== originalStart.toDateString();
+    const start =
+      dateChanged || startTime.getTime() !== originalStart.getTime()
+        ? combineDateTime(startDate, startTime)
+        : originalStart;
+    const end =
+      dateChanged || endTime.getTime() !== originalEnd.getTime()
+        ? combineDateTime(startDate, endTime)
+        : originalEnd;
     const startChanged = start.getTime() !== originalStart.getTime();
     const endChanged = end.getTime() !== originalEnd.getTime();
 
@@ -274,7 +223,8 @@ export default function MeetingEditScreen() {
       if (description.trim() !== meeting.description) {
         changes.description = description.trim();
       }
-      if (parsedCapacity !== meeting.capacity) changes.capacity = parsedCapacity;
+      if (parsedCapacity !== meeting.capacity)
+        changes.capacity = parsedCapacity;
 
       if (Object.keys(changes).length > 0) {
         const updated = await updateMeeting(meeting.postId, changes);
@@ -329,7 +279,9 @@ export default function MeetingEditScreen() {
       });
     } catch (error) {
       showAlert(
-        infoSaved ? "기본 정보는 저장됐지만 일정 변경에 실패했어요." : "수정 실패",
+        infoSaved
+          ? "기본 정보는 저장됐지만 일정 변경에 실패했어요."
+          : "수정 실패",
         toApiError(error).message,
       );
     } finally {
@@ -446,14 +398,7 @@ export default function MeetingEditScreen() {
         <View style={styles.section}>
           <Text style={styles.label}>활동 지역</Text>
 
-          <Pressable
-            style={styles.selectButton}
-            onPress={() => setRegionModalVisible(true)}
-          >
-            <Text style={styles.selectText}>{labelOf(region) || region}</Text>
-
-            <Ionicons name="chevron-down" size={18} color="#777777" />
-          </Pressable>
+          <RegionField value={region || null} onChange={setRegion} />
         </View>
 
         {/* 만남 장소 */}
@@ -473,42 +418,21 @@ export default function MeetingEditScreen() {
         <View style={styles.section}>
           <Text style={styles.label}>운동 날짜</Text>
 
-          <Pressable
-            style={styles.selectButton}
-            onPress={() => setPicker("date")}
-          >
-            <Text style={styles.selectText}>{formatDate(startDate)}</Text>
-
-            <Ionicons name="calendar-outline" size={18} color="#777777" />
-          </Pressable>
+          <DateField value={startDate} onChange={setStartDate} />
         </View>
 
-        {/* 시작 시간 */}
+        {/* 운동 시간 */}
         <View style={styles.section}>
-          <Text style={styles.label}>시작 시간</Text>
-
-          <Pressable
-            style={styles.selectButton}
-            onPress={() => setPicker("start")}
-          >
-            <Text style={styles.selectText}>{formatTime(startTime)}</Text>
-
-            <Ionicons name="time-outline" size={18} color="#777777" />
-          </Pressable>
-        </View>
-
-        {/* 종료 시간 */}
-        <View style={styles.section}>
-          <Text style={styles.label}>종료 시간</Text>
-
-          <Pressable
-            style={styles.selectButton}
-            onPress={() => setPicker("end")}
-          >
-            <Text style={styles.selectText}>{formatTime(endTime)}</Text>
-
-            <Ionicons name="time-outline" size={18} color="#777777" />
-          </Pressable>
+          <Text style={styles.label}>운동 시간</Text>
+          <TimeRangeField
+            date={startDate}
+            start={startTime}
+            end={endTime}
+            onChange={(start, end) => {
+              setStartTime(start);
+              setEndTime(end);
+            }}
+          />
         </View>
       </ScrollView>
 
@@ -526,64 +450,6 @@ export default function MeetingEditScreen() {
           )}
         </Pressable>
       </View>
-
-      {/* 날짜 및 시간 선택 */}
-      {picker && (
-        <DateTimePicker
-          value={
-            picker === "date"
-              ? (startDate ?? new Date())
-              : picker === "start"
-                ? (startTime ?? new Date())
-                : (endTime ?? new Date())
-          }
-          mode={picker === "date" ? "date" : "time"}
-          display="default"
-          minimumDate={picker === "date" ? new Date() : undefined}
-          onChange={handleDateChange}
-        />
-      )}
-
-      {/* 지역 선택 모달 */}
-      <Modal
-        visible={regionModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setRegionModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={styles.modalBackground}
-            onPress={() => setRegionModalVisible(false)}
-          />
-
-          <View style={styles.regionSheet}>
-            <View style={styles.sheetHandle} />
-
-            <Text style={styles.sheetTitle}>활동 지역 선택</Text>
-
-            {/* 서버 지역 목록 중 지금 지역과 같은 시·도(코드 앞 2자리)의 시·군·구 */}
-            <ScrollView style={styles.regionScroll}>
-              {regionOptions.map((item) => (
-                <Pressable
-                  key={item.code}
-                  style={styles.regionItem}
-                  onPress={() => {
-                    setRegion(item.code);
-                    setRegionModalVisible(false);
-                  }}
-                >
-                  <Text style={styles.regionText}>{item.label}</Text>
-
-                  {region === item.code && (
-                    <Ionicons name="checkmark" size={20} color="#111111" />
-                  )}
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -664,21 +530,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
 
-  selectButton: {
-    minHeight: 52,
-    borderRadius: 14,
-    backgroundColor: "#F3F4F5",
-    paddingHorizontal: 15,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-
-  selectText: {
-    fontSize: 14,
-    color: "#141619",
-  },
-
   footer: {
     paddingHorizontal: 22,
     paddingTop: 12,
@@ -714,62 +565,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#999999",
     marginTop: 14,
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    justifyContent: "flex-end",
-  },
-
-  modalBackground: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-
-  regionSheet: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    paddingHorizontal: 22,
-    paddingTop: 14,
-    paddingBottom: 30,
-  },
-
-  sheetHandle: {
-    width: 40,
-    height: 5,
-    borderRadius: 5,
-    backgroundColor: "#E5E5E5",
-    alignSelf: "center",
-    marginBottom: 25,
-  },
-
-  sheetTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#141619",
-    marginBottom: 18,
-  },
-
-  regionScroll: {
-    maxHeight: 360,
-  },
-
-  regionItem: {
-    height: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: 1,
-    borderBottomColor: "#F0F0F0",
-  },
-
-  regionText: {
-    fontSize: 14,
-    color: "#141619",
   },
 });
