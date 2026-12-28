@@ -17,9 +17,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { toApiError } from "@/api/client";
+import { toApiError, USE_MOCK } from "@/api/client";
 import { createMeeting, uploadMeetingImage } from "@/api/meetings";
+import { useRegions } from "@/hooks/useRegions";
 import { useMeetingPhoto } from "@/stores/meetingPhoto";
+import { canFindPlace, findPlace, type Coordinates } from "@/utils/geocode";
 import type { Region } from "@/types/meeting";
 import { pickPhoto } from "@/utils/pickPhoto";
 import { levelCodeOf } from "@/utils/post";
@@ -27,6 +29,7 @@ import { showAlert } from "@/utils/dialog";
 
 export default function LocationScreen() {
   const router = useRouter();
+  const { labelOf } = useRegions();
   const queryClient = useQueryClient();
 
   // 이전 화면에서 입력한 모임 정보
@@ -142,6 +145,17 @@ export default function LocationScreen() {
       return;
     }
 
+    let spot: Coordinates | undefined;
+    try {
+      if (canFindPlace && !USE_MOCK)
+        spot = await findPlace(labelOf(meetingInfo.region), location.trim());
+    } catch (error) {
+      showAlert("장소 확인", (error as Error).message);
+      submittingRef.current = false;
+      setSubmitting(false);
+      return;
+    }
+
     try {
       const level = levelCodeOf(meetingInfo.level) ?? null;
 
@@ -152,6 +166,7 @@ export default function LocationScreen() {
         sportOther: meetingInfo.sportOther || null,
         region: meetingInfo.region,
         place: location.trim(),
+        ...spot,
         startAt: meetingInfo.startTime,
         endAt: meetingInfo.endTime,
         deadlineAt: null,

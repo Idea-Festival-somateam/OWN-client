@@ -54,10 +54,9 @@ export function attendanceNotice(
   now: number,
   deadline: string,
 ) {
-  const auto = "기한까지 기록하지 않으면 모두 출석으로 처리돼요.";
-  if (a.autoRecorded)
+  if (a.qr?.hostAbsent)
     return {
-      title: "기한이 지나 모두 출석으로 처리됐어요",
+      title: "방장이 오지 않은 모임이에요",
       body: "출석은 더 고칠 수 없어요.",
     };
   if (now >= Date.parse(a.recordDeadlineAt))
@@ -65,24 +64,25 @@ export function attendanceNotice(
       title: "출석 기록 기한이 지났어요",
       body: a.recordedAt
         ? "출석은 더 고칠 수 없어요."
-        : "곧 모두 출석으로 처리돼요.",
+        : "QR 출석을 하지 않아 기록이 없어요.",
     };
   if (!ended)
     return {
-      title: "모임이 끝나면 출석을 기록할 수 있어요",
-      body: `${deadline}까지 기록할 수 있어요.`,
+      title: "QR을 찍으면 출석이 돼요",
+      body: "모임이 끝날 때까지 찍지 않으면 노쇼로 기록돼요.",
     };
   if (a.canRecord)
-    return a.recordedAt
-      ? {
-          title: `${deadline}까지 고칠 수 있어요`,
-          body: "노쇼나 연락 후 불참으로 고치면 그 사람이 남긴 평가와 받은 평가가 빠져요.",
-        }
-      : { title: `${deadline}까지 기록할 수 있어요`, body: auto };
+    return {
+      title: `${deadline}까지 고칠 수 있어요`,
+      body: "노쇼나 연락 후 불참으로 고치면 그 사람이 남긴 평가와 받은 평가가 빠져요.",
+    };
   return a.recordedAt
     ? {
         title: "출석이 기록됐어요",
         body: `${deadline}까지 고쳐질 수 있어요.`,
       }
-    : { title: "아직 출석을 기록하지 않았어요", body: auto };
+    : {
+        title: "아직 출석이 마감되지 않았어요",
+        body: "방장이 QR을 만들지 않은 모임은 출석이 기록되지 않아요.",
+      };
 }

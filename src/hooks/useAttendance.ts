@@ -8,7 +8,7 @@ import type { PostAttendance } from "@/types/attendance";
 import type { ClubMember } from "@/types/club";
 
 /** 모집글 하나의 출석과 모집글 정보 */
-export function useAttendance(postId: number) {
+export function useAttendance(postId: number, refetchInterval?: number) {
   const { isLoggedIn, generation } = useSession();
   const enabled = isLoggedIn && Number.isSafeInteger(postId) && postId > 0;
   const attendance = useQuery({
@@ -16,6 +16,7 @@ export function useAttendance(postId: number) {
     queryFn: () => getAttendance(postId),
     enabled,
     retry: false,
+    refetchInterval,
   });
   const post = useQuery({
     queryKey: ["post", String(postId), "attendance", generation],
