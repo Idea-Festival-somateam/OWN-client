@@ -1,6 +1,7 @@
 import { colors } from "@/constants/theme";
 import { useMeetingPhoto } from "@/stores/meetingPhoto";
-import { getSports } from "@/api/meetings";
+import { useSports } from "@/api/usePosts";
+import { ListStatus } from "@/components/ListStatus";
 import type { SportOption } from "@/types/meeting";
 import { showAlert } from "@/utils/dialog";
 
@@ -9,7 +10,6 @@ import { Stack, useRouter, useLocalSearchParams } from "expo-router";
 import { useEffect, useState, type ComponentProps } from "react";
 
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -95,44 +95,12 @@ export default function SportSelectionScreen() {
   }, [change, setPhoto]);
 
   const [search, setSearch] = useState("");
-  const [sports, setSports] = useState<SportOption[]>([]);
   const [selectedSport, setSelectedSport] = useState<SportOption | null>(null);
   const [sportOther, setSportOther] = useState("");
-  const [loading, setLoading] = useState(true);
 
-  // 운동 종목 조회
-  useEffect(() => {
-    let mounted = true;
-
-    const fetchSports = async () => {
-      try {
-        const data = await getSports();
-
-        if (mounted) {
-          setSports(data);
-        }
-      } catch (error) {
-        console.error("운동 종목 조회 실패:", error);
-
-        if (mounted) {
-          showAlert(
-            "조회 실패",
-            "운동 종목을 불러오지 못했어요. 다시 시도해 주세요.",
-          );
-        }
-      } finally {
-        if (mounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchSports();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  // 홈에서 받아 둔 목록을 그대로 쓰고, 실패하면 알아서 몇 번 더 시도한다
+  const sportsQuery = useSports();
+  const sports = sportsQuery.data ?? [];
 
   // 서버 데이터와 화면 운동 종목 연결
   const displaySports = sports.map((sport) => ({
@@ -244,11 +212,12 @@ export default function SportSelectionScreen() {
         </View>
 
         {/* 운동 종목 목록 */}
-        {loading ? (
-          <ActivityIndicator
-            size="large"
-            color="#171717"
-            style={styles.loader}
+        {sports.length === 0 ? (
+          <ListStatus
+            loading={sportsQuery.isFetching}
+            error={sportsQuery.error}
+            emptyText="등록된 운동 종목이 없어요."
+            onRetry={() => sportsQuery.refetch()}
           />
         ) : (
           <View style={styles.grid}>
@@ -299,12 +268,8 @@ export default function SportSelectionScreen() {
         )}
 
         {/* 검색 결과 없음 */}
-        {!loading && filteredSports.length === 0 && (
-          <Text style={styles.emptyText}>
-            {sports.length === 0
-              ? "운동 종목을 불러오지 못했어요."
-              : "검색 결과가 없습니다."}
-          </Text>
+        {sports.length > 0 && filteredSports.length === 0 && (
+          <Text style={styles.emptyText}>검색 결과가 없습니다.</Text>
         )}
 
         {/* 기타 운동 직접 입력 */}
@@ -478,10 +443,6 @@ const styles = StyleSheet.create({
     marginTop: 35,
     color: "#999999",
     fontSize: 14,
-  },
-
-  loader: {
-    marginTop: 60,
   },
 
   otherInputContainer: {
