@@ -1,3 +1,4 @@
+import { formatClock } from "@/utils/time";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -56,12 +57,7 @@ function DateField({
           <Text>{d.toLocaleDateString("ko-KR")}</Text>
         </Pressable>
         <Pressable style={s.field} onPress={() => setMode("time")}>
-          <Text>
-            {d.toLocaleTimeString("ko-KR", {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </Text>
+          <Text>{formatClock(d.getHours(), d.getMinutes())}</Text>
         </Pressable>
       </View>
       {mode && (
@@ -69,7 +65,6 @@ function DateField({
           value={d}
           mode={mode}
           display={Platform.OS === "ios" ? "spinner" : "default"}
-          is24Hour
           onChange={(event, date) => {
             if (Platform.OS !== "ios") setMode(null);
             if (event.type !== "dismissed" && date) {

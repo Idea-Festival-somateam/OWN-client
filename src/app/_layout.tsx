@@ -11,6 +11,17 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
+// 하단 바로 오가는 화면. 탭처럼 보이도록 밀려 들어오는 효과 없이 바로 바꾼다.
+const TAB_SCREENS = [
+  "home",
+  "explore",
+  "map",
+  "(chat)/chats/index",
+  "(mate)/profile/index",
+  "unUser/home",
+  "unUser/explore",
+];
+
 export default function RootLayout() {
   const ready = useSession((s) => s.ready);
   const restore = useSession((s) => s.restore);
@@ -40,11 +51,21 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerShown: false,
+          // 안드로이드 기본 효과 대신 iOS처럼 옆에서 밀려 들어오게 맞춘다
+          animation: "slide_from_right",
           contentStyle: {
             backgroundColor: colors.background,
           },
         }}
-      />
+      >
+        {TAB_SCREENS.map((name) => (
+          <Stack.Screen
+            key={name}
+            name={name}
+            options={{ animation: "none" }}
+          />
+        ))}
+      </Stack>
     </QueryClientProvider>
   );
 }

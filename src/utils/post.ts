@@ -1,5 +1,11 @@
-import { LEVELS, SPORT_LABELS, SPORTS } from "@/constants/options";
-import type { PostListParams, PostStatus, PostSummary } from "@/types/meeting";
+import { GENDERS, LEVELS, SPORT_LABELS, SPORTS } from "@/constants/options";
+import { formatClock } from "@/utils/time";
+import type {
+  PostConditions,
+  PostListParams,
+  PostStatus,
+  PostSummary,
+} from "@/types/meeting";
 
 // 날짜와 시간은 기기 설정과 상관없이 한국 시간으로 보여준다. 한국은 서머타임이 없어서 9시간만 더하면 된다.
 const HOUR = 60 * 60 * 1000;
@@ -9,17 +15,16 @@ const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 function seoul(value: string | number) {
   const shifted = new Date(new Date(value).getTime() + KST);
-  const two = (n: number) => String(n).padStart(2, "0");
   return {
     /** 1970-01-01부터 센 날수. 날짜 차이를 구할 때 쓴다 */
     day: Math.floor(shifted.getTime() / DAY),
     weekday: WEEKDAYS[shifted.getUTCDay()],
     date: `${shifted.getUTCMonth() + 1}월 ${shifted.getUTCDate()}일`,
-    time: `${two(shifted.getUTCHours())}:${two(shifted.getUTCMinutes())}`,
+    time: formatClock(shifted.getUTCHours(), shifted.getUTCMinutes()),
   };
 }
 
-/** 카드에 쓰는 짧은 일정. 오늘 19:30 / 내일 09:00 / 토요일 10:00 / 1월 3일 (일) 10:00 */
+/** 카드에 쓰는 짧은 일정. 오늘 오후 7:30 / 내일 오전 9:00 / 토요일 오전 10:00 / 1월 3일 (일) 오전 10:00 */
 export function formatStart(startAt: string, now = Date.now()) {
   const start = seoul(startAt);
   const diff = start.day - seoul(now).day;
@@ -35,7 +40,38 @@ export function formatDay(value: string) {
   return `${at.date} (${at.weekday})`;
 }
 
-/** 12월 24일 21:00 */
+/** 오전 10:00 – 오후 12:00 */
+export const formatRange = (startAt: string, endAt: string) =>
+  `${seoul(startAt).time} – ${seoul(endAt).time}`;
+
+/** 참가 조건. 초급~중급 · 여성 · 20~30세. 없으면 누구나 */
+export function conditionsLabel(c: PostConditions) {
+  const range = (
+    min: string | number | null | undefined,
+    max: string | number | null | undefined,
+    unit = "",
+  ) => {
+    if (min && max)
+      return min === max ? `${min}${unit}` : `${min}~${max}${unit}`;
+    if (min) return `${min}${unit} 이상`;
+    if (max) return `${max}${unit} 이하`;
+    return null;
+  };
+  const level = (code: string | null) =>
+    LEVELS.find((item) => item.code === code)?.label;
+
+  return (
+    [
+      range(level(c.levelMin), level(c.levelMax)),
+      GENDERS.find((item) => item.code === c.gender)?.label,
+      range(c.ageMin, c.ageMax, "세"),
+    ]
+      .filter(Boolean)
+      .join(" · ") || "누구나"
+  );
+}
+
+/** 12월 24일 오후 9:00 */
 export function formatDeadline(value: string) {
   const at = seoul(value);
   return `${at.date} ${at.time}`;

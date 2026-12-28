@@ -133,10 +133,6 @@ export default function SearchDetailFilter() {
         <View style={styles.sortSection}>
           <Text style={styles.sectionTitle}>정렬 기준</Text>
           {renderOptions(sorts, sort, setSort)}
-
-          <Text style={styles.description}>
-            가까운 순은 위치 정보 동의 시 선택할 수 있어요.
-          </Text>
         </View>
 
         <View style={styles.noticeSection}>

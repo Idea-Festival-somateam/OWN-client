@@ -3,16 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import { getSports, getMeetingDetail } from "./meetings";
 import type { PostSummary, SportOption } from "@/types/meeting";
 import { useSession } from "@/stores/session";
-function card(p: PostSummary, sports?: SportOption[]) {
+import { useRegions } from "@/hooks/useRegions";
+import { conditionsLabel, formatDay, formatRange } from "@/utils/post";
+function card(p: PostSummary, region: string, sports?: SportOption[]) {
   return {
     author: p.author.nickname,
     id: String(p.postId),
     title: p.title,
     category:
       p.sportOther || sports?.find((s) => s.code === p.sport)?.name || p.sport,
-    date: p.startAt.slice(0, 10),
-    time: [p.startAt, p.endAt].map((t) => t.slice(11, 16)).join(" – "),
-    location: p.place,
+    date: formatDay(p.startAt),
+    time: formatRange(p.startAt, p.endAt),
+    location: `${region} ${p.place}`.trim(),
+    conditions: conditionsLabel(p.conditions),
     members: p.confirmedCount + " / " + p.capacity + "명",
     remaining: p.capacity - p.confirmedCount + "자리 남음",
     tag: p.capacity - p.confirmedCount === 1 ? "마감 임박" : "",
@@ -27,6 +30,7 @@ export function useSports() {
 }
 export function usePost(id: string) {
   const sports = useSports();
+  const { labelOf } = useRegions();
   const loggedIn = useSession((s) => s.isLoggedIn);
   const generation = useSession((s) => s.generation);
   const query = useQuery({
@@ -40,7 +44,7 @@ export function usePost(id: string) {
     query,
     meeting: p
       ? {
-          ...card(p, sports.data),
+          ...card(p, labelOf(p.region), sports.data),
           host: p.author.nickname,
           imageUrls: p.imageUrls,
           description: p.description,
