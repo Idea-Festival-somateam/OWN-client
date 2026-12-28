@@ -120,6 +120,9 @@ export interface PostDetail extends PostSummary {
 
 // 모집글 생성 요청
 export interface CreatePostRequest {
+  /** 장소의 좌표. QR 출석의 300m 판정에 쓴다 */
+  latitude?: number;
+  longitude?: number;
   clubId?: number;
   joinScope?: JoinScope;
   title: string;
@@ -147,6 +150,8 @@ export interface UpdatePostRequest {
 
 // 일정 및 장소 변경 요청
 export interface UpdateScheduleRequest {
+  latitude?: number;
+  longitude?: number;
   startAt: string;
   endAt: string;
   deadlineAt: string | null;

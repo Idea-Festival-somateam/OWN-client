@@ -37,8 +37,8 @@ const STATUS_TEXT = Object.fromEntries(
 ) as Record<AttendanceStatus, string>;
 
 /**
- * 클럽 모집글의 출석 기록 (피그마 기록 13~16).
- * 클럽장(참가하지 않으면 대리인)은 기록하고, 다른 참가자와 멤버는 보기만 한다.
+ * 모임의 출석 기록 (피그마 기록 13~16). 출석은 QR로 하고, 여기서는 결과를 보고 잘못된 것만 고친다.
+ * 방장(클럽 모임은 클럽장, 참가하지 않으면 대리인)이 고치고, 다른 참가자와 멤버는 보기만 한다.
  */
 export default function AttendanceScreen() {
   const params = useLocalSearchParams<{ postId?: string }>();
@@ -99,10 +99,13 @@ export default function AttendanceScreen() {
   );
 
   // 출석한 사람만 평가할 수 있다.
-  const canReview = data.participants.some(
-    ({ userId, status }) =>
-      userId === me.data?.userId && (status === "PRESENT" || status === "LATE"),
-  );
+  const canReview =
+    !!meeting.club &&
+    data.participants.some(
+      ({ userId, status }) =>
+        userId === me.data?.userId &&
+        (status === "PRESENT" || status === "LATE"),
+    );
 
   const submit = () => {
     if (!records) return;
@@ -208,7 +211,7 @@ export default function AttendanceScreen() {
       <BottomSheet visible={savedOpen} onClose={() => setSavedOpen(false)}>
         <SheetTitle>출석을 저장했어요</SheetTitle>
         <SheetBody>
-          출석한 사람끼리 평가할 수 있게 열렸어요.{"\n"}
+          {!!meeting.club && "출석한 사람끼리 평가할 수 있게 열렸어요.\n"}
           {deadline}까지는 출석을 고칠 수 있어요.
         </SheetBody>
         <InfoBox

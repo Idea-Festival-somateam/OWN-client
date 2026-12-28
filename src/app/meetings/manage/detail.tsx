@@ -492,8 +492,18 @@ export default function MeetingDetailScreen() {
 
           <Ionicons name="chevron-forward" size={18} color="#999999" />
         </Pressable>
-        {!!meeting.club &&
-          meeting.status !== "CANCELLED" &&
+        {meeting.status !== "CANCELLED" && (isAuthor || isJoined) && (
+          <MenuRow
+            label="QR 출석"
+            onPress={() =>
+              router.push({
+                pathname: "/meetings/manage/qr-attendance",
+                params: { postId: String(meeting.postId) },
+              })
+            }
+          />
+        )}
+        {meeting.status !== "CANCELLED" &&
           (manager || isAuthor || isJoined) && (
             <MenuRow
               label="출석 기록"

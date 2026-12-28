@@ -119,13 +119,16 @@ test("출석 안내는 기한과 권한에 따라 다르다", () => {
   const at = Date.parse("2026-12-23T12:00:00Z");
   const title = (a, ended = true, now = at) =>
     attendance.attendanceNotice({ ...base, ...a }, ended, now, "D").title;
-  assert.equal(title({}), "D까지 기록할 수 있어요");
-  assert.equal(title({ recordedAt: "x" }), "D까지 고칠 수 있어요");
-  assert.equal(title({ canRecord: false }), "아직 출석을 기록하지 않았어요");
-  assert.equal(title({}, false), "모임이 끝나면 출석을 기록할 수 있어요");
+  assert.equal(title({}), "D까지 고칠 수 있어요");
+  assert.equal(title({ canRecord: false }), "아직 출석이 마감되지 않았어요");
   assert.equal(
-    title({ autoRecorded: true, recordedAt: "x" }),
-    "기한이 지나 모두 출석으로 처리됐어요",
+    title({ canRecord: false, recordedAt: "x" }),
+    "출석이 기록됐어요",
+  );
+  assert.equal(title({}, false), "QR을 찍으면 출석이 돼요");
+  assert.equal(
+    title({ qr: { hostAbsent: true } }),
+    "방장이 오지 않은 모임이에요",
   );
   assert.equal(
     title({}, true, Date.parse("2026-12-24T12:00:00Z")),

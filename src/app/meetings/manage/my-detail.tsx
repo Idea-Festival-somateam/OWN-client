@@ -423,7 +423,18 @@ export default function MyMeetingDetailScreen() {
           </View>
         </View>
 
-        {!!meeting.club && meeting.status !== "CANCELLED" && isConfirmed && (
+        {meeting.status !== "CANCELLED" && isConfirmed && (
+          <MenuRow
+            label="QR 출석"
+            onPress={() =>
+              router.push({
+                pathname: "/meetings/manage/qr-attendance",
+                params: { postId: String(meeting.postId) },
+              })
+            }
+          />
+        )}
+        {meeting.status !== "CANCELLED" && isConfirmed && (
           <MenuRow
             label="출석 기록"
             onPress={() =>

@@ -1,7 +1,9 @@
 import { canManagePost } from "@/utils/postOptions";
 import { getPostRole } from "@/api/postClubs";
 import { useQueryClient } from "@tanstack/react-query";
-import { toApiError } from "@/api/client";
+import { toApiError, USE_MOCK } from "@/api/client";
+import { useRegions } from "@/hooks/useRegions";
+import { canFindPlace, findPlace, type Coordinates } from "@/utils/geocode";
 import {
   getMeetingDetail,
   updateMeeting,
@@ -34,6 +36,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 export default function MeetingEditScreen() {
   const cache = useQueryClient();
   const router = useRouter();
+  const { labelOf } = useRegions();
 
   const { postId } = useLocalSearchParams<{
     postId: string;
@@ -216,6 +219,23 @@ export default function MeetingEditScreen() {
     setSaving(true);
     let infoSaved = false;
 
+    // 장소를 바꿨으면 새 좌표를 먼저 찾는다. 못 찾으면 아무것도 저장하지 않는다
+    let spot: Coordinates | undefined;
+    if (
+      canFindPlace &&
+      !USE_MOCK &&
+      (region !== meeting.region || place.trim() !== meeting.place)
+    ) {
+      try {
+        spot = await findPlace(labelOf(region), place.trim());
+      } catch (error) {
+        showAlert("장소 확인", (error as Error).message);
+        savingRef.current = false;
+        setSaving(false);
+        return;
+      }
+    }
+
     try {
       // 제목, 소개, 모집 인원 수정
       const changes: UpdatePostRequest = {};
@@ -258,6 +278,7 @@ export default function MeetingEditScreen() {
           deadlineAt,
           region,
           place: place.trim(),
+          ...spot,
         };
         try {
           await updateMeetingSchedule(meeting.postId, schedule);
