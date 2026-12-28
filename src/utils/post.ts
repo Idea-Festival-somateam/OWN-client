@@ -75,7 +75,7 @@ export function conditionsLabel(c: PostConditions) {
 }
 
 /** 12월 24일 오후 9:00 */
-export function formatDeadline(value: string) {
+export function formatDeadline(value: string | number) {
   const at = seoul(value);
   return `${at.date} ${at.time}`;
 }

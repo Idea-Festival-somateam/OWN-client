@@ -63,9 +63,7 @@ export function useDeadline(date?: string | null) {
     }
   }, [left]);
   const minutes = Math.ceil(left / 60000);
-  const label = date
-    ? formatDeadline(new Date(end).toISOString()) + "까지"
-    : "";
+  const label = date ? formatDeadline(end) + "까지" : "";
   return {
     active: left > 0,
     label:

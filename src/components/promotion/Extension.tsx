@@ -13,7 +13,7 @@ import type { PostDetail } from "@/types/meeting";
 import { movedSchedule, validDeadline } from "@/utils/promotion";
 
 export function stamp(value: string | number) {
-  return formatDeadline(new Date(value).toISOString());
+  return formatDeadline(value);
 }
 function DateField({
   label,

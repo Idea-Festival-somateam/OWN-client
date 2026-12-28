@@ -37,8 +37,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// 운동 종목 이름
-
 // 지역 이름
 // 모집 상태
 const STATUS_NAMES: Record<PostStatus, string> = {
