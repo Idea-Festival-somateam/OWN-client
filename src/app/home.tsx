@@ -1,3 +1,4 @@
+import { Button } from "@/components/Button";
 import { PostInfo } from "@/components/PostOptions";
 import { useSports } from "@/api/usePosts";
 import React, { useEffect, useState } from "react";
@@ -309,12 +310,12 @@ export default function Home() {
         ))}
 
         {meetings.hasNextPage && (
-          <Text
-            disabled={meetings.isFetching}
+          <Button
+            variant="text"
+            label="모임 더 보기"
+            loading={meetings.isFetching}
             onPress={() => meetings.fetchNextPage()}
-          >
-            모임 더 보기
-          </Text>
+          />
         )}
         {/* 팔로잉 메이트 */}
         <View style={styles.followingSection}>
@@ -664,7 +665,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     elevation: 5,
   },
-
 
   bellButton: {
     width: 32,

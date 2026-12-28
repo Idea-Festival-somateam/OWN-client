@@ -4,14 +4,21 @@ import { getSports, getMeetingDetail } from "./meetings";
 import type { PostSummary, SportOption } from "@/types/meeting";
 import { useSession } from "@/stores/session";
 import { useRegions } from "@/hooks/useRegions";
-import { conditionsLabel, formatDay, formatRange } from "@/utils/post";
+import {
+  conditionsLabel,
+  formatDay,
+  formatRange,
+  sportLabel,
+} from "@/utils/post";
 function card(p: PostSummary, region: string, sports?: SportOption[]) {
   return {
     author: p.author.nickname,
     id: String(p.postId),
     title: p.title,
     category:
-      p.sportOther || sports?.find((s) => s.code === p.sport)?.name || p.sport,
+      p.sportOther ||
+      sports?.find((s) => s.code === p.sport)?.name ||
+      sportLabel(p.sport),
     date: formatDay(p.startAt),
     time: formatRange(p.startAt, p.endAt),
     location: `${region} ${p.place}`.trim(),

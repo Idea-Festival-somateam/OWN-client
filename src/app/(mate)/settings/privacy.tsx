@@ -15,7 +15,7 @@ import { colors } from "@/constants/theme";
 
 // 닉네임은 항상 공개라서 목록에 보여주지 않는다.
 // TODO: 한 줄 소개·관심 운동은 서버(PATCH /v1/me/visibility)에 아직 값이 없어 저장되지 않는다.
-//       서버에 추가되면 bioPublic·sportsPublic을 me.data에서 읽고 save.mutate에 함께 보낸다.
+//       서버에 추가되기 전까지는 고를 수 없게 "준비 중"으로 보여준다.
 
 type Option = { label: string; value: boolean };
 
@@ -23,16 +23,10 @@ const REGION_OPTIONS: Option[] = [
   { label: "구·동 단위", value: true },
   { label: "비공개", value: false },
 ];
-const PUBLIC_OPTIONS: Option[] = [
-  { label: "공개", value: true },
-  { label: "비공개", value: false },
-];
 
 export default function PrivacySettingsScreen() {
   const cache = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: getMyProfile });
-  const [bioPublic, setBioPublic] = useState(true);
-  const [sportsPublic, setSportsPublic] = useState(true);
   const [regionChange, setRegionChange] = useState<boolean>();
   const save = useMutation({
     mutationFn: updateVisibility,
@@ -73,18 +67,12 @@ export default function PrivacySettingsScreen() {
         <>
           <View>
             <Text style={styles.heading}>프로필 공개</Text>
-            <VisibilityRow
-              label="한 줄 소개"
-              value={bioPublic}
-              options={PUBLIC_OPTIONS}
-              onChange={setBioPublic}
-            />
-            <VisibilityRow
-              label="관심 운동"
-              value={sportsPublic}
-              options={PUBLIC_OPTIONS}
-              onChange={setSportsPublic}
-            />
+            {["한 줄 소개", "관심 운동"].map((label) => (
+              <View key={label} style={[styles.item, styles.row]}>
+                <Text style={styles.label}>{label}</Text>
+                <Text style={styles.value}>공개 · 비공개 설정 준비 중</Text>
+              </View>
+            ))}
             <VisibilityRow
               label="활동 지역"
               value={regionPublic}

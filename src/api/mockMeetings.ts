@@ -469,21 +469,20 @@ export const mockMeetings = {
     await delay();
 
     return [
-      { code: "러닝", name: "러닝" },
-      { code: "농구", name: "농구" },
-      { code: "배드민턴", name: "배드민턴" },
-      { code: "축구", name: "축구" },
-      { code: "풋살", name: "풋살" },
-      { code: "테니스", name: "테니스" },
-      { code: "탁구", name: "탁구" },
-      { code: "자전거", name: "자전거" },
-      { code: "등산", name: "등산" },
-      { code: "수영", name: "수영" },
-      { code: "헬스", name: "헬스" },
-      { code: "요가", name: "요가" },
-      { code: "배구", name: "배구" },
-      { code: "클라이밍", name: "클라이밍" },
-      { code: "기타", name: "기타" },
+      { code: "RUNNING", name: "러닝" },
+      { code: "BASKETBALL", name: "농구" },
+      { code: "BADMINTON", name: "배드민턴" },
+      { code: "SOCCER", name: "축구" },
+      { code: "FUTSAL", name: "풋살" },
+      { code: "TENNIS", name: "테니스" },
+      { code: "TABLE_TENNIS", name: "탁구" },
+      { code: "CYCLING", name: "자전거" },
+      { code: "HIKING", name: "등산" },
+      { code: "SWIMMING", name: "수영" },
+      { code: "FITNESS", name: "헬스" },
+      { code: "VOLLEYBALL", name: "배구" },
+      { code: "CLIMBING", name: "클라이밍" },
+      { code: "OTHER", name: "기타" },
     ];
   },
 
@@ -579,18 +578,27 @@ export const mockMeetings = {
     return copy(findPost(postId));
   },
 
-  async updateMeeting(postId: number, data: UpdatePostRequest): Promise<PostDetail> {
+  async updateMeeting(
+    postId: number,
+    data: UpdatePostRequest,
+  ): Promise<PostDetail> {
     await delay();
     const post = editablePost(postId);
     if (data.capacity !== undefined && data.capacity < post.confirmedCount) {
-      throw new ApiError("CAPACITY_BELOW_CONFIRMED", "확정 인원보다 정원이 적습니다.");
+      throw new ApiError(
+        "CAPACITY_BELOW_CONFIRMED",
+        "확정 인원보다 정원이 적습니다.",
+      );
     }
     Object.assign(post, copy(data));
     if (data.capacity !== undefined) {
       if (post.capacity === post.confirmedCount) {
         post.status = "CLOSED";
         post.closedReason = "CAPACITY";
-      } else if (post.closedReason === "CAPACITY" && Date.parse(post.deadlineAt) > Date.now()) {
+      } else if (
+        post.closedReason === "CAPACITY" &&
+        Date.parse(post.deadlineAt) > Date.now()
+      ) {
         post.status = "OPEN";
         post.closedReason = null;
       }
@@ -608,11 +616,19 @@ export const mockMeetings = {
     const deadline = deadlineAt ?? data.startAt;
     const expired = Date.parse(deadline) <= Date.now();
     const canReopen =
-      post.closedReason === "DEADLINE" && !expired && post.capacity > post.confirmedCount;
+      post.closedReason === "DEADLINE" &&
+      !expired &&
+      post.capacity > post.confirmedCount;
     if (canReopen && reopen == null) {
-      throw new ApiError("REOPEN_DECISION_REQUIRED", "모집 재개 여부를 선택해 주세요.");
+      throw new ApiError(
+        "REOPEN_DECISION_REQUIRED",
+        "모집 재개 여부를 선택해 주세요.",
+      );
     }
-    Object.assign(post, schedule, { deadlineAt: deadline, deadlineCustom: deadlineAt !== null });
+    Object.assign(post, schedule, {
+      deadlineAt: deadline,
+      deadlineCustom: deadlineAt !== null,
+    });
     const reopened = canReopen && reopen === true;
     if (expired) {
       post.status = "CLOSED";
