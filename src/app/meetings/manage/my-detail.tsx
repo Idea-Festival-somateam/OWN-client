@@ -1,3 +1,4 @@
+import { formatHour, sportLabel } from "@/utils/post";
 import { MenuRow } from "@/components/BottomSheet";
 import { PostInfo } from "@/components/PostOptions";
 import { toApiError } from "@/api/client";
@@ -27,24 +28,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-const SPORT_NAMES: Record<string, string> = {
-  러닝: "러닝",
-  농구: "농구",
-  배드민턴: "배드민턴",
-  축구: "축구",
-  풋살: "풋살",
-  테니스: "테니스",
-  탁구: "탁구",
-  자전거: "자전거",
-  등산: "등산",
-  수영: "수영",
-  헬스: "헬스",
-  요가: "요가",
-  배구: "배구",
-  클라이밍: "클라이밍",
-  기타: "기타",
-};
 
 const LEVEL_NAMES: Record<Level, string> = {
   ENTRY: "입문",
@@ -77,18 +60,8 @@ function formatDate(value: string) {
 }
 
 function formatTime(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "-";
-  }
-
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(date);
+  if (Number.isNaN(new Date(value).getTime())) return "-";
+  return formatHour(value);
 }
 
 function formatLevel(min: Level | null, max: Level | null) {
@@ -256,10 +229,7 @@ export default function MyMeetingDetailScreen() {
   // 서버 지역 이름에 시·도가 붙어 있다 (예: 광주 북구, 서울 강남구)
   const location = `${labelOf(meeting.region)} ${meeting.place}`.trim();
 
-  const sport =
-    meeting.sport === "OTHER"
-      ? meeting.sportOther || "기타"
-      : SPORT_NAMES[meeting.sport] || meeting.sport;
+  const sport = sportLabel(meeting.sport, meeting.sportOther);
 
   const participants = `${meeting.confirmedCount}/${meeting.capacity}명`;
 

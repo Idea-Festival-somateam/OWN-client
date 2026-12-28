@@ -40,6 +40,9 @@ export function formatDay(value: string) {
   return `${at.date} (${at.weekday})`;
 }
 
+/** 오후 7:30 */
+export const formatHour = (value: string) => seoul(value).time;
+
 /** 오전 10:00 – 오후 12:00 */
 export const formatRange = (startAt: string, endAt: string) =>
   `${seoul(startAt).time} – ${seoul(endAt).time}`;
@@ -72,7 +75,7 @@ export function conditionsLabel(c: PostConditions) {
 }
 
 /** 12월 24일 오후 9:00 */
-export function formatDeadline(value: string) {
+export function formatDeadline(value: string | number) {
   const at = seoul(value);
   return `${at.date} ${at.time}`;
 }

@@ -1,3 +1,4 @@
+import { formatDeadline } from "@/utils/post";
 import { formatClock } from "@/utils/time";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -12,12 +13,7 @@ import type { PostDetail } from "@/types/meeting";
 import { movedSchedule, validDeadline } from "@/utils/promotion";
 
 export function stamp(value: string | number) {
-  return new Date(value).toLocaleString("ko-KR", {
-    month: "long",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDeadline(value);
 }
 function DateField({
   label,

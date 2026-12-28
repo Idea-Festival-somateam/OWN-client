@@ -1,3 +1,4 @@
+import { formatDay, formatHour } from "@/utils/post";
 import { PostInfo } from "@/components/PostOptions";
 import { toApiError } from "@/api/client";
 import { getMyParticipations, getMyPosts } from "@/api/meetings";
@@ -96,26 +97,8 @@ const SPORT_INFO: Record<
 
 // 날짜 변환
 function formatDate(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "일정 미정";
-  }
-
-  const parts = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    month: "numeric",
-    day: "numeric",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
-
-  const getPart = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-
-  return `${getPart("month")}월 ${getPart("day")}일 (${getPart("weekday")}) · ${getPart("hour")}:${getPart("minute")}`;
+  if (Number.isNaN(new Date(value).getTime())) return "일정 미정";
+  return `${formatDay(value)} · ${formatHour(value)}`;
 }
 
 // API 데이터를 화면 표시용 데이터로 변환

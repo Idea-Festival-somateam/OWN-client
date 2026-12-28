@@ -1,3 +1,4 @@
+import { closedLabel } from "@/utils/post";
 import { openGoogleMaps } from "@/utils/maps";
 import { Ionicons } from "@expo/vector-icons";
 import { InfoBox } from "@/components/InfoBox";
@@ -381,7 +382,7 @@ export default function MeetingDetail() {
             style={[styles.statusBadge, isClosed && styles.closedStatusBadge]}
           >
             <Text style={styles.statusText}>
-              {isClosed ? "모집 완료" : "모집 중"}
+              {closedLabel(meeting.status) ?? "모집 중"}
             </Text>
           </View>
 

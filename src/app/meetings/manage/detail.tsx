@@ -1,3 +1,4 @@
+import { formatDay, formatHour, sportLabel } from "@/utils/post";
 import { MenuRow } from "@/components/BottomSheet";
 import { PostInfo } from "@/components/PostOptions";
 import { PromotionActions } from "@/components/promotion/Actions";
@@ -36,19 +37,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// 운동 종목 이름
-const SPORT_NAMES: Record<string, string> = {
-  RUNNING: "러닝",
-  BADMINTON: "배드민턴",
-  BASKETBALL: "농구",
-  SOCCER: "축구",
-  CYCLING: "사이클",
-  HIKING: "등산",
-  FITNESS: "헬스",
-  TENNIS: "테니스",
-  OTHER: "기타",
-};
-
 // 지역 이름
 // 모집 상태
 const STATUS_NAMES: Record<PostStatus, string> = {
@@ -68,42 +56,14 @@ const LEVEL_NAMES: Record<Level, string> = {
 
 // 날짜 표시
 function formatDate(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "일정 미정";
-  }
-
-  const parts = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    month: "numeric",
-    day: "numeric",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
-
-  const getPart = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-
-  return `${getPart("month")}월 ${getPart("day")}일 (${getPart("weekday")}) · ${getPart("hour")}:${getPart("minute")}`;
+  if (Number.isNaN(new Date(value).getTime())) return "일정 미정";
+  return `${formatDay(value)} · ${formatHour(value)}`;
 }
 
 // 운동 시간 표시
 function formatTime(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "-";
-  }
-
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(date);
+  if (Number.isNaN(new Date(value).getTime())) return "-";
+  return formatHour(value);
 }
 
 // 참가 가능 실력 표시
@@ -272,10 +232,7 @@ export default function MeetingDetailScreen() {
   // 서버 지역 이름에 시·도가 붙어 있다 (예: 광주 북구, 서울 강남구)
   const location = `${labelOf(meeting.region)} ${meeting.place}`.trim();
 
-  const sport =
-    meeting.sport === "OTHER"
-      ? meeting.sportOther || "기타"
-      : (SPORT_NAMES[meeting.sport] ?? meeting.sport);
+  const sport = sportLabel(meeting.sport, meeting.sportOther);
 
   const participants = `${meeting.confirmedCount}/${meeting.capacity}명`;
 
@@ -535,17 +492,19 @@ export default function MeetingDetailScreen() {
 
           <Ionicons name="chevron-forward" size={18} color="#999999" />
         </Pressable>
-        {!!meeting.club && meeting.status !== "CANCELLED" && (manager || isAuthor || isJoined) && (
-          <MenuRow
-            label="출석 기록"
-            onPress={() =>
-              router.push({
-                pathname: "/meetings/manage/attendance",
-                params: { postId: String(meeting.postId) },
-              })
-            }
-          />
-        )}
+        {!!meeting.club &&
+          meeting.status !== "CANCELLED" &&
+          (manager || isAuthor || isJoined) && (
+            <MenuRow
+              label="출석 기록"
+              onPress={() =>
+                router.push({
+                  pathname: "/meetings/manage/attendance",
+                  params: { postId: String(meeting.postId) },
+                })
+              }
+            />
+          )}
       </ScrollView>
 
       {/* 하단 액션 버튼 */}
