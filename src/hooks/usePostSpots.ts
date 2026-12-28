@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { Platform } from "react-native";
 
+import { useMyLocation } from "@/hooks/useMyLocation";
 import { useRegions } from "@/hooks/useRegions";
 import type { PostSummary } from "@/types/meeting";
 
@@ -35,9 +36,15 @@ const isNear = (a: Point, b: Point) =>
 /** 서버는 좌표를 주지 않는다. 지역과 장소 이름으로 좌표를 찾고, 못 찾으면 지역 가운데에 놓는다 */
 export function usePostSpots(posts: PostSummary[]) {
   const { labelOf, isSuccess } = useRegions();
+  // 권한을 나중에 허용하면 키가 바뀌어 다시 찾는다
+  const denied = useMyLocation().data?.status === "denied";
 
   return useQuery({
-    queryKey: ["spots", posts.map((p) => [p.postId, p.region, p.place])],
+    queryKey: [
+      "spots",
+      denied,
+      posts.map((p) => [p.postId, p.region, p.place]),
+    ],
     enabled: isSuccess,
     staleTime: Infinity,
     queryFn: async () => {
